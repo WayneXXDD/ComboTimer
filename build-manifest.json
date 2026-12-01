@@ -3,7 +3,7 @@
     "Author": "WayneXXDD",
     "Name": "Combo Timer (Wayne)",
     "InternalName": "WayneComboTimer",
-    "AssemblyVersion": "1.2.0.0",
+    "AssemblyVersion": "1.2.0.1",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
     "IsTestingExclusive": false,
@@ -21,6 +21,6 @@
     "DownloadLinkInstall": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "DownloadLinkUpdate": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "IconUrl": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/main/assets/icon.png",
-    "Changelog": "A1–A5 reliability improvements, selective import preview/undo, bounded ping measurements, original-rule personal status restoration, optional combo warnings/progress, and actual-HP percentages with 0–2 decimals. Existing appearance settings are retained; new alerts and the progress bar default off."
+    "Changelog": "Fix enemy-list actual-HP lookup by matching each rendered component to its logical enemy ID; keep true fractional HP and avoid fake decimals on integer-bar fallback. Fix the right titlebar collapse button: folded windows show only the titlebar, expanded windows restore their size, and previously corrupted tiny heights recover. Existing module settings and HUD appearance are retained."
   }
 ]
