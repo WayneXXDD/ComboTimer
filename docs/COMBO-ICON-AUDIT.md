@@ -47,5 +47,5 @@ Independent-frame ownership and the previous countdown, migration, HP, import, p
 
 - [Pinned Global Action/ClassJobCategory/ReplaceAction/Trait data](https://github.com/xivapi/ffxiv-datamining/tree/5d45773d35a859bf2ea25c20616554cb508bc5ae/csv/en).
 - [FFXIVClientStructs ActionManager and RecastDetail](https://github.com/aers/FFXIVClientStructs/blob/main/FFXIVClientStructs/FFXIV/Client/Game/ActionManager.cs).
-- [Job gauge structures](https://github.com/aers/FFXIVClientStructs/blob/main/FFXIVClientStructs/FFXIV/Client/Game/Gauge/JobGauge.cs) and [gauge enum values](https://github.com/aers/FFXIVClientStructs/blob/main/FFXIVClientStructs/FFXIV/Client/Game/Gauge/JobGaugeEnums.cs).
+- [Job gauge structures](https://github.com/aers/FFXIVClientStructs/blob/main/FFXIVClientStructs/FFXIV/Client/Game/Gauge/JobGauges.cs) and [gauge enum values](https://github.com/aers/FFXIVClientStructs/blob/main/FFXIVClientStructs/FFXIV/Client/Game/Gauge/JobGaugeEnums.cs).
 - Status/action IDs and mechanics cross-checked against the corresponding [WrathCombo PvE helpers](https://github.com/PunishXIV/WrathCombo/tree/main/WrathCombo/Combos/PvE); rules here are independently implemented.

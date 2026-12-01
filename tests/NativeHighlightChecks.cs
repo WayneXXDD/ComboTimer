@@ -176,11 +176,27 @@ internal static class NativeHighlightChecks
         Check(ComboHighlightStates.FromStatus(0)==ComboHighlightState.None,"Unknown status is ignored");
         Check(ComboHighlightStates.BasicArea(15995)==true && ComboHighlightStates.BasicArea(15992)==false,"Dancer proc preserves its action family");
         Check(ComboHighlightStates.BasicArea(34619)==true && ComboHighlightStates.BasicArea(34610)==false,"Viper family");
-        var allocationContext = new ComboChainContext(75,true,75,true,false,ComboHighlightState.None);
-        for(int i=0;i<100;i++) catalog.FillNext(allocationContext,22,100,output,identity,allLit);
-        long before=GC.GetAllocatedBytesForCurrentThread();
-        for(int i=0;i<10000;i++) catalog.FillNext(allocationContext,22,100,output,identity,allLit);
-        Check(GC.GetAllocatedBytesForCurrentThread()==before,"Contextual selection does not allocate per frame");
+        var allocationCases = new (uint Job, ComboChainContext Context)[]
+        {
+            (22,new(75,true,75,true,false,ComboHighlightState.None)),
+            (41,new(34606,true,34606,true,false,ComboHighlightState.Flankstung)),
+            (41,new(34606,true,34606,true,false,ComboHighlightState.None)),
+            (38,new(15989,true,15989,true,false,ComboHighlightState.DancerSymmetry|ComboHighlightState.DancerFlow)),
+            (38,new(0,false,0,false,false,ComboHighlightState.Dancing,DanceStep:3)),
+            (19,new(0,false,16460,true,false,ComboHighlightState.SupplicationReady)),
+            (39,new(0,false,0,false,false,ComboHighlightState.Executioner)),
+            (39,new(0,false,0,false,false,ComboHighlightState.Enshrouded,Lemure:3)),
+            (35,new(0,false,7529,true,false,ComboHighlightState.None,ManaStacks:3)),
+            (34,new(0,false,0,false,false,ComboHighlightState.Meikyo)),
+            (31,new(0,false,0,false,false,ComboHighlightState.Overheated))
+        };
+        foreach(var sample in allocationCases)
+        {
+            for(int i=0;i<100;i++) catalog.FillNext(sample.Context,sample.Job,100,output,identity,allLit);
+            long before=GC.GetAllocatedBytesForCurrentThread();
+            for(int i=0;i<10000;i++) catalog.FillNext(sample.Context,sample.Job,100,output,identity,allLit);
+            Check(GC.GetAllocatedBytesForCurrentThread()==before,$"Job {sample.Job} contextual selection does not allocate per frame");
+        }
         Console.WriteLine($"Passed {checks} contextual next-step checks across all 13 jobs and base classes, with every unrelated action lit.");
     }
 }
