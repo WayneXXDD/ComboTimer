@@ -29,14 +29,8 @@ jobs:
           $categoriesPath = Join-Path $env:RUNNER_TEMP 'ClassJobCategory.csv'
           Invoke-WebRequest "https://raw.githubusercontent.com/xivapi/ffxiv-datamining/$revision/csv/en/Action.csv" -OutFile $actionsPath
           Invoke-WebRequest "https://raw.githubusercontent.com/xivapi/ffxiv-datamining/$revision/csv/en/ClassJobCategory.csv" -OutFile $categoriesPath
-          Write-Host ('Action columns: ' + (Get-Content -LiteralPath $actionsPath -TotalCount 1))
-          $actions = @(Import-Csv -LiteralPath $actionsPath)
-          $focus = @(9,15,21,31,37,42,45,75,78,84,86,87,88,3554,3556,3539,36952,36953,36954,36955,34606,34607,34608,34609,34610,34611,34612,34613,34614,34615,34616,34617,34618,34619,7504,7512,7516,7525,7526,7527,7528,7529,16530,25858)
-          foreach ($a in $actions) {
-            if (($a.IsPlayerAction -eq 'True' -and [uint32]$a.ActionCombo -gt 0 -and $a.IsPvP -eq 'False') -or [uint32]$a.'#' -in $focus) {
-              Write-Host ('COMBO_DATA ' + ($a | Select-Object '#',Name,ActionCombo,ClassJobLevel,ClassJobCategory,IsPlayerAction,IsPvP,Icon | ConvertTo-Json -Compress))
-            }
-          }
+          python .github/scripts/Export-ComboData.py $actionsPath $categoriesPath (Join-Path $env:RUNNER_TEMP 'ComboActions.json')
+          if ($LASTEXITCODE -ne 0) { throw 'Action data export failed.' }
       - name: Check original rules, migration and improvements
         run: |
           dotnet run --project tests/ViperStarterChecks.csproj --configuration Release
