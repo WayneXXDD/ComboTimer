@@ -14,7 +14,17 @@
 
 設定視窗右上角有摺疊／展開按鈕。摺疊後保留標題列，各項功能繼續運作。
 
-## 1.4.1.0
+## 1.4.2.0
+
+- Corrected next-combo semantics: show the immediate continuation of the current chain, rather than scanning all highlighted spells/weaponskills. Unrelated ready burst skills cannot displace the basic combo.
+- Audited normal single-target/AoE branches, trait upgrades and level sync for all 13 supported jobs and their related base classes.
+- DNC uses actual Symmetry/Flow state before the ordinary combo continuation; future random procs are not guessed. Dance steps follow the current gauge step.
+- VPR uses the current basic-combo stage, Honed state and venom to select the next step. Honed does not incorrectly select a starter while a later combo stage is active.
+- Started follow-up chains use matching preceding GCD and current ready status/gauge. GCD history only reads the shared recast group; queued commands are not considered executed actions.
+- Countdown timing, font, saved positions, independent placement frames, conflict protection and the other six modules are unchanged.
+- See [per-job scope and validation](docs/COMBO-ICON-AUDIT.md). Automated chain/state tests and package validation are provided; live game behavior and FPS have not been measured.
+
+## 1.4.1.0 (superseded icon selection)
 
 - All supported jobs use the game's actual UI-highlight check. A potential combo branch is no longer shown solely because its link exists in a table.
 - DNC's live green single-target/AoE procs take priority over the blue basic continuation. VPR's existing basic-combo hints require the actual lit state and honor Honed Steel/Reavers; one lit choice produces one icon.

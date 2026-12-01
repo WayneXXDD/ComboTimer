@@ -382,5 +382,6 @@ await ImprovementsChecks.Run();
 NextComboChecks.Run(args.FirstOrDefault());
 
 NativeHighlightChecks.Run(args.FirstOrDefault());
+ComboGcdHistoryChecks.Run();
 SimultaneousPlacementChecks.Run();
 ReplacementMetadataChecks.Run(args.Skip(1).FirstOrDefault(), args.Skip(2).FirstOrDefault());

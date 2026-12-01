@@ -2,7 +2,7 @@
   "Author": "WayneXXDD",
   "Name": "Nexus HUD",
   "InternalName": "WayneComboTimer",
-  "AssemblyVersion": "1.4.1.0",
+  "AssemblyVersion": "1.4.2.0",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "IsTestingExclusive": false,
@@ -20,5 +20,5 @@
   "DownloadLinkInstall": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
   "DownloadLinkUpdate": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
   "IconUrl": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/main/assets/icon.png",
-  "Changelog": "All supported jobs now use the game's actual action-highlight result instead of displaying every potential combo branch. Dancer prioritizes its live green procs; Viper filters its basic combo by native highlight and Honed state, showing only the actual lit choice(s). Triggered continuations can remain visible when the ordinary combo timer ends. Icon rendering no longer references the countdown node, and only one unlocked frame can own a drag. Saved positions, countdown rules, font and other modules are retained."
+  "Changelog": "Next-combo icons now follow the current chain across all 13 supported jobs and related base classes. Unrelated highlighted burst skills no longer replace the next combo step. Dancer uses actual proc state; Viper uses the current stage, Honed and venom to choose its branch. Started follow-up chains use matching previous GCD and live status/gauge validation. Countdown timing, fonts, independent frame positions and other modules are preserved."
 }

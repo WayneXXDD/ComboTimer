@@ -21,12 +21,13 @@ internal sealed unsafe class ComboHintTracker
     private uint actor;
     private uint job;
     private byte level;
-    private bool viperArea, dancerArea;
+    private bool area;
+    private readonly ComboGcdHistory history = new();
+    private uint areaRevision;
+    private ComboChainContext lastContext;
     private int count;
     private long lastRefresh;
     private ulong lastStatusHash;
-    private uint lastCombo;
-    private bool lastComboActive;
 
     internal ComboHintTracker(IDataManager data) => this.data = data;
     internal void Preload() => catalog ??= Build(data);
@@ -61,19 +62,39 @@ internal sealed unsafe class ComboHintTracker
         return new(rows);
     }
 
+    internal ReadOnlySpan<ComboHint> Clear()
+    {
+        actor = job = 0; level = 0; area = false; count = 0; lastRefresh = 0;
+        areaRevision = 0; lastContext = default; history.Reset();
+        return [];
+    }
+
     internal ReadOnlySpan<ComboHint> Update(IBattleChara player)
     {
         Preload();
         uint currentJob = player.ClassJob.RowId;
         bool contextChanged = actor != player.EntityId || job != currentJob || level != player.Level;
         if (contextChanged)
-        { actor = player.EntityId; job = currentJob; level = player.Level; viperArea = dancerArea = false; count = 0; lastRefresh = 0; }
+        {
+            Clear(); actor = player.EntityId; job = currentJob; level = player.Level;
+        }
         var manager = ActionManager.Instance();
-        if (manager == null || player.CurrentHp == 0) { count = 0; return []; }
+        if (manager == null || player.CurrentHp == 0) return Clear();
         var combo = manager->Combo;
         bool active = float.IsFinite(combo.Timer) && combo.Timer > 0;
-        if (currentJob == 41 && active && ComboHintCatalog.ViperArea(combo.Action) is { } area) viperArea = area;
-        if (currentJob == 38 && active && ComboHighlightStates.DancerArea(combo.Action) is { } dncArea) dancerArea = dncArea;
+        double now = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
+        // Shared weaponskill/spell GCD group (zero-based 57). It is read only; no recast memory writes.
+        var recast = manager->GetRecastGroupDetail(57);
+        if (recast != null && catalog!.TryGet(recast->ActionId, out var gcd) &&
+            gcd.Available(currentJob, player.Level) && gcd.Category is 2 or 3)
+            history.Observe(gcd.Id, recast->IsActive, recast->Elapsed, recast->Total, player.IsCasting, now);
+        if (history.Revision != areaRevision)
+        {
+            if (ComboHighlightStates.BasicArea(history.Last) is { } observedArea) area = observedArea;
+            areaRevision = history.Revision;
+        }
+        else if (!history.Recent(now) && active && ComboHighlightStates.BasicArea(combo.Action) is { } nativeArea)
+            area = nativeArea;
         ulong hash = 1469598103934665603UL;
         var state = ComboHighlightState.None;
         foreach (var status in player.StatusList)
@@ -83,14 +104,28 @@ internal sealed unsafe class ComboHintTracker
             hash = unchecked((hash ^ status.Param) * 1099511628211UL);
             state |= ComboHighlightStates.FromStatus(status.StatusId);
         }
-        // New combo steps/status changes refresh immediately. Other resource/gauge changes are polled at 20 Hz.
-        if (!contextChanged && hash == lastStatusHash && combo.Action == lastCombo && active == lastComboActive &&
+        byte gun = 0, mana = 0, lemure = 0, dance = 0, kaeshi = 0, danceIndex = 0;
+        var gauge = JobGaugeManager.Instance();
+        if (gauge != null && gauge->CurrentGauge != null && gauge->ClassJobId == currentJob)
+        {
+            switch (currentJob)
+            {
+                case 37: gun = gauge->Gunbreaker.AmmoComboStep; break;
+                case 35: mana = gauge->RedMage.ManaStacks; break;
+                case 39: lemure = gauge->Reaper.LemureShroud; break;
+                case 38: dance = (byte)gauge->Dancer.CurrentStep; danceIndex = gauge->Dancer.StepIndex; break;
+                case 34: kaeshi = (byte)gauge->Samurai.Kaeshi; break;
+            }
+        }
+        var context = new ComboChainContext(combo.Action, active, history.Last, history.Recent(now),
+            area, state, gun, mana, lemure, dance, kaeshi, danceIndex);
+        // New chain steps, proc transitions and gauge changes refresh immediately; otherwise at most 20 Hz.
+        if (!contextChanged && hash == lastStatusHash && context == lastContext &&
             Stopwatch.GetElapsedTime(lastRefresh).TotalMilliseconds < 50) return hints.AsSpan(0, count);
-        count = catalog!.FillLive(combo.Action, active, currentJob, player.Level,
-            currentJob == 41 ? viperArea : dancerArea, state, ids, adjust, highlighted);
+        count = catalog!.FillNext(context, currentJob, player.Level, ids, adjust, highlighted);
         for (int i = 0; i < count; i++)
             if (catalog.TryGet(ids[i], out var info)) hints[i] = new(info.Id, info.Icon);
-        lastStatusHash = hash; lastCombo = combo.Action; lastComboActive = active; lastRefresh = Stopwatch.GetTimestamp();
+        lastStatusHash = hash; lastContext = context; lastRefresh = Stopwatch.GetTimestamp();
         return hints.AsSpan(0, count);
     }
 
