@@ -1,6 +1,6 @@
-# Combo Timer (Wayne)
+# Nexus HUD
 
-在 Dalamud 搜尋 **Combo Timer (Wayne)**，用 `/ct` 開啟設定。整合版沿用原本的插件識別及更新網址。
+在 Dalamud 搜尋 **Nexus HUD**，用 `/ct` 開啟設定。整合版沿用原本的插件識別及更新網址。
 
 七個功能各有獨立勾選開關及設定頁。
 
@@ -13,6 +13,12 @@
 - Ping 浮窗、歷史圖及 DTR 顯示。
 
 設定視窗右上角有摺疊／展開按鈕。摺疊後保留標題列，各項功能繼續運作。
+
+## 1.3.0.1
+
+- Plugin installer name and settings window title are now **Nexus HUD**. The **Combo Timer** module name and `/ct` command remain.
+- Existing configuration, window placement, module switches and update identity are retained. Installing the update requires no settings migration or reinstallation.
+- Next-combo icons retain their independent **顯示下一段連擊圖示** checkbox under `/ct` → **Combo Timer**. Turning it off restores the legacy countdown layout.
 
 ## 1.3.0.0
 

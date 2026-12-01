@@ -76,7 +76,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
         pi.UiBuilder.OpenConfigUi += OpenSettings;
         pi.UiBuilder.OpenMainUi += OpenSettings;
         commands.AddHandler("/ct", new CommandInfo((_, _) => OpenSettings())
-            { HelpMessage = "開啟 Combo Timer 整合設定。" });
+            { HelpMessage = "開啟 Nexus HUD 設定。" });
     }
 
     private void MarkChanged() => dirty = true;
@@ -318,7 +318,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
     {
         if (Stopwatch.GetElapsedTime(lastError).TotalSeconds < 10) return;
         lastError = Stopwatch.GetTimestamp();
-        log.Error(error, "Combo Timer integrated display update failed.");
+        log.Error(error, "Nexus HUD display update failed.");
     }
 
     public void Dispose()

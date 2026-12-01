@@ -2,8 +2,8 @@ $ErrorActionPreference = 'Stop'
 $m = Get-Content -Raw WayneComboTimer.json | ConvertFrom-Json
 $dllPath = Join-Path $PWD 'build/WayneComboTimer.dll'
 $dll = [Reflection.AssemblyName]::GetAssemblyName($dllPath)
-if ($m.InternalName -cne 'WayneComboTimer' -or $m.InternalName -cne $dll.Name -or
-    $dll.Version.ToString() -cne '1.3.0.0' -or $dll.Version.ToString() -cne $m.AssemblyVersion -or
+if ($m.Name -cne 'Nexus HUD' -or $m.InternalName -cne 'WayneComboTimer' -or $m.InternalName -cne $dll.Name -or
+    $dll.Version.ToString() -cne '1.3.0.1' -or $dll.Version.ToString() -cne $m.AssemblyVersion -or
     [int]$m.DalamudApiLevel -ne 15) { throw 'Package identity mismatch.' }
 $expected = 'https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip'
 if ($m.DownloadLinkInstall -cne $expected -or $m.DownloadLinkUpdate -cne $expected) { throw 'Download URL mismatch.' }
@@ -23,6 +23,7 @@ if ((Get-FileHash -LiteralPath (Join-Path $verify 'WayneComboTimer.dll') -Algori
     $packedManifest.AssemblyVersion -cne $m.AssemblyVersion -or $packedManifest.InternalName -cne $m.InternalName) { throw 'Packed files differ from the verified build.' }
 [IO.File]::WriteAllText((Join-Path $PWD 'artifacts/build-manifest.json'), (ConvertTo-Json -InputObject @($m) -Depth 20) + [Environment]::NewLine)
 $report = [ordered]@{
+    Name = $m.Name
     Version = $m.AssemblyVersion
     SourceCommit = $env:GITHUB_SHA
     ZipSHA256 = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash

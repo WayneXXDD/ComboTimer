@@ -72,7 +72,7 @@ internal sealed class SettingsUi : IDisposable
         try
         {
             style.WindowMenuButtonPosition = ImGuiDir.Right;
-            visible = ImGui.Begin("Combo Timer###WayneComboTimer", ref open, flags);
+            visible = ImGui.Begin("Nexus HUD###WayneComboTimer", ref open, flags);
         }
         finally { style.WindowMenuButtonPosition = previousMenuPosition; }
         bool collapsedThisFrame = ImGui.IsWindowCollapsed();
