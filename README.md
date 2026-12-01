@@ -17,7 +17,7 @@
 ## 1.2.0.2
 
 - Use ImGui's native collapsed state instead of shrinking an expanded window, so rounded-window minimum-height rules cannot leave a black content strip beneath the titlebar.
-- The original left collapse button is hidden only while beginning this settings window, with the style immediately restored. The right `▶ / ▼` toggle and native close button remain.
+- The native collapse button is placed on the right beside the native close button. This window's button-placement style is immediately restored afterward, so other plugin windows are unaffected.
 - Native titlebar double-click folding, saved expanded dimensions and existing settings are preserved.
 
 ## 1.2.0.1

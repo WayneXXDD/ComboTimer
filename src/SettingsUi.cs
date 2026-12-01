@@ -71,7 +71,7 @@ internal sealed class SettingsUi : IDisposable
         // Keep native titlebar-only collapsing and size restoration, with the toggle on the right.
         try
         {
-            style.WindowMenuButtonPosition = ImGuiDir.None;
+            style.WindowMenuButtonPosition = ImGuiDir.Right;
             visible = ImGui.Begin("Combo Timer###WayneComboTimer", ref open, flags);
         }
         finally { style.WindowMenuButtonPosition = previousMenuPosition; }
@@ -79,7 +79,6 @@ internal sealed class SettingsUi : IDisposable
         if (c.Collapsed != collapsedThisFrame) { c.Collapsed = collapsedThisFrame; changed(); }
         try
         {
-        DrawCollapseButton();
         if (visible && !collapsedThisFrame)
         {
             var size = SettingsWindowLayout.CaptureExpanded(collapsedThisFrame, ImGui.GetWindowSize(), c.WindowSize);
@@ -225,41 +224,6 @@ internal sealed class SettingsUi : IDisposable
             if (ImGui.Button("關閉")) ImGui.CloseCurrentPopup();
         }
         finally { ImGui.EndPopup(); }
-    }
-
-    private void DrawCollapseButton()
-    {
-        var pos = ImGui.GetWindowPos();
-        var size = ImGui.GetWindowSize();
-        var height = ImGui.GetFrameHeight();
-        // One title-bar button beside the native close button; spacing follows the current font size.
-        var min = pos + new Vector2(size.X - height * 2, 0);
-        var max = min + new Vector2(height, height);
-        var hovered = ImGui.IsMouseHoveringRect(min, max, false) && ImGui.IsWindowHovered();
-        var draw = ImGui.GetWindowDrawList();
-        draw.PushClipRect(pos, pos + size, false);
-        if (hovered) draw.AddRectFilled(min + new Vector2(1), max - new Vector2(1),
-            ImGui.GetColorU32(ImGuiCol.ButtonHovered), 3);
-        var center = (min + max) / 2;
-        var radius = Math.Max(3, ImGui.GetFontSize() * .25f);
-        var color = ImGui.GetColorU32(ImGuiCol.Text);
-        if (c.Collapsed)
-            draw.AddTriangleFilled(center + new Vector2(-radius * .6f, -radius),
-                center + new Vector2(-radius * .6f, radius), center + new Vector2(radius, 0), color);
-        else
-            draw.AddTriangleFilled(center + new Vector2(-radius, -radius * .6f),
-                center + new Vector2(radius, -radius * .6f), center + new Vector2(0, radius), color);
-        draw.PopClipRect();
-        if (hovered)
-        {
-            ImGui.SetTooltip(c.Collapsed ? "展開設定" : "折疊設定");
-            if (ImGui.IsMouseClicked(ImGuiMouseButton.Left))
-            {
-                c.Collapsed = !c.Collapsed;
-                resize = true;
-                changed();
-            }
-        }
     }
 
     private void Combo()
