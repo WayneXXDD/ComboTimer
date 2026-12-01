@@ -37,9 +37,9 @@ public sealed class Configuration : IPluginConfiguration
     {
         if (pi.GetPluginConfig() is Configuration existing)
         {
-            var upgrading = existing.Version < 3;
+            var upgrading = existing.Version < 4;
             existing.Normalize();
-            if (upgrading) { existing.Version = 3; pi.SavePluginConfig(existing); }
+            if (upgrading) { existing.Version = 4; pi.SavePluginConfig(existing); }
             if (!existing.IntegrationImported)
                 existing.ImportOriginalSettings(pi, log);
             return existing;
@@ -80,6 +80,7 @@ public sealed class Configuration : IPluginConfiguration
         Modules = NormalizeModules(Modules);
         EnemyHp ??= new(); EnemyDebuffs ??= new(); PersonalDebuffs ??= new();
         Distance ??= new(); Fps ??= new(); Ping ??= new(); ComboVisual ??= new(); NextCombo ??= new();
+        ComboHintLayout.InitializePlacement(new Vector2(-45f + OffsetX, 15f + OffsetY), NextCombo);
         Distance.DistanceWidgetConfigs ??= [];
         Distance.DistanceWidgetConfigs.RemoveAll(w => w is null);
         foreach (var widget in Distance.DistanceWidgetConfigs)
@@ -183,7 +184,7 @@ public sealed class Configuration : IPluginConfiguration
             Ping = settings;
         });
         Normalize();
-        Version = 3;
+        Version = 4;
         IntegrationImported = true;
         pi.SavePluginConfig(this);
         return messages;

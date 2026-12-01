@@ -38,6 +38,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
     private readonly DistanceDisplay distances;
     private readonly StatisticsDisplay statistics;
     private readonly SettingsUi settings;
+    private readonly Action placementChanged;
     private readonly bool[] originalLoaded = new bool[7];
     private readonly SourceConflictGuard sourceGuard;
     private volatile bool sourceCheckRequested;
@@ -66,6 +67,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
         var configRoot = pi.ConfigDirectory.Parent?.FullName;
         sourceGuard = new(configRoot is null ? null : Path.Combine(configRoot, "SimpleTweaksPlugin.json"));
         settings = new(pi, config, log, ConflictReason, MarkChanged, ModuleStatus);
+        placementChanged = MarkChanged;
         statistics = new(dtr, pi, settings.Open, MarkChanged);
         CheckSources();
         lifecycle.RegisterListener(AddonEvent.PreDraw, Hosts, OnDrawHud);
@@ -184,7 +186,9 @@ public sealed unsafe class Plugin : IDalamudPlugin
                         var hints = show && pve && config.NextCombo.Enabled && remaining is > 0
                             ? nextCombo.Update(player!) : ReadOnlySpan<ComboHint>.Empty;
                         hud.Draw(addon, config, remaining,
-                            show && config.AlwaysVisible, viper, player?.EntityId ?? 0, hints);
+                            show && config.AlwaysVisible, viper, player?.EntityId ?? 0, hints,
+                            show && pve && !Cutscene() && settings.EditComboIcons,
+                            show && pve && !Cutscene() && settings.EditComboCountdown);
                     }
                     else hud.Remove(addon);
                     execution.Clear(0);
@@ -237,12 +241,19 @@ public sealed unsafe class Plugin : IDalamudPlugin
             execution.Clear(1);
         }
         catch (Exception error) { ModuleFailed(1, error); }
-        if ((config.NextCombo.Enabled || config.ComboVisual.ProgressBarEnabled) && BeginModule(0)) try
+        if (!Active(0) || objects.LocalPlayer is null)
+            settings.EditComboIcons = settings.EditComboCountdown = false;
+        if ((config.NextCombo.Enabled || config.ComboVisual.ProgressBarEnabled ||
+            settings.EditComboIcons || settings.EditComboCountdown) && BeginModule(0)) try
         {
             var addon = gui.GetAddonByName<AtkUnitBase>(config.UseScreenText ? "_ScreenText" : "_ParameterWidget");
             bool show = Active(0) && objects.LocalPlayer != null && !(config.UseScreenText && Cutscene());
-            hud.DrawNext(addon, config, show && !client.IsPvP);
+            bool editIcons = settings.EditComboIcons, editCountdown = settings.EditComboCountdown;
+            hud.DrawNext(addon, config, show && !client.IsPvP, editIcons);
             hud.DrawProgress(addon, config, show);
+            hud.DrawPlacementFrames(addon, config, show && !client.IsPvP && !Cutscene(),
+                ref editIcons, ref editCountdown, placementChanged);
+            settings.EditComboIcons = editIcons; settings.EditComboCountdown = editCountdown;
             execution.Clear(0);
         }
         catch (Exception error) { ModuleFailed(0, error); }
@@ -268,6 +279,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
         switch (module)
         {
             case 0:
+                settings.EditComboIcons = settings.EditComboCountdown = false;
                 hud.ClearProgress();
                 hud.Remove(gui.GetAddonByName<AtkUnitBase>("_ParameterWidget"));
                 hud.Remove(gui.GetAddonByName<AtkUnitBase>("_ScreenText"));

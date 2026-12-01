@@ -28,6 +28,8 @@ internal sealed class SettingsUi : IDisposable
     private int selected;
     private bool open;
     private bool resize = true;
+    internal bool EditComboIcons { get; set; }
+    internal bool EditComboCountdown { get; set; }
     internal string PingStatus { get; set; } = "正在取得測量位址…";
 
     internal SettingsUi(IDalamudPluginInterface pi, Configuration config, IPluginLog log,
@@ -97,6 +99,7 @@ internal sealed class SettingsUi : IDisposable
                 if (ImGui.Checkbox("##enabled", ref enabled))
                 {
                     c.Modules[i] = enabled;
+                    if (i == 0 && !enabled) EditComboIcons = EditComboCountdown = false;
                     if (i == 2) c.EnemyDebuffs.Enabled = enabled;
                     if (i == 5) c.Fps.Enable = enabled;
                     changed();
@@ -229,28 +232,32 @@ internal sealed class SettingsUi : IDisposable
     private void Combo()
     {
         var next = c.NextCombo;
-        Check("顯示下一段連擊圖示", next.Enabled, v => next.Enabled = v);
+        Check("顯示下一段連擊圖示", next.Enabled, v => { next.Enabled = v; if (!v) EditComboIcons = false; });
         if (next.Enabled)
         {
-            Position("整組位置偏移", next.Offset, v => next.Offset = v);
+            if (ImGui.Button(EditComboIcons ? "鎖定圖示位置" : "解鎖圖示位置（拖曳定位）"))
+                EditComboIcons = !EditComboIcons;
             Float("技能圖示大小", next.IconSize, v => next.IconSize = v, 16, 128);
             Float("圖示上下間距", next.IconGap, v => next.IconGap = v, 0, 40);
-            Float("圖示與倒數間距", next.TimerGap, v => next.TimerGap = v, 0, 80);
-            if (ImGui.Button("重設為快捷列左側排列"))
+            if (ImGui.Button("重設圖示位置"))
             {
-                next.Offset = new(-205, -180); next.IconSize = 72; next.IconGap = next.TimerGap = 8;
+                next.Offset = new(-205, -180); next.IconSize = 72; next.IconGap = 8;
+                next.IconAnchor = ComboHintLayout.LegacyIconAnchor(new(-45f + c.OffsetX, 15f + c.OffsetY), next);
                 changed();
             }
-            ImGui.TextWrapped("位置相對於原本倒數。分支由上往下排列，倒數固定在最下方；單一路線靠近倒數，三個分支時向上延伸。");
-            ImGui.TextWrapped("Viper 圖示追蹤基礎連段；下方秒數持續追蹤 Honed Steel／Honed Reavers。倒數和圖示沿用各自的遊戲狀態。");
         }
+        ImGui.TextWrapped("解鎖後拖曳定位框的標題列，完成後按框右上角 X 鎖定。沒有正在連擊也能預覽；重新載入插件會自動鎖定。");
+        ImGui.TextWrapped("圖示和倒數各自儲存位置；切換圖示開關不會移動倒數。");
         ImGui.Separator();
+        ImGui.TextUnformatted("連段倒數");
+        if (ImGui.Button(EditComboCountdown ? "鎖定倒數位置" : "解鎖倒數位置（拖曳定位）"))
+            EditComboCountdown = !EditComboCountdown;
+        if (ImGui.Button("倒數回到原本 Simple Tweaks 位置"))
+        { next.CountdownOffset = Vector2.Zero; changed(); }
         Check("隱藏 Combo 文字", c.NoComboText, v => c.NoComboText = v);
         Check("常駐顯示", c.AlwaysVisible, v => c.AlwaysVisible = v);
-        Int("字體大小", c.FontSize, v => c.FontSize = v, 6, 255);
+        Int("字體大小（兩種模式共用）", c.FontSize, v => c.FontSize = v, 6, 255);
         Int("小數位數", c.DecimalPlaces, v => c.DecimalPlaces = v, 0, 4);
-        Int("原始倒數 X 偏移", c.OffsetX, v => c.OffsetX = v);
-        Int("原始倒數 Y 偏移", c.OffsetY, v => c.OffsetY = v);
         Color("文字顏色", c.Color, v => c.Color = v);
         Color("外框顏色", c.EdgeColor, v => c.EdgeColor = v);
         Check("補前導零", c.LeadingZero, v => c.LeadingZero = v);

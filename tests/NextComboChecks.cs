@@ -14,7 +14,7 @@ internal static class NextComboChecks
         var one = ComboHintLayout.Calculate(old, settings, 1);
         var two = ComboHintLayout.Calculate(old, settings, 2);
         var three = ComboHintLayout.Calculate(old, settings, 3);
-        Check(one.Timer == old + new Vector2(-205, -20), "The timer moves left below the new icons");
+        Check(one.Timer == old, "The countdown defaults to its original Simple Tweaks position");
         Check(one.Timer == two.Timer && two.Timer == three.Timer, "Branch count cannot make the countdown jump");
         Check(one.Icon(0, 1) == two.Icon(1, 2), "A single branch stays close to the countdown");
         Check(two.Icon(0, 2).X == two.Icon(1, 2).X, "Two choices share one vertical column");
@@ -22,11 +22,14 @@ internal static class NextComboChecks
             "Two choices have the configured vertical spacing");
         Check(three.Icon(2, 3) == two.Icon(1, 2) && three.Icon(0, 3).Y < two.Icon(0, 2).Y,
             "All three Samurai options fit upward without moving the timer");
-        Check(two.Icon(1, 2).Y + two.Size + settings.TimerGap == two.Timer.Y,
-            "The countdown remains below the complete icon column");
+        settings.Enabled = false;
+        Check(ComboHintLayout.Calculate(old, settings, 2).Timer == two.Timer,
+            "The icon toggle cannot move the countdown");
+        settings.Enabled = true;
         settings.IconSize = float.NaN; settings.Offset = new(float.NaN, float.PositiveInfinity);
         Check(ComboHintLayout.Calculate(old, settings, 2) == two, "Invalid legacy values cannot push the new HUD off-screen");
 
+        ComboPlacementChecks.Run();
         if (path is null) { Console.WriteLine($"Passed {checks} next-combo layout checks; no game-data path supplied."); return; }
         var rows = JsonSerializer.Deserialize<ComboActionData[]>(File.ReadAllText(path))!;
         var catalog = new ComboHintCatalog(rows);

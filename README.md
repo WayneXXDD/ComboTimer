@@ -14,6 +14,16 @@
 
 設定視窗右上角有摺疊／展開按鈕。摺疊後保留標題列，各項功能繼續運作。
 
+## 1.4.0.0
+
+- `/ct` → **Combo Timer** now has separate unlock/lock buttons for **Combo Icons** and **Combo Countdown**. Drag each frame's title bar and press its X to lock it. The settings window can be closed while positioning.
+- Positions save automatically after dragging. Editing is session-only: reloads start locked, and locked frames have no input-capturing window.
+- Icon placement migrates from the current custom position. The countdown defaults back to the original imported Simple Tweaks position. Each frame has its own reset control.
+- Icon visibility, icon size and icon dragging cannot move the countdown. Countdown dragging cannot move the icons. The original font, font size, edge and native text-box alignment are used in both visibility modes.
+- When unlocked without an active combo, icons use numbered placement placeholders and the countdown uses an explicit positioning preview. Normal expiration and visibility rules resume when locked.
+- Source-plugin conflicts, disabling the combo module and logout stop editing. HUD rebuilds and scale changes rebase the editor frame without writing fake mouse movement into the saved position.
+- Other modules and existing combo selection/countdown rules remain unchanged. Live dragging/rendering and FPS require in-game verification.
+
 ## 1.3.0.1
 
 - Plugin installer name and settings window title are now **Nexus HUD**. The **Combo Timer** module name and `/ct` command remain.
