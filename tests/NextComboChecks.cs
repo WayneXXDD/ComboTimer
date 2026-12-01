@@ -39,7 +39,21 @@ internal static class NextComboChecks
                 $"Job {job}, last {last}, level {level}: expected [{string.Join(',', wanted)}], got [{string.Join(',', actual)}]");
         }
 
+        Expect(1, 9, 4, [15]);
+        Expect(3, 31, 4, [37]);
+        Expect(4, 75, 18, [78, 87]);
+        Expect(29, 2240, 4, [2242]);
         Expect(19, 9, 100, [15]);
+        Expect(19, 7381, 100, [16457]);
+        Expect(21, 41, 100, [16462]);
+        Expect(22, 86, 100, [7397]);
+        Expect(22, 25770, 100, [7397]);
+        Expect(22, 7397, 100, [16477]);
+        Expect(30, 2254, 100, [16488]);
+        Expect(32, 3621, 100, [16468]);
+        Expect(37, 16141, 100, [16149]);
+        Expect(38, 15993, 100, [15994]);
+        Expect(39, 24376, 100, [24377]);
         Expect(19, 15, 59, [21]);
         Expect(19, 15, 60, [3539]);
         Expect(21, 37, 49, [42]);
