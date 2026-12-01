@@ -2,7 +2,7 @@
   "Author": "WayneXXDD",
   "Name": "Combo Timer (Wayne)",
   "InternalName": "WayneComboTimer",
-  "AssemblyVersion": "1.2.0.2",
+  "AssemblyVersion": "1.3.0.0",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "IsTestingExclusive": false,
@@ -20,5 +20,5 @@
   "DownloadLinkInstall": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
   "DownloadLinkUpdate": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
   "IconUrl": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/main/assets/icon.png",
-  "Changelog": "Fix enemy-list actual-HP lookup by matching each rendered component to its logical enemy ID; keep true fractional HP and avoid fake decimals on integer-bar fallback. Fix the right titlebar collapse button: folded windows show only the titlebar, expanded windows restore their size, and previously corrupted tiny heights recover. Existing module settings and HUD appearance are retained."
+  "Changelog": "Show the next timed combo action(s) in a vertical icon column, with the existing native countdown centered below. Branches, learned upgrades and level sync are handled across all current native-combo jobs, including Beastmaster. Viper keeps the Honed Steel/Reavers timer while showing its basic combo's next choices. The requested layout is enabled on update; position, size and spacing are adjustable in /ct. Existing fonts, colors and other modules are retained."
 }

@@ -1,11 +1,14 @@
 using System.Numerics;
+using Dalamud.Plugin.Services;
+using Dalamud.Interface.Textures;
+using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.System.Memory;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 
 namespace WayneComboTimer;
 
 // Native HUD layout and styling adapted from Simple Tweaks' Combo Timer (AGPL-3.0).
-internal sealed unsafe class HudText
+internal sealed unsafe class HudText(ITextureProvider textures)
 {
     private const uint NodeId = 0x57544354;
     private string? lastText;
@@ -14,8 +17,10 @@ internal sealed unsafe class HudText
     private float? secondsRemaining;
     private float progressFraction;
     private readonly ComboProgress progress = new();
+    private readonly ComboHint[] nextHints = new ComboHint[8];
+    private int hintCount;
 
-    internal void Draw(AtkUnitBase* addon, Configuration config, float? seconds, bool showIdle, bool viper = false, uint actor = 0)
+    internal void Draw(AtkUnitBase* addon, Configuration config, float? seconds, bool showIdle, bool viper = false, uint actor = 0, ReadOnlySpan<ComboHint> hints = default)
     {
         if (addon == null || addon->RootNode == null)
             return;
@@ -23,6 +28,8 @@ internal sealed unsafe class HudText
         if (activeHost != (nint)addon) { lastText = null; progress.Reset(); }
         activeHost = (nint)addon;
         secondsRemaining = seconds;
+        hintCount = config.NextCombo.Enabled && seconds is > 0 ? Math.Min(hints.Length, nextHints.Length) : 0;
+        hints[..hintCount].CopyTo(nextHints);
         progressFraction = progress.Fraction(seconds, viper, actor);
         var text = (AtkTextNode*)FindNode(addon);
         if (seconds == null && !showIdle)
@@ -41,7 +48,9 @@ internal sealed unsafe class HudText
 
         ref var node = ref text->AtkResNode;
         node.ToggleVisibility(true);
-        node.SetPositionFloat(-45f + config.OffsetX, 15f + config.OffsetY);
+        var original = new Vector2(-45f + config.OffsetX, 15f + config.OffsetY);
+        var position = config.NextCombo.Enabled ? ComboHintLayout.Calculate(original, config.NextCombo, hintCount).Timer : original;
+        node.SetPositionFloat(position.X, position.Y);
         var fontSize = (byte)Math.Clamp(config.FontSize, 6, 255);
         if (lastFontSize != fontSize) { lastText = null; lastFontSize = fontSize; }
         text->FontSize = text->LineSpacing = fontSize;
@@ -66,7 +75,28 @@ internal sealed unsafe class HudText
 
     internal void ClearProgress()
     {
-        activeHost = 0; secondsRemaining = null; progressFraction = 0; progress.Reset(); lastText = null;
+        activeHost = 0; secondsRemaining = null; progressFraction = 0; progress.Reset(); lastText = null; hintCount = 0;
+    }
+
+    internal void DrawNext(AtkUnitBase* addon, Configuration config, bool enabled)
+    {
+        if (!enabled || !config.NextCombo.Enabled || hintCount == 0 || secondsRemaining is not > 0 ||
+            addon == null || !addon->IsVisible || addon->RootNode == null ||
+            !addon->RootNode->IsVisible() || (nint)addon != activeHost) return;
+        var node = FindNode(addon);
+        if (node == null || !node->IsVisible()) return;
+        var geometry = ComboHintLayout.Calculate(Vector2.Zero, config.NextCombo, hintCount);
+        var scale = Math.Clamp(addon->Scale, .1f, 5);
+        var timer = new Vector2(node->ScreenX, node->ScreenY) + ImGui.GetMainViewport().Pos;
+        var size = new Vector2(geometry.Size) * scale;
+        var draw = ImGui.GetBackgroundDrawList();
+        for (int i = 0; i < hintCount; i++)
+        {
+            var texture = textures.GetFromGameIcon(new GameIconLookup(nextHints[i].Icon)).GetWrapOrDefault();
+            if (texture == null) continue;
+            var top = timer + (geometry.Icon(i, hintCount) - geometry.Timer) * scale;
+            draw.AddImage(texture.Handle, top, top + size);
+        }
     }
 
     internal void DrawProgress(AtkUnitBase* addon, Configuration config, bool enabled)

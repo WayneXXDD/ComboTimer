@@ -33,7 +33,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Action data export failed.' }
       - name: Check original rules, migration and improvements
         run: |
-          dotnet run --project tests/ViperStarterChecks.csproj --configuration Release
+          dotnet run --project tests/ViperStarterChecks.csproj --configuration Release -- (Join-Path $env:RUNNER_TEMP 'ComboActions.json')
           if ($LASTEXITCODE -ne 0) { throw 'Regression checks failed.' }
           git diff --exit-code 61372c0b7d7409d0237e82067a261174c2caa28d -- src/TimerLogic.cs src/ViperStarter.cs src/ComboActions.cs src/SourceConflictGuard.cs assets LICENSE THIRD-PARTY-NOTICES.txt
           if ($LASTEXITCODE -ne 0) { throw 'Original combo rules, conflict handling or assets changed.' }
@@ -50,7 +50,7 @@ jobs:
         run: ./.github/scripts/Package-Plugin.ps1
       - uses: actions/upload-artifact@v4
         with:
-          name: ComboTimer-1.2.0.2
+          name: ComboTimer-1.3.0.0
           path: artifacts/*
           if-no-files-found: error
       - name: Publish verified package

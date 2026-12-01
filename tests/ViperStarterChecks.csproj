@@ -18,5 +18,7 @@
     <Compile Include="../src/ModuleExecutionGuard.cs" Link="ModuleExecutionGuard.cs" />
     <Compile Include="../src/EnemyRowBinding.cs" Link="EnemyRowBinding.cs" />
     <Compile Include="../src/SettingsWindowLayout.cs" Link="SettingsWindowLayout.cs" />
+    <Compile Include="../src/ComboHintRules.cs" Link="ComboHintRules.cs" />
+    <Compile Include="../src/ComboHintLayout.cs" Link="ComboHintLayout.cs" />
   </ItemGroup>
 </Project>

@@ -14,6 +14,17 @@
 
 設定視窗右上角有摺疊／展開按鈕。摺疊後保留標題列，各項功能繼續運作。
 
+## 1.3.0.0
+
+- Next-step skill icons are shown in a vertical column. A single choice sits immediately above the countdown; two choices occupy two rows; three Samurai branches extend upward. The countdown stays at the same position.
+- The original native-font countdown moves below the icon column, to the left of its former position. Existing font, color, decimal and warning/progress settings are retained.
+- The new layout is enabled on update. Use `/ct` → **Combo Timer** to adjust the column offset, icon size, icon gap or countdown gap. Turning off **顯示下一段連擊圖示** restores the previous countdown layout.
+- Native timed combos are supported for PLD, WAR, DRK, GNB, DRG, NIN, SAM, RPR, MCH, DNC, RDM and BST, plus VPR's basic single-target/area combos. Related base classes follow their game job-category assignments. This is a combo continuation display, not a full rotation solver.
+- VPR's countdown continues tracking Honed Steel / Honed Reavers, including above 60 seconds. Its skill choices track the current basic combo step separately and do not shorten that status timer.
+- Action metadata is cached at load. Per-frame selection reads the existing native combo state, uses small fixed arrays and resolves only candidate upgrade families. Rotation-plugin adjustments cannot replace a combo option with an unrelated action.
+- Current Global game-data checks cover transformed actions marked non-hotbar, both branches, all three Samurai choices, upgraded actions, level sync, job filtering, invalid replacements and fixed countdown placement. In-game icon placement and FPS require live verification.
+- Other six integrated modules, original countdown rules, conflict handling and settings import sources are unchanged.
+
 ## 1.2.0.2
 
 - Use ImGui's native collapsed state instead of shrinking an expanded window, so rounded-window minimum-height rules cannot leave a black content strip beneath the titlebar.

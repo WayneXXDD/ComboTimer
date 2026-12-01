@@ -20,6 +20,7 @@ public sealed class Configuration : IPluginConfiguration
     public DistanceSettings Distance { get; set; } = new();
     public FpsSettings Fps { get; set; } = new();
     public PingSettings Ping { get; set; } = new();
+    public NextComboSettings NextCombo { get; set; } = new();
     public ComboVisualSettings ComboVisual { get; set; } = new();
     public bool AlwaysVisible { get; set; }
     public bool NoComboText { get; set; }
@@ -78,7 +79,7 @@ public sealed class Configuration : IPluginConfiguration
     {
         Modules = NormalizeModules(Modules);
         EnemyHp ??= new(); EnemyDebuffs ??= new(); PersonalDebuffs ??= new();
-        Distance ??= new(); Fps ??= new(); Ping ??= new(); ComboVisual ??= new();
+        Distance ??= new(); Fps ??= new(); Ping ??= new(); ComboVisual ??= new(); NextCombo ??= new();
         Distance.DistanceWidgetConfigs ??= [];
         Distance.DistanceWidgetConfigs.RemoveAll(w => w is null);
         foreach (var widget in Distance.DistanceWidgetConfigs)
@@ -119,7 +120,7 @@ public sealed class Configuration : IPluginConfiguration
                     FontSize = imported.FontSize; OffsetX = imported.OffsetX; OffsetY = imported.OffsetY;
                     Color = imported.Color; EdgeColor = imported.EdgeColor;
                     LeadingZero = imported.LeadingZero; DecimalPlaces = imported.DecimalPlaces;
-                    UseScreenText = imported.UseScreenText; ComboVisual = imported.ComboVisual;
+                    UseScreenText = imported.UseScreenText; ComboVisual = imported.ComboVisual; NextCombo = imported.NextCombo;
                     break;
                 case 1: EnemyHp = imported.EnemyHp; break;
                 case 2: EnemyDebuffs = imported.EnemyDebuffs; break;

@@ -228,12 +228,29 @@ internal sealed class SettingsUi : IDisposable
 
     private void Combo()
     {
+        var next = c.NextCombo;
+        Check("顯示下一段連擊圖示", next.Enabled, v => next.Enabled = v);
+        if (next.Enabled)
+        {
+            Position("整組位置偏移", next.Offset, v => next.Offset = v);
+            Float("技能圖示大小", next.IconSize, v => next.IconSize = v, 16, 128);
+            Float("圖示上下間距", next.IconGap, v => next.IconGap = v, 0, 40);
+            Float("圖示與倒數間距", next.TimerGap, v => next.TimerGap = v, 0, 80);
+            if (ImGui.Button("重設為快捷列左側排列"))
+            {
+                next.Offset = new(-205, -180); next.IconSize = 72; next.IconGap = next.TimerGap = 8;
+                changed();
+            }
+            ImGui.TextWrapped("位置相對於原本倒數。分支由上往下排列，倒數固定在最下方；單一路線靠近倒數，三個分支時向上延伸。");
+            ImGui.TextWrapped("Viper 圖示追蹤基礎連段；下方秒數持續追蹤 Honed Steel／Honed Reavers。倒數和圖示沿用各自的遊戲狀態。");
+        }
+        ImGui.Separator();
         Check("隱藏 Combo 文字", c.NoComboText, v => c.NoComboText = v);
         Check("常駐顯示", c.AlwaysVisible, v => c.AlwaysVisible = v);
         Int("字體大小", c.FontSize, v => c.FontSize = v, 6, 255);
         Int("小數位數", c.DecimalPlaces, v => c.DecimalPlaces = v, 0, 4);
-        Int("X 位置偏移", c.OffsetX, v => c.OffsetX = v);
-        Int("Y 位置偏移", c.OffsetY, v => c.OffsetY = v);
+        Int("原始倒數 X 偏移", c.OffsetX, v => c.OffsetX = v);
+        Int("原始倒數 Y 偏移", c.OffsetY, v => c.OffsetY = v);
         Color("文字顏色", c.Color, v => c.Color = v);
         Color("外框顏色", c.EdgeColor, v => c.EdgeColor = v);
         Check("補前導零", c.LeadingZero, v => c.LeadingZero = v);

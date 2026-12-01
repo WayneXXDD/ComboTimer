@@ -27,7 +27,8 @@ public sealed unsafe class Plugin : IDalamudPlugin
     private readonly IPluginLog log;
     private readonly Configuration config;
     private readonly TimerLogic timer;
-    private readonly HudText hud = new();
+    private readonly HudText hud;
+    private readonly ComboHintTracker nextCombo;
     private readonly PersonalDebuffs personal = new();
     private readonly EnemyStatuses statuses;
     private readonly EnemyHp enemyHp;
@@ -47,13 +48,15 @@ public sealed unsafe class Plugin : IDalamudPlugin
 
     public Plugin(IDalamudPluginInterface pi, IDataManager data, IObjectTable objects, IClientState client,
         ICondition conditions, IGameGui gameGui, IAddonLifecycle lifecycle, IFramework framework,
-        ICommandManager commands, IPluginLog log, ITargetManager targets, IDtrBar dtr)
+        ICommandManager commands, IPluginLog log, ITargetManager targets, IDtrBar dtr, ITextureProvider textures)
     {
         this.pi = pi; this.objects = objects; this.client = client; this.conditions = conditions;
         gui = gameGui; this.lifecycle = lifecycle; this.framework = framework; this.commands = commands;
         this.log = log; this.targets = targets;
         config = Configuration.Load(pi, log);
         timer = new(data);
+        nextCombo = new(data);
+        hud = new(textures);
         statuses = new(data);
         enemyHp = new();
         execution = new((module, error) => log.Error(error, "{Module} display failed; other modules remain active.", SettingsUi.Names[module]));
@@ -175,8 +178,11 @@ public sealed unsafe class Plugin : IDalamudPlugin
                     {
                         bool show = Active(0) && player != null && !(config.UseScreenText && Cutscene());
                         bool viper = player?.ClassJob.RowId == TimerLogic.ViperJob && pve;
-                        hud.Draw(addon, config, show ? timer.Remaining(player!, viper) : null,
-                            show && config.AlwaysVisible, viper, player?.EntityId ?? 0);
+                        var remaining = show ? timer.Remaining(player!, viper) : null;
+                        var hints = show && pve && config.NextCombo.Enabled && remaining is > 0
+                            ? nextCombo.Update(player!) : ReadOnlySpan<ComboHint>.Empty;
+                        hud.Draw(addon, config, remaining,
+                            show && config.AlwaysVisible, viper, player?.EntityId ?? 0, hints);
                     }
                     else hud.Remove(addon);
                     execution.Clear(0);
@@ -229,11 +235,12 @@ public sealed unsafe class Plugin : IDalamudPlugin
             execution.Clear(1);
         }
         catch (Exception error) { ModuleFailed(1, error); }
-        if (config.ComboVisual.ProgressBarEnabled && BeginModule(0)) try
+        if ((config.NextCombo.Enabled || config.ComboVisual.ProgressBarEnabled) && BeginModule(0)) try
         {
-            hud.DrawProgress(gui.GetAddonByName<AtkUnitBase>(
-                config.UseScreenText ? "_ScreenText" : "_ParameterWidget"), config,
-                Active(0) && objects.LocalPlayer != null && !(config.UseScreenText && Cutscene()));
+            var addon = gui.GetAddonByName<AtkUnitBase>(config.UseScreenText ? "_ScreenText" : "_ParameterWidget");
+            bool show = Active(0) && objects.LocalPlayer != null && !(config.UseScreenText && Cutscene());
+            hud.DrawNext(addon, config, show && !client.IsPvP);
+            hud.DrawProgress(addon, config, show);
             execution.Clear(0);
         }
         catch (Exception error) { ModuleFailed(0, error); }
