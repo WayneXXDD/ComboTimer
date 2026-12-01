@@ -149,7 +149,8 @@ public sealed unsafe class Plugin : IDalamudPlugin
             var ping = statistics.Monitor.Current;
             execution.Clear(6);
             if (ReferenceEquals(lastPingStatus, ping)) return;
-            settings.PingStatus = string.IsNullOrEmpty(ping.Address) ? ping.Error ?? "正在取得測量位址…" :
+            settings.PingStatus = ping.State == PingMeasurementState.Disabled ? "Ping 功能目前已停用。" :
+                string.IsNullOrEmpty(ping.Address) ? ping.Error ?? "正在取得測量位址…" :
                 (ping.UsingDataCenter ? "使用資料中心備援位址（連線經過轉接時，可能與實際遊戲連線延遲不同）" :
                     "使用遊戲連線位址") + "\n" + ping.Address +
                 (ping.Error is null ? "" : "\n" + ping.Error);

@@ -57,7 +57,7 @@ internal sealed unsafe class EnemyHp
                 entry.Id = id; entry.Current = entry.Maximum = null;
                 if (needHp && id != 0 && characters != null)
                 {
-                    var enemy = characters->LookupBattleCharaByEntityId(id);
+                    var enemy = (Character*)characters->LookupBattleCharaByEntityId(id);
                     if (enemy != null && enemy->CharacterData.MaxHealth > 0)
                     { entry.Current = enemy->CharacterData.Health; entry.Maximum = enemy->CharacterData.MaxHealth; }
                 }

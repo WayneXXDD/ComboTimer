@@ -69,7 +69,8 @@ internal sealed unsafe class HudText
     internal void DrawProgress(AtkUnitBase* addon, Configuration config, bool enabled)
     {
         if (!enabled || !config.ComboVisual.ProgressBarEnabled || secondsRemaining is not > 0 ||
-            addon == null || !addon->IsVisible || (nint)addon != activeHost) return;
+            addon == null || !addon->IsVisible || addon->RootNode == null ||
+            !addon->RootNode->IsVisible() || (nint)addon != activeHost) return;
         var node = FindNode(addon);
         if (node == null || !node->IsVisible()) return;
         var visual = config.ComboVisual;

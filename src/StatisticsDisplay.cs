@@ -198,7 +198,15 @@ internal sealed unsafe class StatisticsDisplay(IDtrBar dtr, IDalamudPluginInterf
 
     public void Dispose()
     {
-        fpsEntry?.Remove(); pingEntry?.Remove();
-        pingFont?.Dispose(); Monitor.Dispose();
+        try { fpsEntry?.Remove(); }
+        finally
+        {
+            try { pingEntry?.Remove(); }
+            finally
+            {
+                try { pingFont?.Dispose(); }
+                finally { Monitor.Dispose(); }
+            }
+        }
     }
 }
