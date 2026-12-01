@@ -9,6 +9,7 @@ internal sealed unsafe class HudText
 {
     private const uint NodeId = 0x57544354;
     private string? lastText;
+    private byte lastFontSize;
     private nint activeHost;
     private float? secondsRemaining;
     private float progressFraction;
@@ -41,7 +42,9 @@ internal sealed unsafe class HudText
         ref var node = ref text->AtkResNode;
         node.ToggleVisibility(true);
         node.SetPositionFloat(-45f + config.OffsetX, 15f + config.OffsetY);
-        text->FontSize = text->LineSpacing = (byte)Math.Clamp(config.FontSize, 6, 255);
+        var fontSize = (byte)Math.Clamp(config.FontSize, 6, 255);
+        if (lastFontSize != fontSize) { lastText = null; lastFontSize = fontSize; }
+        text->FontSize = text->LineSpacing = fontSize;
         var c = Vector4.Clamp(DisplayRules.ComboColor(config.Color, config.ComboVisual, seconds), Vector4.Zero, Vector4.One) * 255f;
         var e = Vector4.Clamp(config.EdgeColor, Vector4.Zero, Vector4.One) * 255f;
         text->TextColor.R = (byte)c.X; text->TextColor.G = (byte)c.Y;

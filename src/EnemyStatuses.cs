@@ -140,6 +140,7 @@ internal sealed unsafe class EnemyStatuses(IDataManager data)
                 settings.DurationX, settings.DurationY, settings.FontSize, settings.DurationPadding,
                 settings.DurationTextColor, settings.DurationEdgeColor);
             if (previousLayout == layout) return;
+            Array.Fill(displayedSeconds, -1); // Font/layout changes must also invalidate cached text geometry.
             var parent = (AtkResNode*)root;
             var scale = Math.Clamp(settings.Scale, .1f, 5);
             parent->SetPositionFloat(settings.GroupX, settings.GroupY);
