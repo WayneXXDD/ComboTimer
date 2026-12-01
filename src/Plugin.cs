@@ -55,7 +55,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
         config = Configuration.Load(pi, log);
         timer = new(data);
         statuses = new(data);
-        enemyHp = new(objects);
+        enemyHp = new();
         execution = new((module, error) => log.Error(error, "{Module} display failed; other modules remain active.", SettingsUi.Names[module]));
         distances = new(gui, targets, objects);
         var configRoot = pi.ConfigDirectory.Parent?.FullName;
@@ -110,12 +110,19 @@ public sealed unsafe class Plugin : IDalamudPlugin
             ? "此功能剛才發生錯誤，已暫停並會自動重試；詳細原因已寫入紀錄。"
             : module == 4 ? personal.Status : null;
 
-    private void RunModule(int module, Action action)
+    private bool BeginModule(int module)
     {
         bool active = Active(module);
         if (previousModuleState[module] != active)
         { execution.Clear(module); previousModuleState[module] = active; }
-        execution.Run(module, action, () => CleanupModule(module));
+        return execution.CanRun(module);
+    }
+
+    private void ModuleFailed(int module, Exception error)
+    {
+        try { CleanupModule(module); }
+        catch (Exception cleanupError) { error = new AggregateException(error, cleanupError); }
+        execution.Fail(module, error);
     }
 
     private void OnFramework(IFramework _)
@@ -130,19 +137,25 @@ public sealed unsafe class Plugin : IDalamudPlugin
         }
         catch (Exception e) { lastSourceCheck = Stopwatch.GetTimestamp(); Report(e); }
 
-        RunModule(5, () => statistics.UpdateFps(Active(5), config.Fps));
-        RunModule(6, () =>
+        if (BeginModule(5))
+        {
+            try { statistics.UpdateFps(Active(5), config.Fps); execution.Clear(5); }
+            catch (Exception error) { ModuleFailed(5, error); }
+        }
+        if (BeginModule(6)) try
         {
             uint dataCenterId = objects.LocalPlayer?.CurrentWorld.ValueNullable?.DataCenter.RowId ?? 0u;
             statistics.UpdatePing(Active(6) && client.IsLoggedIn, config.Ping, dataCenterId);
             var ping = statistics.Monitor.Current;
+            execution.Clear(6);
             if (ReferenceEquals(lastPingStatus, ping)) return;
             settings.PingStatus = string.IsNullOrEmpty(ping.Address) ? ping.Error ?? "正在取得測量位址…" :
                 (ping.UsingDataCenter ? "使用資料中心備援位址（連線經過轉接時，可能與實際遊戲連線延遲不同）" :
                     "使用遊戲連線位址") + "\n" + ping.Address +
                 (ping.Error is null ? "" : "\n" + ping.Error);
             lastPingStatus = ping;
-        });
+        }
+        catch (Exception error) { ModuleFailed(6, error); }
     }
 
     private void OnDrawHud(AddonEvent _, AddonArgs args)
@@ -155,7 +168,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
             bool pve = !client.IsPvP;
             if (args.AddonName is "_ParameterWidget" or "_ScreenText")
             {
-                RunModule(0, () =>
+                if (BeginModule(0)) try
                 {
                     if (args.AddonName == (config.UseScreenText ? "_ScreenText" : "_ParameterWidget"))
                     {
@@ -165,18 +178,39 @@ public sealed unsafe class Plugin : IDalamudPlugin
                             show && config.AlwaysVisible, viper, player?.EntityId ?? 0);
                     }
                     else hud.Remove(addon);
-                });
+                    execution.Clear(0);
+                }
+                catch (Exception error) { ModuleFailed(0, error); }
             }
-            if (args.AddonName == "_EnemyList")
-                RunModule(2, () => statuses.Update((AddonEnemyList*)addon, Active(2) && pve,
-                    player?.EntityId ?? 0, config.EnemyDebuffs));
-            if (args.AddonName is "_TargetInfo" or "_TargetInfoBuffDebuff")
-                RunModule(4, () => personal.Update(addon, args.AddonName, Active(4) && pve,
-                    targets.Target as Dalamud.Game.ClientState.Objects.Types.IBattleChara,
-                    player?.EntityId ?? 0, config.PersonalDebuffs.Scale));
-            if (DistanceDisplay.Hosts.Contains(args.AddonName))
-                RunModule(3, () => distances.Update(addon, args.AddonName, Active(3) && pve && !Cutscene(),
-                    combat, config.Distance));
+            if (args.AddonName == "_EnemyList" && BeginModule(2))
+            {
+                try
+                {
+                    statuses.Update((AddonEnemyList*)addon, Active(2) && pve, player?.EntityId ?? 0, config.EnemyDebuffs);
+                    execution.Clear(2);
+                }
+                catch (Exception error) { ModuleFailed(2, error); }
+            }
+            if ((args.AddonName is "_TargetInfo" or "_TargetInfoBuffDebuff") && BeginModule(4))
+            {
+                try
+                {
+                    personal.Update(addon, args.AddonName, Active(4) && pve,
+                        targets.Target as Dalamud.Game.ClientState.Objects.Types.IBattleChara,
+                        player?.EntityId ?? 0, config.PersonalDebuffs.Scale);
+                    execution.Clear(4);
+                }
+                catch (Exception error) { ModuleFailed(4, error); }
+            }
+            if (DistanceDisplay.Hosts.Contains(args.AddonName) && BeginModule(3))
+            {
+                try
+                {
+                    distances.Update(addon, args.AddonName, Active(3) && pve && !Cutscene(), combat, config.Distance);
+                    execution.Clear(3);
+                }
+                catch (Exception error) { ModuleFailed(3, error); }
+            }
         }
         catch (Exception e) { Report(e); }
     }
@@ -186,24 +220,34 @@ public sealed unsafe class Plugin : IDalamudPlugin
         try { settings.Draw(); }
         catch (Exception e) { Report(e); }
 
-        RunModule(1, () =>
+        if (BeginModule(1)) try
         {
             if (Active(1) && conditions[ConditionFlag.InCombat] && !client.IsPvP)
                 enemyHp.Draw(gui.GetAddonByName<AtkUnitBase>("_EnemyList"), config.EnemyHp);
             else enemyHp.Release();
-        });
-        if (config.ComboVisual.ProgressBarEnabled)
-            RunModule(0, () => hud.DrawProgress(gui.GetAddonByName<AtkUnitBase>(
+            execution.Clear(1);
+        }
+        catch (Exception error) { ModuleFailed(1, error); }
+        if (config.ComboVisual.ProgressBarEnabled && BeginModule(0)) try
+        {
+            hud.DrawProgress(gui.GetAddonByName<AtkUnitBase>(
                 config.UseScreenText ? "_ScreenText" : "_ParameterWidget"), config,
-                Active(0) && objects.LocalPlayer != null && !(config.UseScreenText && Cutscene())));
-        RunModule(6, () => statistics.Draw(Active(6) && client.IsLoggedIn, Cutscene(), config.Ping));
+                Active(0) && objects.LocalPlayer != null && !(config.UseScreenText && Cutscene()));
+            execution.Clear(0);
+        }
+        catch (Exception error) { ModuleFailed(0, error); }
+        if (BeginModule(6)) try
+        {
+            statistics.Draw(Active(6) && client.IsLoggedIn, Cutscene(), config.Ping);
+            execution.Clear(6);
+        }
+        catch (Exception error) { ModuleFailed(6, error); }
         try
         {
             if (dirty && !ImGui.IsAnyItemActive() && Stopwatch.GetElapsedTime(lastSave).TotalMilliseconds > 500)
             {
                 pi.SavePluginConfig(config);
-                lastSave = Stopwatch.GetTimestamp();
-                dirty = false;
+                lastSave = Stopwatch.GetTimestamp(); dirty = false;
             }
         }
         catch (Exception e) { Report(e); }

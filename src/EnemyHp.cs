@@ -1,14 +1,13 @@
 using System.Diagnostics;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Game.ClientState.Objects.Types;
-using Dalamud.Plugin.Services;
+using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 
 namespace WayneComboTimer;
 
-internal sealed unsafe class EnemyHp(IObjectTable objects)
+internal sealed unsafe class EnemyHp
 {
     private sealed class Entry
     {
@@ -35,6 +34,7 @@ internal sealed unsafe class EnemyHp(IObjectTable objects)
         var stage = AtkStage.Instance();
         var numbers = stage == null ? null : stage->GetNumberArrayData(NumberArrayType.EnemyList);
         bool canReadIds = numbers != null && numbers->IntArray != null && numbers->Size >= 51;
+        var characters = CharacterManager.Instance();
         bool sample = Stopwatch.GetElapsedTime(lastSample).TotalMilliseconds >= 100;
         if (sample) lastSample = Stopwatch.GetTimestamp();
 
@@ -51,14 +51,19 @@ internal sealed unsafe class EnemyHp(IObjectTable objects)
             uint id = canReadIds ? (uint)numbers->IntArray[8 + i * 6] : 0;
             var entry = entries[i];
             bool newEnemy = entry.Id != id;
-            if (sample || newEnemy || !settings.UseActualHp)
+            bool needHp = DisplayRules.NeedsActualHp(settings);
+            if (sample || newEnemy || !needHp || entry.Mode != settings.DisplayMode)
             {
                 entry.Id = id; entry.Current = entry.Maximum = null;
-                if (settings.UseActualHp && id != 0 && objects.SearchByEntityId(id) is IBattleChara enemy && enemy.MaxHp > 0)
-                { entry.Current = enemy.CurrentHp; entry.Maximum = enemy.MaxHp; }
+                if (needHp && id != 0 && characters != null)
+                {
+                    var enemy = characters->LookupBattleCharaByEntityId(id);
+                    if (enemy != null && enemy->CharacterData.MaxHealth > 0)
+                    { entry.Current = enemy->CharacterData.Health; entry.Maximum = enemy->CharacterData.MaxHealth; }
+                }
             }
             var actual = entry.Current.HasValue && entry.Maximum is > 0;
-            double percent = actual ? DisplayRules.HpPercent(entry.Current!.Value, entry.Maximum!.Value)!.Value :
+            double percent = settings.UseActualHp && actual ? DisplayRules.HpPercent(entry.Current!.Value, entry.Maximum!.Value)!.Value :
                 Math.Clamp(bar->ScaleX, 0, 1) * 100d;
             var decimals = Math.Clamp(settings.DecimalPlaces, 0, 2);
             if (entry.Text.Length == 0 || newEnemy || entry.Percent != percent || entry.Decimals != decimals ||

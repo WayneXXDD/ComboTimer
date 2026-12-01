@@ -71,8 +71,11 @@ internal sealed unsafe class StatisticsDisplay(IDtrBar dtr, IDalamudPluginInterf
             pingEntry?.Remove(); pingEntry = null; dtrReading = null; dtrFormat = -1;
             return;
         }
-        try { pingEntry ??= dtr.Get("Ping0"); }
-        catch (ArgumentException) { }
+        if (pingEntry == null)
+        {
+            try { pingEntry = dtr.Get("Ping0"); pingEntry.OnClick = _ => openSettings(6); }
+            catch (ArgumentException) { }
+        }
         if (pingEntry == null) return;
         var value = Monitor.Current;
         int format = (ping.ServerBarDisplayLast ? 1 : 0) | (ping.ServerBarDisplayAverage ? 2 : 0);
@@ -87,7 +90,6 @@ internal sealed unsafe class StatisticsDisplay(IDtrBar dtr, IDalamudPluginInterf
             dtrReading = value; dtrFormat = format;
         }
         pingEntry.Shown = true;
-        pingEntry.OnClick = _ => openSettings(6);
     }
 
     internal void StopPing()

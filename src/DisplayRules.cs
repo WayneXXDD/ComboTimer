@@ -26,6 +26,9 @@ internal static class DisplayRules
         return value <= critical ? settings.CriticalColor : value <= warning ? settings.WarningColor : normal;
     }
 
+    internal static bool NeedsActualHp(EnemyHpSettings settings)
+        => settings.UseActualHp || settings.DisplayMode != HpDisplayMode.Percentage;
+
     internal static double? HpPercent(uint current, uint maximum)
         => maximum == 0 ? null : Math.Clamp(100d * current / maximum, 0, 100);
 

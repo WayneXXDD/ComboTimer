@@ -14,7 +14,9 @@ internal sealed unsafe class DistanceDisplay(IGameGui gui, ITargetManager target
     internal static readonly string[] Hosts = ["_TargetInfo", "_TargetInfoMainTarget", "_FocusTargetInfo", "_ScreenText"];
     private const uint FirstId = 0x57546000;
     private readonly Dictionary<nint, int> previousCounts = [];
-    private readonly Dictionary<(nint Host, uint Id), string> previousText = [];
+    private readonly record struct TextKey(float Distance, int Precision, bool Units, bool Marker, bool Ring);
+    private readonly record struct TextCache(TextKey Key, string Text);
+    private readonly Dictionary<(nint Host, uint Id), TextCache> previousText = [];
 
     internal void Update(AtkUnitBase* addon, string host, bool enabled, bool combat, DistanceSettings settings)
     {
@@ -60,12 +62,16 @@ internal sealed unsafe class DistanceDisplay(IGameGui gui, ITargetManager target
             if (config.DistanceIsToRing) distance -= target.HitboxRadius;
             distance -= config.DistanceOffset_Yalms;
             var displayed = config.AllowNegativeDistances ? distance : Math.Max(0, distance);
-            var marker = config.ShowDistanceModeMarker ? (config.DistanceIsToRing ? "◯ " : "· ") : "";
-            var text = marker + displayed.ToString("F" + Math.Clamp(config.DecimalPrecision, 0, 4)) +
-                (config.ShowUnits ? "y" : "");
+            var key = new TextKey(displayed, Math.Clamp(config.DecimalPrecision, 0, 4),
+                config.ShowUnits, config.ShowDistanceModeMarker, config.DistanceIsToRing);
             var cacheKey = ((nint)addon, id);
-            if (!previousText.TryGetValue(cacheKey, out var oldText) || oldText != text)
-            { node->SetText(text); previousText[cacheKey] = text; }
+            if (!previousText.TryGetValue(cacheKey, out var cached) || cached.Key != key)
+            {
+                var marker = config.ShowDistanceModeMarker ? (config.DistanceIsToRing ? "◯ " : "· ") : "";
+                var text = marker + displayed.ToString("F" + key.Precision) + (config.ShowUnits ? "y" : "");
+                if (cached.Text != text) node->SetText(text);
+                previousText[cacheKey] = new(key, text);
+            }
             var position = config.TextPosition;
             if (config.UIAttachType == 4 || (config.UIAttachType == 0 && config.ApplicableTargetType is 3 or 4 or 5))
                 position += ImGui.GetMousePos() - ImGui.GetMainViewport().Pos;

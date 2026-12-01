@@ -17,6 +17,10 @@ internal sealed unsafe class PersonalDebuffs
         {
             Restore(addon); Status = null; return;
         }
+        if (!float.IsFinite(scale))
+        {
+            Restore(addon); Status = "縮放設定無效，已暫停本次放大。"; return;
+        }
         int first = name == "_TargetInfoBuffDebuff" ? 31 : 32;
         int second = name == "_TargetInfoBuffDebuff" ? 16 : 17;
         if (!Valid(addon, first, second))
@@ -46,7 +50,9 @@ internal sealed unsafe class PersonalDebuffs
         }
 
         // Preserve BigPlayerDebuffs' count-and-leading-icons rule.
-        int own = Math.Min(15, target.StatusList.Count(s => s.SourceId == playerId && s.StatusId != 0));
+        int own = 0;
+        foreach (var status in target.StatusList)
+            if (status.SourceId == playerId && status.StatusId != 0 && ++own == 15) break;
         scale = Math.Clamp(scale, .5f, 4);
         for (int i = 0; i < 15; i++)
         {

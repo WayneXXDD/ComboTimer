@@ -50,7 +50,10 @@ internal static class ImprovementsChecks
         Check(DisplayRules.HpPercent(uint.MaxValue, uint.MaxValue) == 100, "HP multiplication cannot overflow");
         Check(DisplayRules.HpPercent(100, 0) is null, "Unknown maximum HP is not divided by zero");
         Check(DisplayRules.HpPercent(200, 100) == 100, "Out-of-range HP is bounded");
+        hp.UseActualHp = false;
+        Check(!DisplayRules.NeedsActualHp(hp), "Native-bar percentage mode can avoid HP lookups");
         hp.DisplayMode = HpDisplayMode.CurrentAndMaximum;
+        Check(DisplayRules.NeedsActualHp(hp), "HP number modes still acquire actual HP when percentage source is the native bar");
         Check(DisplayRules.HpLabel(percent, 9347, 10000, hp) == "9,347 / 10,000", "Actual HP formatting");
         hp.DisplayMode = HpDisplayMode.PercentageAndCurrent;
         Check(DisplayRules.HpLabel(percent, 9347, 10000, hp) == "93.47% (9,347)", "Combined HP formatting");
@@ -103,6 +106,10 @@ internal static class ImprovementsChecks
         Check(failures == 1 && cleaned == 1 && healthy == 1, "Failures are cleaned up and not logged every frame");
         time = 11;
         Check(guard.Run(2, () => { }) && !guard.Failed(2), "A module can recover");
+        for (int i = 0; i < 100; i++) { guard.CanRun(0); guard.Clear(0); }
+        var allocations = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 10000; i++) { guard.CanRun(0); guard.Clear(0); }
+        Check(GC.GetAllocatedBytesForCurrentThread() == allocations, "The healthy hot-path guard allocates no per-frame objects");
         Console.WriteLine($"Passed {checks} display, HP precision, bounded-network, layout and isolation checks.");
 
         await ImportChecks();

@@ -24,7 +24,7 @@ internal static unsafe class NativeNodes
 
     internal static AtkResNode* Find(AtkUnitBase* addon, uint id)
     {
-        if (addon == null) return null;
+        if (addon == null || addon->UldManager.NodeList == null || addon->UldManager.NodeListCount > 4096) return null;
         for (int i = 0; i < addon->UldManager.NodeListCount; i++)
         {
             var node = addon->UldManager.NodeList[i];

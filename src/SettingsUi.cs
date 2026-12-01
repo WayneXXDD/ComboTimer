@@ -63,12 +63,16 @@ internal sealed class SettingsUi : IDisposable
         var flags = ImGuiWindowFlags.NoCollapse;
         if (c.Collapsed) flags |= ImGuiWindowFlags.NoResize;
         var visible = ImGui.Begin("Combo Timer###WayneComboTimer", ref open, flags);
+        try
+        {
         DrawCollapseButton(scale);
         if (visible && !c.Collapsed)
         {
             var size = ImGui.GetWindowSize();
             if (size != c.WindowSize) { c.WindowSize = size; changed(); }
             ImGui.BeginChild("modules", new Vector2(205 * scale, 0), true);
+            try
+            {
             ImGui.TextUnformatted("功能");
             ImGui.Separator();
             for (int i = 0; i < Names.Length; i++)
@@ -99,9 +103,12 @@ internal sealed class SettingsUi : IDisposable
                 importSelection[selected] = true;
                 importPreview = null; importMessage = ""; requestImport = true;
             }
-            ImGui.EndChild();
+            }
+            finally { ImGui.EndChild(); }
             ImGui.SameLine();
             ImGui.BeginChild("settings", new Vector2(0, 0), false);
+            try
+            {
             ImGui.TextUnformatted(Names[selected]);
             ImGui.Separator();
             var selectedConflict = conflictReason(selected);
@@ -127,11 +134,13 @@ internal sealed class SettingsUi : IDisposable
             ImGui.Spacing();
             ImGui.Separator();
             ImGui.TextUnformatted("設定自動儲存");
-            ImGui.EndChild();
+            }
+            finally { ImGui.EndChild(); }
         }
         if (requestImport) { ImGui.OpenPopup(ImportPopup); requestImport = false; }
         DrawImportDialog();
-        ImGui.End();
+        }
+        finally { ImGui.End(); }
     }
 
     private void DrawImportDialog()
@@ -186,6 +195,8 @@ internal sealed class SettingsUi : IDisposable
             if (importMessage.Length != 0) ImGui.TextWrapped(importMessage);
             ImGui.Separator();
             ImGui.BeginChild("import-differences", new Vector2(0, -45), true);
+            try
+            {
             if (importPreview is { } preview)
             {
                 foreach (var result in preview.Results)
@@ -195,7 +206,8 @@ internal sealed class SettingsUi : IDisposable
                     ImGui.TextWrapped(Names[difference.Module] + " / " + difference.Path + "：" +
                         difference.Before + " → " + difference.After);
             }
-            ImGui.EndChild();
+            }
+            finally { ImGui.EndChild(); }
             if (ImGui.Button("關閉")) ImGui.CloseCurrentPopup();
         }
         finally { ImGui.EndPopup(); }
@@ -281,7 +293,7 @@ internal sealed class SettingsUi : IDisposable
         Select("血量顯示方式", (int)s.DisplayMode, v => s.DisplayMode = (HpDisplayMode)v,
             ["百分比", "目前HP", "目前／最大HP", "百分比＋目前HP"]);
         Int("百分比小數位數", s.DecimalPlaces, v => s.DecimalPlaces = v, 0, 2);
-        Check("使用實際HP計算", s.UseActualHp, v => s.UseActualHp = v);
+        Check("百分比使用實際HP計算", s.UseActualHp, v => s.UseActualHp = v);
         Check("低血量變色", s.LowHpEnabled, v => s.LowHpEnabled = v);
         if (s.LowHpEnabled)
         {
