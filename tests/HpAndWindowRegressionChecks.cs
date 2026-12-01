@@ -40,8 +40,7 @@ internal static class HpAndWindowRegressionChecks
         var saved = new Vector2(1040, 720);
         foreach (float titleHeight in new[] { 19f, 27f, 38f })
         {
-            var folded = SettingsWindowLayout.CollapsedSize(saved, titleHeight);
-            Check(folded == new Vector2(saved.X, titleHeight), "A folded window contains exactly the titlebar and retains its width");
+            var folded = new Vector2(saved.X, titleHeight);
             Check(SettingsWindowLayout.CaptureExpanded(true, folded, saved) == saved,
                 "An expand click cannot save the current folded height over the expanded dimensions");
         }
@@ -53,7 +52,7 @@ internal static class HpAndWindowRegressionChecks
             "Invalid saved dimensions cannot create a broken window");
         for (int i = 0; i < 12; i++)
         {
-            var folded = SettingsWindowLayout.CollapsedSize(saved, 27);
+            var folded = new Vector2(saved.X, 27);
             saved = SettingsWindowLayout.CaptureExpanded(true, folded, saved);
             saved = SettingsWindowLayout.CaptureExpanded(false, SettingsWindowLayout.ExpandedSize(saved), saved);
         }

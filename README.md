@@ -14,6 +14,12 @@
 
 設定視窗右上角有摺疊／展開按鈕。摺疊後保留標題列，各項功能繼續運作。
 
+## 1.2.0.2
+
+- Use ImGui's native collapsed state instead of shrinking an expanded window, so rounded-window minimum-height rules cannot leave a black content strip beneath the titlebar.
+- The original left collapse button is hidden only while beginning this settings window, with the style immediately restored. The right `▶ / ▼` toggle and native close button remain.
+- Native titlebar double-click folding, saved expanded dimensions and existing settings are preserved.
+
 ## 1.2.0.1
 
 - Enemy-list HP binds native rendering components to logical row entity IDs rather than assuming both orders match. Actual HP uses the general entity-ID object index and retains the 100 ms sampling interval.

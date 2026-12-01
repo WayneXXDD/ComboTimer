@@ -55,31 +55,31 @@ internal sealed class SettingsUi : IDisposable
         if (!open) return;
         using var scope = font?.Push();
         var scale = ImGui.GetIO().FontGlobalScale;
-        bool collapsedThisFrame = c.Collapsed;
         var expanded = SettingsWindowLayout.ExpandedSize(c.WindowSize);
         if (expanded != c.WindowSize) { c.WindowSize = expanded; changed(); }
-        var titleHeight = ImGui.GetFrameHeight();
-        if (collapsedThisFrame)
-        {
-            ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
-            ImGui.PushStyleVar(ImGuiStyleVar.WindowMinSize, new Vector2(1, titleHeight));
-            ImGui.SetNextWindowSizeConstraints(new Vector2(1, titleHeight), new Vector2(float.MaxValue, titleHeight));
-        }
-        else
-            ImGui.SetNextWindowSizeConstraints(new Vector2(300, 120), new Vector2(float.MaxValue, float.MaxValue));
-        if (resize || collapsedThisFrame)
-            ImGui.SetNextWindowSize(collapsedThisFrame
-                ? SettingsWindowLayout.CollapsedSize(expanded, titleHeight) : expanded, ImGuiCond.Always);
+        if (resize)
+            ImGui.SetNextWindowSize(expanded, ImGuiCond.Always);
         else
             ImGui.SetNextWindowSize(expanded, ImGuiCond.FirstUseEver);
         resize = false;
-        var flags = ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
-        if (collapsedThisFrame) flags |= ImGuiWindowFlags.NoResize;
-        var visible = ImGui.Begin("Combo Timer###WayneComboTimer", ref open, flags);
+        ImGui.SetNextWindowSizeConstraints(new Vector2(300, 120), new Vector2(float.MaxValue, float.MaxValue));
+        ImGui.SetNextWindowCollapsed(c.Collapsed, ImGuiCond.Always);
+        var flags = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
+        var style = ImGui.GetStyle();
+        var previousMenuPosition = style.WindowMenuButtonPosition;
+        bool visible;
+        // Keep native titlebar-only collapsing and size restoration, with the toggle on the right.
+        try
+        {
+            style.WindowMenuButtonPosition = ImGuiDir.None;
+            visible = ImGui.Begin("Combo Timer###WayneComboTimer", ref open, flags);
+        }
+        finally { style.WindowMenuButtonPosition = previousMenuPosition; }
+        bool collapsedThisFrame = ImGui.IsWindowCollapsed();
+        if (c.Collapsed != collapsedThisFrame) { c.Collapsed = collapsedThisFrame; changed(); }
         try
         {
         DrawCollapseButton();
-        if (collapsedThisFrame) ImGui.SetScrollY(0);
         if (visible && !collapsedThisFrame)
         {
             var size = SettingsWindowLayout.CaptureExpanded(collapsedThisFrame, ImGui.GetWindowSize(), c.WindowSize);
@@ -154,11 +154,7 @@ internal sealed class SettingsUi : IDisposable
         if (requestImport) { ImGui.OpenPopup(ImportPopup); requestImport = false; }
         DrawImportDialog();
         }
-        finally
-        {
-            ImGui.End();
-            if (collapsedThisFrame) ImGui.PopStyleVar(2);
-        }
+        finally { ImGui.End(); }
     }
 
     private void DrawImportDialog()
