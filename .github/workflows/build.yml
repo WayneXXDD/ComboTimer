@@ -31,11 +31,12 @@ jobs:
           Invoke-WebRequest "https://raw.githubusercontent.com/xivapi/ffxiv-datamining/$revision/csv/en/Action.csv" -OutFile $actionsPath
           Invoke-WebRequest "https://raw.githubusercontent.com/xivapi/ffxiv-datamining/$revision/csv/en/ClassJobCategory.csv" -OutFile $categoriesPath
           Invoke-WebRequest "https://raw.githubusercontent.com/xivapi/ffxiv-datamining/$revision/csv/en/ReplaceAction.csv" -OutFile $replacePath
+          Invoke-WebRequest "https://raw.githubusercontent.com/xivapi/ffxiv-datamining/$revision/csv/en/Trait.csv" -OutFile (Join-Path $env:RUNNER_TEMP 'Trait.csv')
           python .github/scripts/Export-ComboData.py $actionsPath $categoriesPath (Join-Path $env:RUNNER_TEMP 'ComboActions.json')
           if ($LASTEXITCODE -ne 0) { throw 'Action data export failed.' }
       - name: Check original rules, migration and improvements
         run: |
-          dotnet run --project tests/ViperStarterChecks.csproj --configuration Release -- (Join-Path $env:RUNNER_TEMP 'ComboActions.json') (Join-Path $env:RUNNER_TEMP 'ReplaceAction.csv')
+          dotnet run --project tests/ViperStarterChecks.csproj --configuration Release -- (Join-Path $env:RUNNER_TEMP 'ComboActions.json') (Join-Path $env:RUNNER_TEMP 'ReplaceAction.csv') (Join-Path $env:RUNNER_TEMP 'Trait.csv')
           if ($LASTEXITCODE -ne 0) { throw 'Regression checks failed.' }
           git diff --exit-code 61372c0b7d7409d0237e82067a261174c2caa28d -- src/TimerLogic.cs src/ViperStarter.cs src/ComboActions.cs src/SourceConflictGuard.cs assets LICENSE THIRD-PARTY-NOTICES.txt
           if ($LASTEXITCODE -ne 0) { throw 'Original combo rules, conflict handling or assets changed.' }

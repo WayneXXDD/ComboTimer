@@ -74,7 +74,8 @@ internal static class NativeHighlightChecks
         Expect(35, 0, 100, [7525,7526], [7525,7526], active: false);
         Expect(19, 0, 75, [16460,36918], [], active: false);
         Expect(37, 0, 99, [36937,36938,36939], [], active: false);
-        Expect(31, 0, 91, [36978], [], active: false);
+        Expect(31, 0, 67, [36978], [], active: false);
+        Expect(31, 0, 68, [36978], [36978], active: false);
         Expect(31, 0, 100, [36978], [36978], active: false);
         Expect(31, 0, 100, [7410], [], active: false); // Obsolete Heat Blast is upgraded, not shown beside Blazing Shot.
         Expect(21, 0, 100, [49], [], active: false);

@@ -5,7 +5,7 @@ namespace WayneComboTimer;
 internal readonly record struct ComboActionData(uint Id, uint Previous, byte Level, ulong Jobs, uint Icon,
     bool Player = true, bool PvP = false, byte Category = 0, uint ProcStatus = 0)
 {
-    internal bool Available(uint job, byte level) => !PvP && Level > 0 && Level <= level &&
+    internal bool Available(uint job, byte level) => !PvP && Level > 0 && Math.Max(Level, ActionReplacementRules.MinimumLevel(Id)) <= level &&
         job < 64 && (Jobs & (1UL << (int)job)) != 0;
 }
 
