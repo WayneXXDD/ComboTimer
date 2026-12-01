@@ -2,7 +2,7 @@ name: Build and publish Combo Timer
 on:
   workflow_dispatch:
   push:
-    branches: [main, improve/a-c1-c2, fix/enemy-hp-and-window-collapse]
+    branches: [main, improve/a-c1-c2, fix/enemy-hp-and-window-collapse, feature/next-combo-icons]
     paths: ['src/**', 'tests/**', 'assets/**', 'WayneComboTimer.json', 'LICENSE', 'README.md', 'THIRD-PARTY-NOTICES.txt', '.github/**']
 permissions:
   contents: write
@@ -22,6 +22,21 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - name: Inspect Global combo data
+        run: |
+          $revision = '5d45773d35a859bf2ea25c20616554cb508bc5ae'
+          $actionsPath = Join-Path $env:RUNNER_TEMP 'Action.csv'
+          $categoriesPath = Join-Path $env:RUNNER_TEMP 'ClassJobCategory.csv'
+          Invoke-WebRequest "https://raw.githubusercontent.com/xivapi/ffxiv-datamining/$revision/csv/en/Action.csv" -OutFile $actionsPath
+          Invoke-WebRequest "https://raw.githubusercontent.com/xivapi/ffxiv-datamining/$revision/csv/en/ClassJobCategory.csv" -OutFile $categoriesPath
+          Write-Host ('Action columns: ' + (Get-Content -LiteralPath $actionsPath -TotalCount 1))
+          $actions = @(Import-Csv -LiteralPath $actionsPath)
+          $focus = @(9,15,21,31,37,42,45,75,78,84,86,87,88,3554,3556,3539,36952,36953,36954,36955,34606,34607,34608,34609,34610,34611,34612,34613,34614,34615,34616,34617,34618,34619,7504,7512,7516,7525,7526,7527,7528,7529,16530,25858)
+          foreach ($a in $actions) {
+            if (($a.IsPlayerAction -eq 'True' -and [uint32]$a.ActionCombo -gt 0 -and $a.IsPvP -eq 'False') -or [uint32]$a.'#' -in $focus) {
+              Write-Host ('COMBO_DATA ' + ($a | Select-Object '#',Name,ActionCombo,ClassJobLevel,ClassJobCategory,IsPlayerAction,IsPvP,Icon | ConvertTo-Json -Compress))
+            }
+          }
       - name: Check original rules, migration and improvements
         run: |
           dotnet run --project tests/ViperStarterChecks.csproj --configuration Release
