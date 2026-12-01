@@ -380,3 +380,7 @@ Console.WriteLine("Passed all seven source-conflict mappings, SimpleTweaks live-
 await ImprovementsChecks.Run();
 
 NextComboChecks.Run(args.FirstOrDefault());
+
+NativeHighlightChecks.Run(args.FirstOrDefault());
+SimultaneousPlacementChecks.Run();
+ReplacementMetadataChecks.Run(args.Skip(1).FirstOrDefault());

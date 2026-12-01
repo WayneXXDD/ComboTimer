@@ -44,6 +44,9 @@ internal static class ComboHintLayout
             anchor - new Vector2(size / 2, (rows - 2) * (size + gap)), rows, size, gap);
     }
 
+    internal static Vector2 ToScreen(Vector2 local, Vector2 rootScreen, float scale, Vector2 viewport)
+        => viewport + rootScreen + local * scale;
+
     internal static Vector2 ScreenDrag(Vector2 delta, float scale)
         => Finite(delta) && float.IsFinite(scale) && scale > 0 ? delta / scale : Vector2.Zero;
 

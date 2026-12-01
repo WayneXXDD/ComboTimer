@@ -19,8 +19,8 @@ internal sealed unsafe class HudText(ITextureProvider textures)
     private readonly ComboProgress progress = new();
     private readonly ComboHint[] nextHints = new ComboHint[8];
     private int hintCount;
-    private ComboHintGeometry renderedGeometry;
     private bool previewCountdown;
+    private readonly PlacementDragOwner placementOwner = new();
     private readonly ComboPlacementFrame iconsFrame = new();
     private readonly ComboPlacementFrame countdownFrame = new();
 
@@ -33,11 +33,11 @@ internal sealed unsafe class HudText(ITextureProvider textures)
         activeHost = (nint)addon;
         secondsRemaining = seconds;
         previewCountdown = editCountdown && seconds is null;
-        hintCount = config.NextCombo.Enabled && seconds is > 0 ? Math.Min(hints.Length, nextHints.Length) : 0;
+        hintCount = config.NextCombo.Enabled ? Math.Min(hints.Length, nextHints.Length) : 0;
         hints[..hintCount].CopyTo(nextHints);
         progressFraction = progress.Fraction(seconds, viper, actor);
         var text = (AtkTextNode*)FindNode(addon);
-        if (seconds == null && !showIdle && !editIcons && !editCountdown)
+        if (seconds == null && !showIdle && !editIcons && !editCountdown && hintCount == 0)
         {
             if (text != null)
                 text->AtkResNode.ToggleVisibility(false);
@@ -54,8 +54,8 @@ internal sealed unsafe class HudText(ITextureProvider textures)
         ref var node = ref text->AtkResNode;
         node.ToggleVisibility(true);
         var original = new Vector2(-45f + config.OffsetX, 15f + config.OffsetY);
-        renderedGeometry = ComboHintLayout.Calculate(original, config.NextCombo, hintCount);
-        node.SetPositionFloat(renderedGeometry.Timer.X, renderedGeometry.Timer.Y);
+        var geometry = ComboHintLayout.Calculate(original, config.NextCombo, hintCount);
+        node.SetPositionFloat(geometry.Timer.X, geometry.Timer.Y);
         var fontSize = (byte)Math.Clamp(config.FontSize, 6, 255);
         if (lastFontSize != fontSize) { lastText = null; lastFontSize = fontSize; }
         text->FontSize = text->LineSpacing = fontSize;
@@ -84,25 +84,26 @@ internal sealed unsafe class HudText(ITextureProvider textures)
     internal void ClearProgress()
     {
         activeHost = 0; secondsRemaining = null; progressFraction = 0; progress.Reset(); lastText = null; hintCount = 0; previewCountdown = false;
-        iconsFrame.Reset(); countdownFrame.Reset();
+        iconsFrame.Reset(); countdownFrame.Reset(); placementOwner.Reset();
     }
 
     internal void DrawNext(AtkUnitBase* addon, Configuration config, bool enabled, bool editIcons = false)
     {
         bool preview = editIcons && hintCount == 0;
-        if (!enabled || !config.NextCombo.Enabled || (!preview && (hintCount == 0 || secondsRemaining is not > 0)) ||
+        if (!enabled || !config.NextCombo.Enabled || (!preview && hintCount == 0) ||
             addon == null || !addon->IsVisible || addon->RootNode == null ||
             !addon->RootNode->IsVisible() || (nint)addon != activeHost) return;
-        var node = FindNode(addon);
-        if (node == null || !node->IsVisible()) return;
         var scale = Math.Clamp(addon->Scale, .1f, 5);
-        var timer = new Vector2(node->ScreenX, node->ScreenY) + ImGui.GetMainViewport().Pos;
-        var size = new Vector2(renderedGeometry.Size) * scale;
+        var root = new Vector2(addon->RootNode->ScreenX, addon->RootNode->ScreenY);
+        var viewport = ImGui.GetMainViewport().Pos;
+        var original = new Vector2(-45f + config.OffsetX, 15f + config.OffsetY);
+        var geometry = ComboHintLayout.Calculate(original, config.NextCombo, hintCount);
+        var size = new Vector2(geometry.Size) * scale;
         var draw = ImGui.GetBackgroundDrawList();
         int count = preview ? 2 : hintCount;
         for (int i = 0; i < count; i++)
         {
-            var top = timer + (renderedGeometry.Icon(i, count) - renderedGeometry.Timer) * scale;
+            var top = ComboHintLayout.ToScreen(geometry.Icon(i, count), root, scale, viewport);
             if (preview)
             {
                 draw.AddRectFilled(top, top + size, 0xA0303030, 4);
@@ -121,44 +122,46 @@ internal sealed unsafe class HudText(ITextureProvider textures)
     {
         if (!enabled || addon == null || !addon->IsVisible || addon->RootNode == null ||
             !addon->RootNode->IsVisible() || (nint)addon != activeHost)
-        { iconsFrame.Reset(); countdownFrame.Reset(); return; }
-        var node = FindNode(addon);
-        if (node == null || !node->IsVisible()) { iconsFrame.Reset(); countdownFrame.Reset(); return; }
+        { iconsFrame.Reset(); countdownFrame.Reset(); placementOwner.Reset(); return; }
+        placementOwner.BeginFrame(ImGui.IsMouseDown(ImGuiMouseButton.Left));
         var scale = Math.Clamp(addon->Scale, .1f, 5);
-        var timer = new Vector2(node->ScreenX, node->ScreenY) + ImGui.GetMainViewport().Pos;
+        var root = new Vector2(addon->RootNode->ScreenX, addon->RootNode->ScreenY);
+        var viewport = ImGui.GetMainViewport().Pos;
         var next = config.NextCombo;
+        var original = new Vector2(-45f + config.OffsetX, 15f + config.OffsetY);
+        var geometry = ComboHintLayout.Calculate(original, next, hintCount);
+        var timer = ComboHintLayout.ToScreen(geometry.Timer, root, scale, viewport);
         if (!next.Enabled) editIcons = false;
         if (editIcons)
         {
-            var top = timer + (renderedGeometry.IconTop - renderedGeometry.Timer) * scale;
-            var size = new Vector2(renderedGeometry.Size,
-                renderedGeometry.Rows * renderedGeometry.Size + (renderedGeometry.Rows - 1) * renderedGeometry.Gap) * scale;
+            var top = ComboHintLayout.ToScreen(geometry.IconTop, root, scale, viewport);
+            var size = new Vector2(geometry.Size,
+                geometry.Rows * geometry.Size + (geometry.Rows - 1) * geometry.Gap) * scale;
             var title = hintCount == 0 ? "Combo Icons (preview)###NexusComboIconsPlacement" : "Combo Icons###NexusComboIconsPlacement";
-            if (iconsFrame.Draw(title, ref editIcons, top, top + size, out var pixels))
+            if (iconsFrame.Draw(title, ref editIcons, top, top + size, placementOwner, 1, out var pixels))
             {
                 var delta = ComboHintLayout.ScreenDrag(pixels, scale);
                 if (delta != Vector2.Zero)
                 {
-                    var original = new Vector2(-45f + config.OffsetX, 15f + config.OffsetY);
                     next.IconAnchor = (next.IconAnchor ?? ComboHintLayout.LegacyIconAnchor(original, next)) + delta;
                     changed();
                 }
             }
         }
-        else iconsFrame.Reset();
+        else { iconsFrame.Reset(); placementOwner.Release(1); }
         if (editCountdown)
         {
             var bounds = ComboHintLayout.CountdownBounds(config.FontSize, config.NoComboText);
             var top = timer + new Vector2(0, bounds.Top) * scale;
             var bottom = top + new Vector2(200, bounds.Height) * scale;
             var title = previewCountdown ? "Combo Countdown (preview)###NexusComboCountdownPlacement" : "Combo Countdown###NexusComboCountdownPlacement";
-            if (countdownFrame.Draw(title, ref editCountdown, top, bottom, out var pixels))
+            if (countdownFrame.Draw(title, ref editCountdown, top, bottom, placementOwner, 2, out var pixels))
             {
                 var delta = ComboHintLayout.ScreenDrag(pixels, scale);
                 if (delta != Vector2.Zero) { next.CountdownOffset += delta; changed(); }
             }
         }
-        else countdownFrame.Reset();
+        else { countdownFrame.Reset(); placementOwner.Release(2); }
     }
 
     internal void DrawProgress(AtkUnitBase* addon, Configuration config, bool enabled)

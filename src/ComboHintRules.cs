@@ -1,7 +1,9 @@
+using System.Numerics;
+
 namespace WayneComboTimer;
 
 internal readonly record struct ComboActionData(uint Id, uint Previous, byte Level, ulong Jobs, uint Icon,
-    bool Player = true, bool PvP = false)
+    bool Player = true, bool PvP = false, byte Category = 0, uint ProcStatus = 0)
 {
     internal bool Available(uint job, byte level) => !PvP && Level > 0 && Level <= level &&
         job < 64 && (Jobs & (1UL << (int)job)) != 0;
@@ -12,6 +14,7 @@ internal sealed class ComboHintCatalog
     private readonly Dictionary<uint, ComboActionData> actions;
     private readonly Dictionary<uint, uint[]> next;
     private readonly Dictionary<uint, ComboActionData[]> families;
+    private readonly Dictionary<uint, uint[]> liveFamilies;
 
     internal ComboHintCatalog(IEnumerable<ComboActionData> source)
     {
@@ -21,6 +24,10 @@ internal sealed class ComboHintCatalog
             .ToDictionary(g => g.Key, g => g.OrderByDescending(a => a.Player).ThenByDescending(a => a.Level).ToArray());
         next = actions.Values.Where(a => a.Previous != 0).GroupBy(a => Canonical(a.Previous))
             .ToDictionary(g => g.Key, g => g.Select(a => Canonical(a.Id)).Distinct().Order().ToArray());
+        liveFamilies = SupportedJobs.ToArray().ToDictionary(job => job, job => actions.Values
+            .Where(a => (a.Category is 2 or 3) && (a.Player || BitOperations.PopCount(a.Jobs) <= 2) &&
+                (a.Jobs & (1UL << (int)job)) != 0)
+            .Select(a => a.Id).Order().ToArray());
         // Native combo exceptions also used by the original timer.
         AddEdge(3556, 36952); // Wheeling Thrust -> Drakesbane
         AddEdge(3554, 36952); // Fang and Claw -> Drakesbane
@@ -76,6 +83,77 @@ internal sealed class ComboHintCatalog
             if (count < output.Length) output[count++] = info.Id;
         }
         return count;
+    }
+
+    internal static ReadOnlySpan<uint> SupportedJobs => [1, 3, 4, 29, 19, 21, 22, 30, 31, 32, 34, 35, 37, 38, 39, 41, 43];
+
+    // This is the runtime path. Fill() is the potential-combo graph, not evidence of a live highlight.
+    internal int FillLive(uint last, bool comboActive, uint job, byte level, bool area,
+        ComboHighlightState state, Span<uint> output, Func<uint, uint> adjust, Func<uint, bool> highlighted)
+    {
+        if (output.IsEmpty || !liveFamilies.ContainsKey(job)) return 0;
+        if (job == 41)
+        {
+            if (state.HasFlag(ComboHighlightState.Reawakened)) return 0;
+            Span<uint> possible = stackalloc uint[8];
+            int potential = FillViper(last, comboActive, level, area, possible);
+            int count = 0;
+            bool hasHoned = (state & (ComboHighlightState.HonedSteel | ComboHighlightState.HonedReavers)) != 0;
+            foreach (var action in possible[..potential])
+            {
+                if (hasHoned && (action is 34606 or 34614) && !state.HasFlag(ComboHighlightState.HonedSteel)) continue;
+                if (hasHoned && (action is 34607 or 34615) && !state.HasFlag(ComboHighlightState.HonedReavers)) continue;
+                if (highlighted(action) && count < output.Length) output[count++] = action;
+            }
+            return count;
+        }
+        if (job == 38)
+        {
+            // Basic-combo keys become dance steps while dancing; never show their stale proc icons.
+            if (state.HasFlag(ComboHighlightState.Dancing)) return 0;
+            ReadOnlySpan<uint> procs = area ? [15995, 15996] : [15991, 15992];
+            int count = 0;
+            foreach (uint action in procs)
+                if (actions.TryGetValue(action, out var info) && info.Available(job, level) &&
+                    highlighted(action) && count < output.Length) output[count++] = action;
+            if (count > 0) return count; // A live green proc takes precedence over the blue basic continuation.
+            Span<uint> possible = stackalloc uint[8];
+            int potential = Fill(last, comboActive, job, level, area, possible, adjust);
+            foreach (uint action in possible[..potential])
+                if (highlighted(action) && count < output.Length) output[count++] = action;
+            return count;
+        }
+
+        int result = 0;
+        foreach (uint raw in liveFamilies[job])
+        {
+            if (!actions.TryGetValue(raw, out var selected) || !selected.Available(job, level)) continue;
+            selected = Upgrade(selected, job, level);
+            if (selected.Category is not (2 or 3)) continue;
+            uint adjusted = adjust(selected.Id);
+            if (actions.TryGetValue(adjusted, out var replacement) && replacement.Available(job, level) &&
+                (replacement.Category is 2 or 3) && ActionReplacementRules.Related(selected.Id, adjusted))
+                selected = replacement;
+            if (!highlighted(selected.Id) || output[..result].Contains(selected.Id)) continue;
+            if (result < output.Length) output[result++] = selected.Id;
+        }
+        return result;
+    }
+
+    private ComboActionData Upgrade(ComboActionData source, uint job, byte level)
+    {
+        // Type-3 ReplaceAction edges are learned trait upgrades, not temporary ready-state guesses.
+        // Bound traversal guards against corrupt/cyclic future metadata.
+        for (int depth = 0; depth < 8; depth++)
+        {
+            var upgraded = source;
+            foreach (uint id in ActionReplacementRules.Permanent(source.Id))
+                if (actions.TryGetValue(id, out var next) && next.Available(job, level) && next.Level >= upgraded.Level)
+                    upgraded = next;
+            if (upgraded.Id == source.Id) break;
+            source = upgraded;
+        }
+        return source;
     }
 
     private int FillViper(uint last, bool active, byte level, bool area, Span<uint> output)

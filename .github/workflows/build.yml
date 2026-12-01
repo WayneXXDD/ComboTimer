@@ -27,13 +27,15 @@ jobs:
           $revision = '5d45773d35a859bf2ea25c20616554cb508bc5ae'
           $actionsPath = Join-Path $env:RUNNER_TEMP 'Action.csv'
           $categoriesPath = Join-Path $env:RUNNER_TEMP 'ClassJobCategory.csv'
+          $replacePath = Join-Path $env:RUNNER_TEMP 'ReplaceAction.csv'
           Invoke-WebRequest "https://raw.githubusercontent.com/xivapi/ffxiv-datamining/$revision/csv/en/Action.csv" -OutFile $actionsPath
           Invoke-WebRequest "https://raw.githubusercontent.com/xivapi/ffxiv-datamining/$revision/csv/en/ClassJobCategory.csv" -OutFile $categoriesPath
+          Invoke-WebRequest "https://raw.githubusercontent.com/xivapi/ffxiv-datamining/$revision/csv/en/ReplaceAction.csv" -OutFile $replacePath
           python .github/scripts/Export-ComboData.py $actionsPath $categoriesPath (Join-Path $env:RUNNER_TEMP 'ComboActions.json')
           if ($LASTEXITCODE -ne 0) { throw 'Action data export failed.' }
       - name: Check original rules, migration and improvements
         run: |
-          dotnet run --project tests/ViperStarterChecks.csproj --configuration Release -- (Join-Path $env:RUNNER_TEMP 'ComboActions.json')
+          dotnet run --project tests/ViperStarterChecks.csproj --configuration Release -- (Join-Path $env:RUNNER_TEMP 'ComboActions.json') (Join-Path $env:RUNNER_TEMP 'ReplaceAction.csv')
           if ($LASTEXITCODE -ne 0) { throw 'Regression checks failed.' }
           git diff --exit-code 61372c0b7d7409d0237e82067a261174c2caa28d -- src/TimerLogic.cs src/ViperStarter.cs src/ComboActions.cs src/SourceConflictGuard.cs assets LICENSE THIRD-PARTY-NOTICES.txt
           if ($LASTEXITCODE -ne 0) { throw 'Original combo rules, conflict handling or assets changed.' }
@@ -50,7 +52,7 @@ jobs:
         run: ./.github/scripts/Package-Plugin.ps1
       - uses: actions/upload-artifact@v4
         with:
-          name: NexusHUD-1.4.0.0
+          name: NexusHUD-1.4.1.0
           path: artifacts/*
           if-no-files-found: error
       - name: Publish verified package

@@ -14,6 +14,15 @@
 
 設定視窗右上角有摺疊／展開按鈕。摺疊後保留標題列，各項功能繼續運作。
 
+## 1.4.1.0
+
+- All supported jobs use the game's actual UI-highlight check. A potential combo branch is no longer shown solely because its link exists in a table.
+- DNC's live green single-target/AoE procs take priority over the blue basic continuation. VPR's existing basic-combo hints require the actual lit state and honor Honed Steel/Reavers; one lit choice produces one icon.
+- Highlighted spell/weaponskill continuations are allowed after the ordinary combo timer has ended. The countdown retains its own existing timing/visibility logic.
+- Icons and the two placement frames use independent HUD-root coordinates. The icon renderer no longer depends on the countdown node's position, and only one frame can own a drag while both are unlocked.
+- Existing saved positions, countdown font, icon toggle, other six modules and original timer rules are retained.
+- See [the full per-job audit and validation boundary](docs/COMBO-ICON-AUDIT.md). Build/state-simulation checks do not substitute for live game rendering and drag verification.
+
 ## 1.4.0.0
 
 - `/ct` → **Combo Timer** now has separate unlock/lock buttons for **Combo Icons** and **Combo Countdown**. Drag each frame's title bar and press its X to lock it. The settings window can be closed while positioning.

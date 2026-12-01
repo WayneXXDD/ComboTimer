@@ -183,7 +183,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
                         bool show = Active(0) && player != null && !(config.UseScreenText && Cutscene());
                         bool viper = player?.ClassJob.RowId == TimerLogic.ViperJob && pve;
                         var remaining = show ? timer.Remaining(player!, viper) : null;
-                        var hints = show && pve && config.NextCombo.Enabled && remaining is > 0
+                        var hints = show && pve && config.NextCombo.Enabled
                             ? nextCombo.Update(player!) : ReadOnlySpan<ComboHint>.Empty;
                         hud.Draw(addon, config, remaining,
                             show && config.AlwaysVisible, viper, player?.EntityId ?? 0, hints,
