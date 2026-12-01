@@ -80,7 +80,7 @@ internal sealed unsafe class ComboHintTracker
         {
             if (status.StatusId == 0 || !float.IsFinite(status.RemainingTime) || MathF.Abs(status.RemainingTime) <= 0) continue;
             hash = unchecked((hash ^ status.StatusId) * 1099511628211UL);
-            hash = unchecked((hash ^ status.StackCount) * 1099511628211UL);
+            hash = unchecked((hash ^ status.Param) * 1099511628211UL);
             state |= ComboHighlightStates.FromStatus(status.StatusId);
         }
         // New combo steps/status changes refresh immediately. Other resource/gauge changes are polled at 20 Hz.

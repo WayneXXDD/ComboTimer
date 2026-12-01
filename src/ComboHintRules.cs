@@ -130,11 +130,12 @@ internal sealed class ComboHintCatalog
             if (!actions.TryGetValue(raw, out var selected) || !selected.Available(job, level)) continue;
             selected = Upgrade(selected, job, level);
             if (selected.Category is not (2 or 3)) continue;
+            if (!highlighted(selected.Id)) continue;
             uint adjusted = adjust(selected.Id);
-            if (actions.TryGetValue(adjusted, out var replacement) && replacement.Available(job, level) &&
-                (replacement.Category is 2 or 3) && ActionReplacementRules.Related(selected.Id, adjusted))
+            if (adjusted != selected.Id && actions.TryGetValue(adjusted, out var replacement) && replacement.Available(job, level) &&
+                (replacement.Category is 2 or 3) && ActionReplacementRules.Related(selected.Id, adjusted) && highlighted(adjusted))
                 selected = replacement;
-            if (!highlighted(selected.Id) || output[..result].Contains(selected.Id)) continue;
+            if (output[..result].Contains(selected.Id)) continue;
             if (result < output.Length) output[result++] = selected.Id;
         }
         return result;
