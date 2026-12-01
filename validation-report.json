@@ -1,0 +1,11 @@
+{
+  "Version": "1.2.0.0",
+  "SourceCommit": "81f6d7d386ff893508d895d4c8d07c594af77f40",
+  "ZipSHA256": "B45D666974189E3B6061C87174EE7AD1E903F3F575EDC2A5242A56CC100A2E4B",
+  "DllSHA256": "503412C93C7BCD6DF20DFB3FC6692798A693221F004B30F142B274C3E01E8286",
+  "OriginalComboRulesUnchanged": true,
+  "ConflictGuardUnchanged": true,
+  "NewVisualFeaturesDefaultOff": true,
+  "InGameTested": false,
+  "GameFpsMeasured": false
+}
