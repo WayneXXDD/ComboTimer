@@ -3,7 +3,7 @@
     "Author": "WayneXXDD",
     "Name": "Nexus HUD",
     "InternalName": "WayneComboTimer",
-    "AssemblyVersion": "1.3.0.1",
+    "AssemblyVersion": "1.4.0.0",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
     "IsTestingExclusive": false,
@@ -21,6 +21,6 @@
     "DownloadLinkInstall": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "DownloadLinkUpdate": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "IconUrl": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/main/assets/icon.png",
-    "Changelog": "Renamed the plugin and settings window to Nexus HUD. /ct, existing configuration, update identity and all functions are retained. The next-combo icon column remains independently switchable under Combo Timer."
+    "Changelog": "Independent draggable placement frames for Combo Icons and Combo Countdown. Unlock either under /ct > Combo Timer, drag its title bar, then use X to lock; positions save automatically and editing locks on reload. Icon visibility never moves the countdown. The countdown defaults to its original imported Simple Tweaks position and uses the same native font/text box in both modes. Current icon positions and all other module settings are retained."
   }
 ]
