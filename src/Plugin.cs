@@ -56,6 +56,8 @@ public sealed unsafe class Plugin : IDalamudPlugin
         config = Configuration.Load(pi, log);
         timer = new(data);
         nextCombo = new(data);
+        try { nextCombo.Preload(); }
+        catch (Exception error) { log.Warning(error, "Next-combo metadata preload failed; display updates will retry with module isolation."); }
         hud = new(textures);
         statuses = new(data);
         enemyHp = new();

@@ -54,6 +54,10 @@ internal sealed unsafe class HudText(ITextureProvider textures)
         var fontSize = (byte)Math.Clamp(config.FontSize, 6, 255);
         if (lastFontSize != fontSize) { lastText = null; lastFontSize = fontSize; }
         text->FontSize = text->LineSpacing = fontSize;
+        // Keep the native text box tall enough for its configured font, so its centered alignment
+        // cannot pull a large countdown back into the skill icon above it.
+        ushort height = config.NextCombo.Enabled ? (ushort)(fontSize * (config.NoComboText ? 1 : 2)) : (ushort)14;
+        if (node.Height != height) node.SetHeight(height);
         var c = Vector4.Clamp(DisplayRules.ComboColor(config.Color, config.ComboVisual, seconds), Vector4.Zero, Vector4.One) * 255f;
         var e = Vector4.Clamp(config.EdgeColor, Vector4.Zero, Vector4.One) * 255f;
         text->TextColor.R = (byte)c.X; text->TextColor.G = (byte)c.Y;
