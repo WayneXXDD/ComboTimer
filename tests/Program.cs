@@ -376,3 +376,5 @@ finally
     Directory.Delete(conflictRoot);
 }
 Console.WriteLine("Passed all seven source-conflict mappings, SimpleTweaks live-toggle, safe-failure and re-enable checks.");
+
+await ImprovementsChecks.Run();

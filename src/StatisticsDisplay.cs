@@ -20,71 +20,88 @@ internal sealed unsafe class StatisticsDisplay(IDtrBar dtr, IDalamudPluginInterf
     private long lastFps;
     private Vector2 lastMonitorPosition = new(float.NaN);
     private Vector2 lastGraphPosition = new(float.NaN);
+    private PingMonitor.Reading? dtrReading;
+    private int dtrFormat = -1;
+    private double[]? lastHistory;
+    private float[] graphValues = [];
+    private float graphMaximum = 100;
+    private PingMonitor.Reading? textReading;
+    private (int Mode, bool Minimal, bool HideAverage, bool Last, bool Average) textFormat;
+    private string monitorText = "";
 
-    internal void Update(bool fpsActive, bool pingActive, FpsSettings fps, PingSettings ping, uint dataCenterId)
+    internal void UpdateFps(bool active, FpsSettings fps)
     {
-        Monitor.QueueSize = Math.Clamp(ping.PingQueueSize, 1, 300);
-        Monitor.TrackingMode = ping.TrackingMode;
-        Monitor.SetActive(pingActive, dataCenterId);
-        if (!fpsActive)
+        if (!active)
         {
             fpsEntry?.Remove(); fpsEntry = null;
             fpsHistory.Clear(); lastFps = 0;
+            return;
         }
-        else if (Stopwatch.GetElapsedTime(lastFps).TotalSeconds >= 1)
-        {
-            lastFps = Stopwatch.GetTimestamp();
-            var framework = GameFramework.Instance();
-            if (framework != null)
-            {
-                float value = framework->FrameRate;
-                if (float.IsFinite(value) && value > 0 && !framework->WindowInactive) fpsHistory.Enqueue(value);
-                while (fpsHistory.Count > Math.Clamp(fps.HistorySnapshotCount, 1, 3600)) fpsHistory.Dequeue();
-                try { fpsEntry ??= dtr.Get("FPS Display"); }
-                catch (ArgumentException) { }
-                if (fpsEntry != null)
-                {
-                    var format = fps.ShowDecimals ? "F2" : "F0";
-                    string text = value.ToString(format);
-                    if (!fps.NoLabels) text = fps.AlternativeFPSLabel ? text + "fps" : "FPS:" + text;
-                    if (fps.ShowAverage && fpsHistory.Count > 0) text += " / " + (fps.NoLabels ? "" : "Avg:") + fpsHistory.Average().ToString(format);
-                    if (fps.ShowMinimum && fpsHistory.Count > 0) text += " / " + (fps.NoLabels ? "" : "Min:") + fpsHistory.Min().ToString(format);
-                    fpsEntry.Text = text;
-                    fpsEntry.Shown = true;
-                    fpsEntry.Tooltip = fps.DtrTooltip && fpsHistory.Count > 0
-                        ? (Dalamud.Game.Text.SeStringHandling.SeString)$"Average: {fpsHistory.Average():F1}\nMinimum: {fpsHistory.Min():F1}" : null;
-                    fpsEntry.OnClick = fps.DtrOpenSettings ? _ => openSettings(5) : null;
-                }
-            }
-        }
+        if (Stopwatch.GetElapsedTime(lastFps).TotalSeconds < 1) return;
+        lastFps = Stopwatch.GetTimestamp();
+        var framework = GameFramework.Instance();
+        if (framework == null) return;
+        float value = framework->FrameRate;
+        if (float.IsFinite(value) && value > 0 && !framework->WindowInactive) fpsHistory.Enqueue(value);
+        while (fpsHistory.Count > Math.Clamp(fps.HistorySnapshotCount, 1, 3600)) fpsHistory.Dequeue();
+        try { fpsEntry ??= dtr.Get("FPS Display"); }
+        catch (ArgumentException) { }
+        if (fpsEntry == null) return;
+        var format = fps.ShowDecimals ? "F2" : "F0";
+        string text = value.ToString(format);
+        if (!fps.NoLabels) text = fps.AlternativeFPSLabel ? text + "fps" : "FPS:" + text;
+        double average = fpsHistory.Count > 0 ? fpsHistory.Average() : 0;
+        float minimum = fpsHistory.Count > 0 ? fpsHistory.Min() : 0;
+        if (fps.ShowAverage && fpsHistory.Count > 0) text += " / " + (fps.NoLabels ? "" : "Avg:") + average.ToString(format);
+        if (fps.ShowMinimum && fpsHistory.Count > 0) text += " / " + (fps.NoLabels ? "" : "Min:") + minimum.ToString(format);
+        fpsEntry.Text = text;
+        fpsEntry.Shown = true;
+        fpsEntry.Tooltip = fps.DtrTooltip && fpsHistory.Count > 0
+            ? (Dalamud.Game.Text.SeStringHandling.SeString)$"Average: {average:F1}\nMinimum: {minimum:F1}" : null;
+        fpsEntry.OnClick = fps.DtrOpenSettings ? _ => openSettings(5) : null;
+    }
 
-        if (!pingActive || ping.DisplayMode != 3)
+    internal void UpdatePing(bool active, PingSettings ping, uint dataCenterId)
+    {
+        Monitor.QueueSize = Math.Clamp(ping.PingQueueSize, 1, 300);
+        Monitor.TrackingMode = ping.TrackingMode;
+        Monitor.SetActive(active, dataCenterId);
+        if (!active || ping.DisplayMode != 3)
         {
-            pingEntry?.Remove(); pingEntry = null;
+            pingEntry?.Remove(); pingEntry = null; dtrReading = null; dtrFormat = -1;
+            return;
         }
-        else
+        try { pingEntry ??= dtr.Get("Ping0"); }
+        catch (ArgumentException) { }
+        if (pingEntry == null) return;
+        var value = Monitor.Current;
+        int format = (ping.ServerBarDisplayLast ? 1 : 0) | (ping.ServerBarDisplayAverage ? 2 : 0);
+        if (!ReferenceEquals(dtrReading, value) || dtrFormat != format)
         {
-            try { pingEntry ??= dtr.Get("Ping0"); }
-            catch (ArgumentException) { }
-            if (pingEntry != null)
-            {
-                var value = Monitor.Current;
-                var pieces = new List<string>();
-                if (ping.ServerBarDisplayLast) pieces.Add(value.Last.HasValue ? $"{value.Last:F0}ms" : "-- ms");
-                if (ping.ServerBarDisplayAverage) pieces.Add(value.History.Length > 0 ? $"{value.Average:F0}ms" : "-- ms");
-                pingEntry.Text = string.Join("/", pieces);
-                pingEntry.Tooltip = "Ping";
-                pingEntry.Shown = true;
-                pingEntry.OnClick = _ => openSettings(6);
-            }
+            var pieces = new List<string>(2);
+            if (ping.ServerBarDisplayLast) pieces.Add(value.Last.HasValue ? $"{value.Last:F0}ms" : "-- ms");
+            if (ping.ServerBarDisplayAverage) pieces.Add(value.History.Length > 0 ? $"{value.Average:F0}ms" : "-- ms");
+            pingEntry.Text = string.Join("/", pieces);
+            pingEntry.Tooltip = value.State == PingMeasurementState.Waiting ? "Ping：等待第一筆測量…" :
+                value.Error is null ? "Ping" : "Ping：" + value.Error;
+            dtrReading = value; dtrFormat = format;
         }
+        pingEntry.Shown = true;
+        pingEntry.OnClick = _ => openSettings(6);
+    }
+
+    internal void StopPing()
+    {
+        Monitor.SetActive(false, 0);
+        pingEntry?.Remove(); pingEntry = null; dtrReading = null; dtrFormat = -1;
     }
 
     internal void Draw(bool active, bool cutscene, PingSettings settings)
     {
         if (!active || (cutscene && settings.HideOverlaysDuringCutscenes)) return;
         var reading = Monitor.Current;
-        if (!reading.Last.HasValue && settings.HideErrors) return;
+        bool error = reading.State is PingMeasurementState.Timeout or PingMeasurementState.Failed;
+        if (error && settings.HideErrors) return;
         var desiredFontSize = Math.Clamp(settings.FontScale, 8, 128);
         if (fontSize != desiredFontSize && !ImGui.IsAnyItemActive())
         {
@@ -109,53 +126,77 @@ internal sealed unsafe class StatisticsDisplay(IDtrBar dtr, IDalamudPluginInterf
                 settings.MonitorPosition != lastMonitorPosition ? ImGuiCond.Always : ImGuiCond.FirstUseEver);
             ImGui.SetNextWindowBgAlpha(Math.Clamp(settings.MonitorBgAlpha, 0, 1));
             ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0);
-            ImGui.Begin("Ping###WaynePingMonitor", flags);
-            // Keep the atlas' global scaling, just as PingPlugin does.
-            // Reset the per-window factor left by the old integration during a live update.
-            ImGui.SetWindowFontScale(1);
-            var latest = reading.Last.HasValue ? $"{reading.Last:F0}ms" : "-- ms";
-            string text;
-            if (settings.DisplayMode == 2)
+            bool began = false;
+            try
             {
-                var values = new List<string>();
-                if (settings.MicroDisplayLast) values.Add(latest);
-                if (settings.MicroDisplayAverage) values.Add(reading.History.Length > 0 ? $"{reading.Average:F0}ms" : "-- ms");
-                text = string.Join("/", values);
+                var visible = ImGui.Begin("Ping###WaynePingMonitor", flags);
+                began = true;
+                if (visible)
+                {
+                    ImGui.SetWindowFontScale(1);
+                    var color = error ? settings.MonitorErrorFontColor :
+                        reading.Last.HasValue ? settings.MonitorFontColor : settings.MonitorWaitingFontColor;
+                    ImGui.TextColored(color, Text(reading, settings));
+                }
+                var position = ImGui.GetWindowPos();
+                if (position != settings.MonitorPosition) { settings.MonitorPosition = position; changed(); }
+                lastMonitorPosition = position;
             }
-            else
-            {
-                text = settings.MinimalDisplay || settings.DisplayMode == 1 ? latest :
-                    $"Address: {reading.Address}\nPing: {latest}";
-                if (!settings.HideAveragePing) text += "\nAverage: " +
-                    (reading.History.Length > 0 ? $"{reading.Average:F2}ms" : "-- ms");
-            }
-            ImGui.TextColored(reading.Last.HasValue ? settings.MonitorFontColor : settings.MonitorErrorFontColor, text);
-            var position = ImGui.GetWindowPos();
-            if (position != settings.MonitorPosition) { settings.MonitorPosition = position; changed(); }
-            lastMonitorPosition = position;
-            ImGui.End();
-            ImGui.PopStyleVar();
+            finally { if (began) ImGui.End(); ImGui.PopStyleVar(); }
         }
         if (settings.GraphIsVisible)
         {
+            if (!ReferenceEquals(lastHistory, reading.History))
+            {
+                graphValues = Array.ConvertAll(reading.History, v => (float)v);
+                graphMaximum = graphValues.Length == 0 ? 100 : Math.Max(100, graphValues.Max() * 1.1f);
+                lastHistory = reading.History;
+            }
             ImGui.SetNextWindowPos(settings.GraphPosition,
                 settings.GraphPosition != lastGraphPosition ? ImGuiCond.Always : ImGuiCond.FirstUseEver);
-            ImGui.Begin("Ping history###WaynePingGraph", flags);
-            var values = reading.History.Select(v => (float)v).ToArray();
-            if (values.Length > 0)
-                ImGui.PlotLines("##ping", values, 0, default, 0,
-                    Math.Max(100, values.Max() * 1.1f), new Vector2(300, 120));
-            var position = ImGui.GetWindowPos();
-            if (position != settings.GraphPosition) { settings.GraphPosition = position; changed(); }
-            lastGraphPosition = position;
-            ImGui.End();
+            bool began = false;
+            try
+            {
+                var visible = ImGui.Begin("Ping history###WaynePingGraph", flags);
+                began = true;
+                if (visible && graphValues.Length > 0)
+                    ImGui.PlotLines("##ping", graphValues, 0, default, 0, graphMaximum, new Vector2(300, 120));
+                var position = ImGui.GetWindowPos();
+                if (position != settings.GraphPosition) { settings.GraphPosition = position; changed(); }
+                lastGraphPosition = position;
+            }
+            finally { if (began) ImGui.End(); }
         }
+    }
+
+    private string Text(PingMonitor.Reading reading, PingSettings settings)
+    {
+        var format = (settings.DisplayMode, settings.MinimalDisplay, settings.HideAveragePing,
+            settings.MicroDisplayLast, settings.MicroDisplayAverage);
+        if (ReferenceEquals(textReading, reading) && textFormat == format) return monitorText;
+        var latest = reading.Last.HasValue ? $"{reading.Last:F0}ms" :
+            reading.State == PingMeasurementState.Waiting ? "等待中…" : "-- ms";
+        if (settings.DisplayMode == 2)
+        {
+            var values = new List<string>(2);
+            if (settings.MicroDisplayLast) values.Add(latest);
+            if (settings.MicroDisplayAverage) values.Add(reading.History.Length > 0 ? $"{reading.Average:F0}ms" : "-- ms");
+            monitorText = string.Join("/", values);
+        }
+        else
+        {
+            monitorText = settings.MinimalDisplay || settings.DisplayMode == 1 ? latest :
+                $"Address: {reading.Address}\nPing: {latest}";
+            if (!settings.HideAveragePing) monitorText += "\nAverage: " +
+                (reading.History.Length > 0 ? $"{reading.Average:F2}ms" : "-- ms");
+        }
+        textReading = reading; textFormat = format;
+        return monitorText;
     }
 
     public void Dispose()
     {
         fpsEntry?.Remove(); pingEntry?.Remove();
-        pingFont?.Dispose();
-        Monitor.Dispose();
+        pingFont?.Dispose(); Monitor.Dispose();
     }
 }

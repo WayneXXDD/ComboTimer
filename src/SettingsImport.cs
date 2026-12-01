@@ -11,7 +11,10 @@ internal static class SettingsImport
     internal static readonly JsonSerializerOptions JsonOptions = new() { IncludeFields = true };
 
     internal static T Read<T>(string json) where T : class, new()
-        => Normalize(JsonNode.Parse(json))?.Deserialize<T>(JsonOptions) ?? new T();
+        => Object(json).Deserialize<T>(JsonOptions) ?? throw new JsonException("Empty settings.");
+
+    internal static JsonObject Object(string json)
+        => Normalize(JsonNode.Parse(json)) as JsonObject ?? throw new JsonException("Settings must be a JSON object.");
 
     private static JsonNode? Normalize(JsonNode? node)
     {

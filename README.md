@@ -14,6 +14,22 @@
 
 設定視窗右上角有摺疊／展開按鈕。摺疊後保留標題列，各項功能繼續運作。
 
+## 1.2.0.0
+
+- A1: Distance uses a single color mode. Existing combined flags migrate to the previously effective mode, preserving current appearance.
+- A2: Ping distinguishes waiting, success, timeout and failure. Initial waiting uses a neutral color; each backend has a two-second deadline and at most one pending call, so an unresponsive OS call cannot create a retry backlog.
+- A3: Original settings can be previewed and imported per module. A preview is immutable, preserves module switches and newer options, and only selected modules can be restored using the session's last-import undo.
+- A4: Personal status scaling keeps the original count-and-leading-icons rule. Live nodes and HUD generations are checked, original positions/scales are restored, and unchanged geometry is not repeatedly written.
+- A5: Individual display failures are isolated and retried with a cooldown. Status layouts/icons, distance text, ping text and graph arrays are cached where their inputs have not changed. FPS stays in the same DTR entry with its existing one-second sampling.
+- C1: Optional countdown warning colors and a progress bar. Both default OFF. Existing standard combo logic, Viper status IDs and native presentation remain unchanged.
+- C2: Actual enemy HP ratios, selectable 0/1/2 decimal percentage precision, HP number modes and optional low-HP color. Existing position, font scaling, padding and colors remain intact. Precision defaults to 0 and low-HP color defaults OFF. If actual HP is unavailable, percentage falls back to the native bar and HP number modes show unavailable values.
+- No new HUD editor, extra debuff slots/filtering, distance item management, FPS graph or configurable ping frequency was added in this release.
+
+Use `/ct` → **Combo Timer** for the new warning/progress controls, or **EnemyListHP** for percentage precision.
+The import dialog previews differences before applying them; undo affects only the imported modules and is kept for the current plugin session.
+
+In-game native HUD placement, merge/split target-status layouts, disabling/reloading, cutscenes and FPS still require live verification. CI checks correctness and packaging; it does not measure game FPS.
+
 ## 1.1.0.3
 
 - Automatically uncheck and save any integrated module whose original plugin is loaded. A blocked module cannot be switched on from settings.

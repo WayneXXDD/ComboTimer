@@ -15,17 +15,25 @@ internal sealed class SettingsUi : IDisposable
     private readonly IPluginLog log;
     private readonly Func<int, string?> conflictReason;
     private readonly Action changed;
+    private readonly Func<int, string?> runtimeStatus;
     private readonly IFontHandle? font;
-    private List<string> importResults = [];
+    private readonly bool[] importSelection = new bool[7];
+    private ImportPreview? importPreview;
+    private ImportPreview? undoImport;
+    private bool requestImport;
+    private string importMessage = "";
+    private float previewSeconds = 57.83f;
+    private float previewHp = 93.47f;
+    private const string ImportPopup = "匯入原設定###WayneComboImport";
     private int selected;
     private bool open;
     private bool resize = true;
     internal string PingStatus { get; set; } = "正在取得測量位址…";
 
     internal SettingsUi(IDalamudPluginInterface pi, Configuration config, IPluginLog log,
-        Func<int, string?> conflictReason, Action changed)
+        Func<int, string?> conflictReason, Action changed, Func<int, string?> runtimeStatus)
     {
-        this.pi = pi; c = config; this.log = log; this.conflictReason = conflictReason; this.changed = changed;
+        this.pi = pi; c = config; this.log = log; this.conflictReason = conflictReason; this.changed = changed; this.runtimeStatus = runtimeStatus;
         var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "msjh.ttc");
         if (File.Exists(path))
         {
@@ -87,11 +95,10 @@ internal sealed class SettingsUi : IDisposable
             ImGui.Spacing();
             if (ImGui.Button("匯入原設定"))
             {
-                importResults = c.ImportOriginalSettings(pi, log);
-                changed();
+                Array.Clear(importSelection);
+                importSelection[selected] = true;
+                importPreview = null; importMessage = ""; requestImport = true;
             }
-            if (importResults.Count != 0 && ImGui.IsItemHovered())
-                ImGui.SetTooltip(string.Join("\n", importResults));
             ImGui.EndChild();
             ImGui.SameLine();
             ImGui.BeginChild("settings", new Vector2(0, 0), false);
@@ -105,6 +112,8 @@ internal sealed class SettingsUi : IDisposable
                 if (ImGui.Button("開啟原插件清單")) pi.OpenPluginInstallerTo(searchText: Sources[selected]);
                 ImGui.Separator();
             }
+            var runtime = runtimeStatus(selected);
+            if (runtime is not null) { ImGui.TextWrapped(runtime); ImGui.Separator(); }
             switch (selected)
             {
                 case 0: Combo(); break;
@@ -120,7 +129,76 @@ internal sealed class SettingsUi : IDisposable
             ImGui.TextUnformatted("設定自動儲存");
             ImGui.EndChild();
         }
+        if (requestImport) { ImGui.OpenPopup(ImportPopup); requestImport = false; }
+        DrawImportDialog();
         ImGui.End();
+    }
+
+    private void DrawImportDialog()
+    {
+        bool popupOpen = true;
+        ImGui.SetNextWindowSize(new Vector2(720, 640), ImGuiCond.Appearing);
+        ImGui.SetNextWindowSizeConstraints(new Vector2(520, 480), new Vector2(1600, 1200));
+        if (!ImGui.BeginPopupModal(ImportPopup, ref popupOpen, ImGuiWindowFlags.None)) return;
+        try
+        {
+            ImGui.TextWrapped("只匯入勾選的功能，保留目前各功能的開關。先讀取預覽，再決定是否套用。");
+            for (int i = 0; i < Names.Length; i++)
+                if (ImGui.Checkbox(Names[i] + "##import", ref importSelection[i]))
+                { importPreview = null; importMessage = ""; }
+
+            if (ImGui.Button("讀取預覽"))
+            {
+                var directory = pi.ConfigDirectory.Parent?.FullName;
+                if (directory is null) importMessage = "找不到原設定資料夾。";
+                else
+                {
+                    importPreview = ImportPreview.Create(c.Snapshot(), directory,
+                        Enumerable.Range(0, 7).Where(i => importSelection[i]));
+                    foreach (var result in importPreview.Results)
+                        if (result.Error is not null) log.Warning(result.Error, "Could not preview settings from {Module}.", Names[result.Module]);
+                    importMessage = importPreview.Modules.Count == 0 ? "沒有可匯入的設定。" :
+                        importPreview.HasChanges ? "以下差異尚未套用。" : "所選功能與目前設定相同。";
+                }
+            }
+            ImGui.SameLine();
+            ImGui.BeginDisabled(importPreview is null || !importPreview.HasChanges);
+            if (ImGui.Button("套用預覽"))
+            {
+                c.ApplyImportedSnapshot(importPreview!.After, importPreview.Modules);
+                undoImport = importPreview; importPreview = null;
+                importMessage = "已套用所選功能。可還原上次匯入，其他功能設定不變。";
+                changed();
+            }
+            ImGui.EndDisabled();
+            ImGui.SameLine();
+            ImGui.BeginDisabled(undoImport is null);
+            if (ImGui.Button("還原上次匯入"))
+            {
+                c.ApplyImportedSnapshot(undoImport!.Before, undoImport.Modules);
+                undoImport = null; importPreview = null;
+                importMessage = "已還原上次匯入影響的功能。";
+                changed();
+            }
+            ImGui.EndDisabled();
+            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+                ImGui.SetTooltip("只保留本次插件執行期間最後一次匯入的還原記錄。");
+            if (importMessage.Length != 0) ImGui.TextWrapped(importMessage);
+            ImGui.Separator();
+            ImGui.BeginChild("import-differences", new Vector2(0, -45), true);
+            if (importPreview is { } preview)
+            {
+                foreach (var result in preview.Results)
+                    ImGui.TextWrapped(Names[result.Module] + "：" + result.Message);
+                ImGui.Separator();
+                foreach (var difference in preview.Changes)
+                    ImGui.TextWrapped(Names[difference.Module] + " / " + difference.Path + "：" +
+                        difference.Before + " → " + difference.After);
+            }
+            ImGui.EndChild();
+            if (ImGui.Button("關閉")) ImGui.CloseCurrentPopup();
+        }
+        finally { ImGui.EndPopup(); }
     }
 
     private void DrawCollapseButton(float scale)
@@ -161,13 +239,55 @@ internal sealed class SettingsUi : IDisposable
         Check("補前導零", c.LeadingZero, v => c.LeadingZero = v);
         Check("使用替代介面掛載點", c.UseScreenText, v => c.UseScreenText = v);
         ImGui.Spacing();
-        ImGui.TextUnformatted("顯示預覽");
-        ImGui.TextColored(c.Color, (c.NoComboText ? "" : "Combo\n") + 57.83f.ToString("F" + Math.Clamp(c.DecimalPlaces, 0, 4)));
+        var visual = c.ComboVisual;
+        ImGui.Separator();
+        Check("剩餘時間警示變色", visual.WarningEnabled, v => visual.WarningEnabled = v);
+        if (visual.WarningEnabled)
+        {
+            Float("警示秒數", visual.WarningSeconds, v =>
+                { visual.WarningSeconds = v; visual.CriticalSeconds = Math.Min(visual.CriticalSeconds, v); }, 0, 300);
+            Float("危險秒數", visual.CriticalSeconds, v => visual.CriticalSeconds = v, 0, visual.WarningSeconds);
+            Color("警示顏色", visual.WarningColor, v => visual.WarningColor = v);
+            Color("危險顏色", visual.CriticalColor, v => visual.CriticalColor = v);
+        }
+        Check("顯示時間進度條", visual.ProgressBarEnabled, v => visual.ProgressBarEnabled = v);
+        if (visual.ProgressBarEnabled)
+        {
+            Float("時間條寬度", visual.ProgressWidth, v => visual.ProgressWidth = v, 16, 600);
+            Float("時間條高度", visual.ProgressHeight, v => visual.ProgressHeight = v, 1, 40);
+            Position("時間條偏移", visual.ProgressOffset, v => visual.ProgressOffset = v);
+            Color("時間條背景", visual.ProgressBackground, v => visual.ProgressBackground = v);
+        }
+        ImGui.Spacing();
+        ImGui.TextUnformatted("內容與顏色預覽");
+        ImGui.SetNextItemWidth(170);
+        ImGui.DragFloat("預覽剩餘秒數", ref previewSeconds, .1f, 0, 120);
+        var previewColor = DisplayRules.ComboColor(c.Color, visual, previewSeconds);
+        ImGui.TextColored(previewColor, (c.NoComboText ? "" : "Combo\n") +
+            previewSeconds.ToString("F" + Math.Clamp(c.DecimalPlaces, 0, 4)));
+        if (visual.ProgressBarEnabled)
+        {
+            ImGui.PushStyleColor(ImGuiCol.PlotHistogram, previewColor);
+            ImGui.PushStyleColor(ImGuiCol.FrameBg, visual.ProgressBackground);
+            ImGui.ProgressBar(Math.Clamp(previewSeconds / Math.Max(60, previewSeconds), 0, 1),
+                new Vector2(visual.ProgressWidth, Math.Max(5, visual.ProgressHeight)), "");
+            ImGui.PopStyleColor(2);
+        }
     }
 
     private void EnemyHp()
     {
         var s = c.EnemyHp;
+        Select("血量顯示方式", (int)s.DisplayMode, v => s.DisplayMode = (HpDisplayMode)v,
+            ["百分比", "目前HP", "目前／最大HP", "百分比＋目前HP"]);
+        Int("百分比小數位數", s.DecimalPlaces, v => s.DecimalPlaces = v, 0, 2);
+        Check("使用實際HP計算", s.UseActualHp, v => s.UseActualHp = v);
+        Check("低血量變色", s.LowHpEnabled, v => s.LowHpEnabled = v);
+        if (s.LowHpEnabled)
+        {
+            Float("低血量門檻 %", s.LowHpThreshold, v => s.LowHpThreshold = v, 0, 100);
+            Color("低血量顏色", s.LowHpColor, v => s.LowHpColor = v);
+        }
         Check("靠左對齊", s.IsLeftAligned, v => s.IsLeftAligned = v);
         Int("X 位置偏移", s.OffsetX, v => s.OffsetX = v);
         Int("Y 位置偏移", s.OffsetY, v => s.OffsetY = v);
@@ -178,6 +298,13 @@ internal sealed class SettingsUi : IDisposable
         Color("邊框顏色", s.FrameBorderColor, v => s.FrameBorderColor = v);
         Float("水平留白", s.PaddingX, v => s.PaddingX = v, 0, 20);
         Float("垂直留白", s.PaddingY, v => s.PaddingY = v, 0, 20);
+        ImGui.Separator();
+        ImGui.TextUnformatted("內容與顏色預覽");
+        ImGui.SetNextItemWidth(170);
+        ImGui.DragFloat("預覽血量 %", ref previewHp, .1f, 0, 100);
+        var hpColor = s.LowHpEnabled && previewHp <= s.LowHpThreshold ? s.LowHpColor : s.Color ?? Vector4.One;
+        ImGui.TextColored(hpColor, DisplayRules.HpLabel(previewHp,
+            (uint)Math.Round(Math.Clamp(previewHp, 0, 100) * 100), 10000, s));
     }
 
     private void EnemyDebuffs()
@@ -229,9 +356,10 @@ internal sealed class SettingsUi : IDisposable
             Check("非戰鬥中隱藏", w.HideOutOfCombat, v => w.HideOutOfCombat = v);
             Color("文字顏色", w.TextColor, v => w.TextColor = v);
             Color("外框顏色", w.TextEdgeColor, v => w.TextEdgeColor = v);
-            Check("沿用目標欄文字顏色", w.TrackTargetBarTextColor, v => w.TrackTargetBarTextColor = v);
-            Check("依距離變色", w.UseDistanceBasedColor, v => w.UseDistanceBasedColor = v);
-            if (w.UseDistanceBasedColor)
+            Select("顏色模式", (int)DisplayRules.DistanceMode(w),
+                v => DisplayRules.SetDistanceMode(w, (DistanceColorMode)v),
+                ["固定顏色", "沿用目標欄顏色", "依距離變色"]);
+            if (DisplayRules.DistanceMode(w) == DistanceColorMode.Distance)
             {
                 Float("近距離門檻", w.NearThresholdDistance_Yalms, v => w.NearThresholdDistance_Yalms = v, 0, 100);
                 Float("遠距離門檻", w.FarThresholdDistance_Yalms, v => w.FarThresholdDistance_Yalms = v, 0, 100);
@@ -288,6 +416,7 @@ internal sealed class SettingsUi : IDisposable
         Float("字體大小", s.FontScale, v => s.FontScale = v, 8, 128);
         Float("背景透明度", s.MonitorBgAlpha, v => s.MonitorBgAlpha = v, 0, 1);
         Color("文字顏色", s.MonitorFontColor, v => s.MonitorFontColor = v);
+        Color("等待中顏色", s.MonitorWaitingFontColor, v => s.MonitorWaitingFontColor = v);
         Color("錯誤顏色", s.MonitorErrorFontColor, v => s.MonitorErrorFontColor = v);
         Check("精簡數值顯示", s.MinimalDisplay, v => s.MinimalDisplay = v);
         Check("隱藏平均值", s.HideAveragePing, v => s.HideAveragePing = v);

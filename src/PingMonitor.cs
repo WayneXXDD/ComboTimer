@@ -5,12 +5,17 @@ using System.Runtime.InteropServices;
 
 namespace WayneComboTimer;
 
+internal enum PingMeasurementState { Disabled, Waiting, Ready, Timeout, Failed }
+
 internal sealed class PingMonitor : IDisposable
 {
     internal sealed record Reading(string Address, double? Last, double Average, double[] History,
-        bool UsingDataCenter = false, string? Error = null);
+        bool UsingDataCenter = false, string? Error = null, PingMeasurementState State = PingMeasurementState.Waiting);
     private readonly CancellationTokenSource cancellation = new();
     private readonly Task worker;
+    private readonly BoundedMeasurement managedBackend = new();
+    private readonly BoundedMeasurement nativeBackend = new();
+    private static readonly TimeSpan MeasurementTimeout = TimeSpan.FromSeconds(2);
     private Reading reading = new("", null, 0, []);
     private volatile bool active;
     private uint dataCenterId;
@@ -23,6 +28,10 @@ internal sealed class PingMonitor : IDisposable
     internal void SetActive(bool value, uint currentDataCenterId)
     {
         Volatile.Write(ref dataCenterId, currentDataCenterId);
+        if (value && !active)
+            Volatile.Write(ref reading, new("", null, 0, [], State: PingMeasurementState.Waiting));
+        else if (!value && active)
+            Volatile.Write(ref reading, new("", null, 0, [], State: PingMeasurementState.Disabled));
         active = value;
     }
 
@@ -42,7 +51,8 @@ internal sealed class PingMonitor : IDisposable
                 {
                     address = null; passes = 0; history.Clear();
                     lastDataCenterId = uint.MaxValue;
-                    Volatile.Write(ref reading, new("", null, 0, []));
+                    if (Current.State != PingMeasurementState.Disabled)
+                        Volatile.Write(ref reading, new("", null, 0, [], State: PingMeasurementState.Disabled));
                     await Task.Delay(500, token);
                     continue;
                 }
@@ -54,7 +64,13 @@ internal sealed class PingMonitor : IDisposable
                     try { detected = FindServer(Environment.ProcessId); }
                     catch (Exception) { }
                     var found = SelectAddress(detected, currentDataCenterId);
-                    if (!Equals(found, address)) history.Clear();
+                    if (!Equals(found, address))
+                    {
+                        history.Clear();
+                        Volatile.Write(ref reading, new(found?.ToString() ?? "", null, 0, [],
+                            UsingDataCenter: IsUsableAddress(detected) == false && found != null,
+                            State: PingMeasurementState.Waiting));
+                    }
                     address = found;
                     usingDataCenter = address != null && !IsUsableAddress(detected);
                     lastDataCenterId = currentDataCenterId;
@@ -63,22 +79,25 @@ internal sealed class PingMonitor : IDisposable
                 if (address != null)
                 {
                     int mode = Volatile.Read(ref TrackingMode);
+                    var targetAddress = address;
                     var managed = mode == 2 ? Task.FromResult<double?>(null) :
-                        TryMeasurement(() => ManagedPing(address, token), token);
+                        managedBackend.Run(() => ManagedPing(targetAddress, token), MeasurementTimeout, token);
                     var native = mode == 1 ? Task.FromResult<double?>(null) :
-                        TryMeasurement(() => Task.Run(() => HopPing(address), token), token);
+                        nativeBackend.Run(() => Task.Run(() => HopPing(targetAddress)), MeasurementTimeout, token);
                     await Task.WhenAll(managed, native);
                     last = mode == 2 ? native.Result : mode == 1 ? managed.Result :
                         Choose(managed.Result, native.Result);
                 }
+                if (currentDataCenterId != Volatile.Read(ref dataCenterId)) { passes = 0; continue; }
                 if (active && !token.IsCancellationRequested)
                 {
                     if (last.HasValue) history.Enqueue(last.Value);
                     while (history.Count > Math.Clamp(Volatile.Read(ref QueueSize), 1, 300)) history.Dequeue();
                     Volatile.Write(ref reading, new(address?.ToString() ?? "", last,
                         history.Count == 0 ? 0 : history.Average(), history.ToArray(), usingDataCenter,
-                        address == null ? "無法辨識目前的遊戲或資料中心位址。" :
-                        last.HasValue ? null : "未收到延遲測量回應，將自動重試。"));
+                        address == null ? currentDataCenterId == 0 ? "正在取得遊戲連線資訊…" : "無法辨識目前的遊戲或資料中心位址。" :
+                        last.HasValue ? null : "未收到延遲測量回應，將自動重試。",
+                        last.HasValue ? PingMeasurementState.Ready : address == null ? currentDataCenterId == 0 ? PingMeasurementState.Waiting : PingMeasurementState.Failed : PingMeasurementState.Timeout));
                 }
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { break; }
@@ -88,7 +107,7 @@ internal sealed class PingMonitor : IDisposable
                 if (active && !token.IsCancellationRequested)
                     Volatile.Write(ref reading, new(address?.ToString() ?? "", null,
                         history.Count == 0 ? 0 : history.Average(), history.ToArray(), usingDataCenter,
-                        "本次延遲測量失敗，將自動重試。"));
+                        "本次延遲測量失敗，將自動重試。", PingMeasurementState.Failed));
                 passes = 0;
             }
             try { await Task.Delay(3000, token); }

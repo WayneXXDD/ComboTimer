@@ -12,5 +12,9 @@
     <Compile Include="../src/SettingsImport.cs" Link="SettingsImport.cs" />
     <Compile Include="../src/PingMonitor.cs" Link="PingMonitor.cs" />
     <Compile Include="../src/SourceConflictGuard.cs" Link="SourceConflictGuard.cs" />
+    <Compile Include="../src/DisplayRules.cs" Link="DisplayRules.cs" />
+    <Compile Include="../src/ImportPreview.cs" Link="ImportPreview.cs" />
+    <Compile Include="../src/BoundedMeasurement.cs" Link="BoundedMeasurement.cs" />
+    <Compile Include="../src/ModuleExecutionGuard.cs" Link="ModuleExecutionGuard.cs" />
   </ItemGroup>
 </Project>

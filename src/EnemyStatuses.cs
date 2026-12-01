@@ -14,6 +14,7 @@ internal sealed unsafe class EnemyStatuses(IDataManager data)
 {
     private readonly Group?[] groups = new Group?[8];
     private long lastUpdate;
+    private readonly Dictionary<uint, uint> statusIcons = [];
 
     internal void Update(AddonEnemyList* addon, bool enabled, uint playerId, EnemyDebuffSettings settings)
     {
@@ -52,9 +53,14 @@ internal sealed unsafe class EnemyStatuses(IDataManager data)
             {
                 ref var status = ref statuses->Status[j];
                 if (status.StatusId == 0 || status.SourceObject.ObjectId != playerId) continue;
-                var row = data.GetExcelSheet<StatusSheet>().GetRowOrDefault(status.StatusId);
-                if (!row.HasValue || row.Value.Icon == 0) continue;
-                group.Show(count++, row.Value.Icon, (int)MathF.Abs(status.RemainingTime));
+                if (!statusIcons.TryGetValue(status.StatusId, out var iconId))
+                {
+                    var row = data.GetExcelSheet<StatusSheet>().GetRowOrDefault(status.StatusId);
+                    iconId = row?.Icon ?? 0;
+                    statusIcons[status.StatusId] = iconId;
+                }
+                if (iconId == 0) continue;
+                group.Show(count++, iconId, (int)MathF.Abs(status.RemainingTime));
             }
         }
     }
@@ -77,6 +83,11 @@ internal sealed unsafe class EnemyStatuses(IDataManager data)
         private readonly nint[] icons = new nint[4];
         private readonly nint[] timers = new nint[4];
         private readonly uint[] iconIds = new uint[4];
+        private readonly int[] displayedSeconds = [-1, -1, -1, -1];
+        private LayoutKey? previousLayout;
+        private readonly record struct LayoutKey(int X, int Y, int Spacing, float Scale, bool Reverse,
+            int IconX, int IconY, int Width, int Height, int TimerX, int TimerY, int Font, int Padding,
+            System.Numerics.Vector4 Text, System.Numerics.Vector4 Edge);
 
         internal static Group? Create(AtkUldManager* uld, uint id)
         {
@@ -124,6 +135,11 @@ internal sealed unsafe class EnemyStatuses(IDataManager data)
 
         internal void Layout(EnemyDebuffSettings settings)
         {
+            var layout = new LayoutKey(settings.GroupX, settings.GroupY, settings.NodeSpacing, settings.Scale,
+                settings.FillFromRight, settings.IconX, settings.IconY, settings.IconWidth, settings.IconHeight,
+                settings.DurationX, settings.DurationY, settings.FontSize, settings.DurationPadding,
+                settings.DurationTextColor, settings.DurationEdgeColor);
+            if (previousLayout == layout) return;
             var parent = (AtkResNode*)root;
             var scale = Math.Clamp(settings.Scale, .1f, 5);
             parent->SetPositionFloat(settings.GroupX, settings.GroupY);
@@ -153,6 +169,7 @@ internal sealed unsafe class EnemyStatuses(IDataManager data)
                 timer->SetHeight((ushort)(textHeight + 2 * Math.Clamp(settings.DurationPadding, 0, 30)));
                 NativeNodes.Colors(timer, settings.DurationTextColor, settings.DurationEdgeColor);
             }
+            previousLayout = layout;
         }
 
         internal void Hide()
@@ -174,7 +191,8 @@ internal sealed unsafe class EnemyStatuses(IDataManager data)
                 icon->LoadIconTexture(iconId, 0);
                 iconIds[index] = iconId;
             }
-            timer->SetNumber(seconds);
+            if (displayedSeconds[index] != seconds)
+            { timer->SetNumber(seconds); displayedSeconds[index] = seconds; }
             icon->ToggleVisibility(true);
             timer->ToggleVisibility(true);
             ((AtkResNode*)root)->ToggleVisibility(true);

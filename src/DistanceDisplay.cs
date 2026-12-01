@@ -14,6 +14,7 @@ internal sealed unsafe class DistanceDisplay(IGameGui gui, ITargetManager target
     internal static readonly string[] Hosts = ["_TargetInfo", "_TargetInfoMainTarget", "_FocusTargetInfo", "_ScreenText"];
     private const uint FirstId = 0x57546000;
     private readonly Dictionary<nint, int> previousCounts = [];
+    private readonly Dictionary<(nint Host, uint Id), string> previousText = [];
 
     internal void Update(AtkUnitBase* addon, string host, bool enabled, bool combat, DistanceSettings settings)
     {
@@ -21,7 +22,11 @@ internal sealed unsafe class DistanceDisplay(IGameGui gui, ITargetManager target
         var widgets = settings.DistanceWidgetConfigs ?? [];
         var count = Math.Min(32, widgets.Count);
         previousCounts.TryGetValue((nint)addon, out var oldCount);
-        for (int i = count; i < oldCount; i++) NativeNodes.RemoveText(addon, FirstId + (uint)i);
+        for (int i = count; i < oldCount; i++)
+        {
+            NativeNodes.RemoveText(addon, FirstId + (uint)i);
+            previousText.Remove(((nint)addon, FirstId + (uint)i));
+        }
         previousCounts[(nint)addon] = count;
 
         for (int i = 0; i < count; i++)
@@ -42,6 +47,7 @@ internal sealed unsafe class DistanceDisplay(IGameGui gui, ITargetManager target
             }
             if (node == null)
             {
+                previousText.Remove(((nint)addon, id));
                 node = NativeNodes.Text(id);
                 if (node == null) continue;
                 node->SetHeight(14);
@@ -55,8 +61,11 @@ internal sealed unsafe class DistanceDisplay(IGameGui gui, ITargetManager target
             distance -= config.DistanceOffset_Yalms;
             var displayed = config.AllowNegativeDistances ? distance : Math.Max(0, distance);
             var marker = config.ShowDistanceModeMarker ? (config.DistanceIsToRing ? "◯ " : "· ") : "";
-            node->SetText(marker + displayed.ToString("F" + Math.Clamp(config.DecimalPrecision, 0, 4)) +
-                (config.ShowUnits ? "y" : ""));
+            var text = marker + displayed.ToString("F" + Math.Clamp(config.DecimalPrecision, 0, 4)) +
+                (config.ShowUnits ? "y" : "");
+            var cacheKey = ((nint)addon, id);
+            if (!previousText.TryGetValue(cacheKey, out var oldText) || oldText != text)
+            { node->SetText(text); previousText[cacheKey] = text; }
             var position = config.TextPosition;
             if (config.UIAttachType == 4 || (config.UIAttachType == 0 && config.ApplicableTargetType is 3 or 4 or 5))
                 position += ImGui.GetMousePos() - ImGui.GetMainViewport().Pos;
@@ -66,7 +75,8 @@ internal sealed unsafe class DistanceDisplay(IGameGui gui, ITargetManager target
             node->FontType = config.FontHeavy ? FontType.MiedingerMed : FontType.Axis;
             var color = config.TextColor;
             var edge = config.TextEdgeColor;
-            if (config.UseDistanceBasedColor)
+            var colorMode = DisplayRules.DistanceMode(config);
+            if (colorMode == DistanceColorMode.Distance)
             {
                 if (distance > config.FarThresholdDistance_Yalms)
                 {
@@ -79,7 +89,7 @@ internal sealed unsafe class DistanceDisplay(IGameGui gui, ITargetManager target
             }
             NativeNodes.Colors(node, color, edge);
             node->Color.A = 255;
-            if (config.TrackTargetBarTextColor) MatchTargetColor(node, config.ApplicableTargetType);
+            if (colorMode == DistanceColorMode.TargetBar) MatchTargetColor(node, config.ApplicableTargetType);
             node->ToggleVisibility(true);
         }
     }
@@ -159,6 +169,10 @@ internal sealed unsafe class DistanceDisplay(IGameGui gui, ITargetManager target
     internal void Release(AtkUnitBase* addon)
     {
         if (addon == null || !previousCounts.Remove((nint)addon, out var count)) return;
-        for (int i = 0; i < count; i++) NativeNodes.RemoveText(addon, FirstId + (uint)i);
+        for (int i = 0; i < count; i++)
+        {
+            NativeNodes.RemoveText(addon, FirstId + (uint)i);
+            previousText.Remove(((nint)addon, FirstId + (uint)i));
+        }
     }
 }

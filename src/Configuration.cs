@@ -20,6 +20,7 @@ public sealed class Configuration : IPluginConfiguration
     public DistanceSettings Distance { get; set; } = new();
     public FpsSettings Fps { get; set; } = new();
     public PingSettings Ping { get; set; } = new();
+    public ComboVisualSettings ComboVisual { get; set; } = new();
     public bool AlwaysVisible { get; set; }
     public bool NoComboText { get; set; }
     public int FontSize { get; set; } = 12;
@@ -35,7 +36,9 @@ public sealed class Configuration : IPluginConfiguration
     {
         if (pi.GetPluginConfig() is Configuration existing)
         {
-            existing.Modules = NormalizeModules(existing.Modules);
+            var upgrading = existing.Version < 3;
+            existing.Normalize();
+            if (upgrading) { existing.Version = 3; pi.SavePluginConfig(existing); }
             if (!existing.IntegrationImported)
                 existing.ImportOriginalSettings(pi, log);
             return existing;
@@ -53,6 +56,7 @@ public sealed class Configuration : IPluginConfiguration
                         File.ReadAllText(file), new JsonSerializerOptions { IncludeFields = true });
                     if (imported != null)
                     {
+                        imported.Normalize();
                         imported.ImportOriginalSettings(pi, log);
                         return imported;
                     }
@@ -65,9 +69,69 @@ public sealed class Configuration : IPluginConfiguration
         }
 
         var defaults = new Configuration();
+        defaults.Normalize();
         defaults.ImportOriginalSettings(pi, log);
         return defaults;
     }
+
+    internal void Normalize()
+    {
+        Modules = NormalizeModules(Modules);
+        EnemyHp ??= new(); EnemyDebuffs ??= new(); PersonalDebuffs ??= new();
+        Distance ??= new(); Fps ??= new(); Ping ??= new(); ComboVisual ??= new();
+        Distance.DistanceWidgetConfigs ??= [];
+        Distance.DistanceWidgetConfigs.RemoveAll(w => w is null);
+        foreach (var widget in Distance.DistanceWidgetConfigs)
+        {
+            widget.Filters ??= new();
+            DisplayRules.SetDistanceMode(widget, DisplayRules.DistanceMode(widget));
+        }
+        EnemyHp.DecimalPlaces = Math.Clamp(EnemyHp.DecimalPlaces, 0, 2);
+        if (!Enum.IsDefined(EnemyHp.DisplayMode)) EnemyHp.DisplayMode = HpDisplayMode.Percentage;
+        EnemyHp.LowHpThreshold = float.IsFinite(EnemyHp.LowHpThreshold)
+            ? Math.Clamp(EnemyHp.LowHpThreshold, 0, 100) : 20;
+        ComboVisual.WarningSeconds = float.IsFinite(ComboVisual.WarningSeconds)
+            ? Math.Clamp(ComboVisual.WarningSeconds, 0, 300) : 10;
+        ComboVisual.CriticalSeconds = float.IsFinite(ComboVisual.CriticalSeconds)
+            ? Math.Clamp(ComboVisual.CriticalSeconds, 0, ComboVisual.WarningSeconds) : 5;
+        ComboVisual.ProgressWidth = float.IsFinite(ComboVisual.ProgressWidth)
+            ? Math.Clamp(ComboVisual.ProgressWidth, 16, 600) : 120;
+        ComboVisual.ProgressHeight = float.IsFinite(ComboVisual.ProgressHeight)
+            ? Math.Clamp(ComboVisual.ProgressHeight, 1, 40) : 5;
+        if (!float.IsFinite(ComboVisual.ProgressOffset.X) || !float.IsFinite(ComboVisual.ProgressOffset.Y))
+            ComboVisual.ProgressOffset = Vector2.Zero;
+        EnemyDebuffs.Enabled = Modules[2];
+        Fps.Enable = Modules[5];
+    }
+
+    internal string Snapshot() => JsonSerializer.Serialize(this, SettingsImport.JsonOptions);
+
+    internal void ApplyImportedSnapshot(string snapshot, IReadOnlyList<int> selected)
+    {
+        // Merge the chosen modules into the live state; never replace another module or its switch.
+        var imported = SettingsImport.Read<Configuration>(ImportPreview.MergeModules(Snapshot(), snapshot, selected));
+        foreach (int module in selected.Distinct())
+        {
+            switch (module)
+            {
+                case 0:
+                    AlwaysVisible = imported.AlwaysVisible; NoComboText = imported.NoComboText;
+                    FontSize = imported.FontSize; OffsetX = imported.OffsetX; OffsetY = imported.OffsetY;
+                    Color = imported.Color; EdgeColor = imported.EdgeColor;
+                    LeadingZero = imported.LeadingZero; DecimalPlaces = imported.DecimalPlaces;
+                    UseScreenText = imported.UseScreenText; ComboVisual = imported.ComboVisual;
+                    break;
+                case 1: EnemyHp = imported.EnemyHp; break;
+                case 2: EnemyDebuffs = imported.EnemyDebuffs; break;
+                case 3: Distance = imported.Distance; break;
+                case 4: PersonalDebuffs = imported.PersonalDebuffs; break;
+                case 5: Fps = imported.Fps; break;
+                case 6: Ping = imported.Ping; break;
+            }
+        }
+        Normalize();
+    }
+
     internal static bool[] NormalizeModules(bool[]? modules)
     {
         var result = new bool[7];
@@ -117,7 +181,8 @@ public sealed class Configuration : IPluginConfiguration
             if (settings.TrackingMode == 3) settings.TrackingMode = 0;
             Ping = settings;
         });
-        Version = 2;
+        Normalize();
+        Version = 3;
         IntegrationImported = true;
         pi.SavePluginConfig(this);
         return messages;

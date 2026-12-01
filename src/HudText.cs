@@ -9,12 +9,20 @@ internal sealed unsafe class HudText
 {
     private const uint NodeId = 0x57544354;
     private string? lastText;
+    private nint activeHost;
+    private float? secondsRemaining;
+    private float progressFraction;
+    private readonly ComboProgress progress = new();
 
-    internal void Draw(AtkUnitBase* addon, Configuration config, float? seconds, bool showIdle)
+    internal void Draw(AtkUnitBase* addon, Configuration config, float? seconds, bool showIdle, bool viper = false, uint actor = 0)
     {
         if (addon == null || addon->RootNode == null)
             return;
 
+        if (activeHost != (nint)addon) { lastText = null; progress.Reset(); }
+        activeHost = (nint)addon;
+        secondsRemaining = seconds;
+        progressFraction = progress.Fraction(seconds, viper, actor);
         var text = (AtkTextNode*)FindNode(addon);
         if (seconds == null && !showIdle)
         {
@@ -34,7 +42,7 @@ internal sealed unsafe class HudText
         node.ToggleVisibility(true);
         node.SetPositionFloat(-45f + config.OffsetX, 15f + config.OffsetY);
         text->FontSize = text->LineSpacing = (byte)Math.Clamp(config.FontSize, 6, 255);
-        var c = Vector4.Clamp(config.Color, Vector4.Zero, Vector4.One) * 255f;
+        var c = Vector4.Clamp(DisplayRules.ComboColor(config.Color, config.ComboVisual, seconds), Vector4.Zero, Vector4.One) * 255f;
         var e = Vector4.Clamp(config.EdgeColor, Vector4.Zero, Vector4.One) * 255f;
         text->TextColor.R = (byte)c.X; text->TextColor.G = (byte)c.Y;
         text->TextColor.B = (byte)c.Z; text->TextColor.A = (byte)c.W;
@@ -52,8 +60,35 @@ internal sealed unsafe class HudText
         }
     }
 
+
+    internal void ClearProgress()
+    {
+        activeHost = 0; secondsRemaining = null; progressFraction = 0; progress.Reset(); lastText = null;
+    }
+
+    internal void DrawProgress(AtkUnitBase* addon, Configuration config, bool enabled)
+    {
+        if (!enabled || !config.ComboVisual.ProgressBarEnabled || secondsRemaining is not > 0 ||
+            addon == null || !addon->IsVisible || (nint)addon != activeHost) return;
+        var node = FindNode(addon);
+        if (node == null || !node->IsVisible()) return;
+        var visual = config.ComboVisual;
+        var scale = Math.Clamp(addon->Scale, .1f, 5);
+        var top = new Vector2(node->ScreenX, node->ScreenY) + Dalamud.Bindings.ImGui.ImGui.GetMainViewport().Pos;
+        top += new Vector2(visual.ProgressOffset.X,
+            config.FontSize * (config.NoComboText ? 1 : 2) + 4 + visual.ProgressOffset.Y) * scale;
+        var size = new Vector2(visual.ProgressWidth, visual.ProgressHeight) * scale;
+        var draw = Dalamud.Bindings.ImGui.ImGui.GetBackgroundDrawList();
+        draw.AddRectFilled(top, top + size, Dalamud.Bindings.ImGui.ImGui.GetColorU32(visual.ProgressBackground), 2);
+        if (progressFraction > 0)
+            draw.AddRectFilled(top, top + new Vector2(size.X * progressFraction, size.Y),
+                Dalamud.Bindings.ImGui.ImGui.GetColorU32(DisplayRules.ComboColor(config.Color, visual, secondsRemaining)), 2);
+    }
+
     private static AtkResNode* FindNode(AtkUnitBase* addon)
     {
+        if (addon == null || addon->UldManager.NodeList == null || addon->UldManager.NodeListCount > 4096)
+            return null;
         for (int i = 0; i < addon->UldManager.NodeListCount; i++)
         {
             var node = addon->UldManager.NodeList[i];
@@ -98,6 +133,7 @@ internal sealed unsafe class HudText
     {
         if (addon == null)
             return;
+        if (activeHost == (nint)addon) ClearProgress();
         var node = FindNode(addon);
         if (node == null || node->ParentNode == null || node->ParentNode != addon->RootNode)
             return;

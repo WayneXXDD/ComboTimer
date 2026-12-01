@@ -2,8 +2,31 @@ using System.Numerics;
 
 namespace WayneComboTimer;
 
+public enum DistanceColorMode { Fixed, TargetBar, Distance }
+public enum HpDisplayMode { Percentage, Current, CurrentAndMaximum, PercentageAndCurrent }
+
+public sealed class ComboVisualSettings
+{
+    public bool WarningEnabled { get; set; }
+    public float WarningSeconds { get; set; } = 10;
+    public float CriticalSeconds { get; set; } = 5;
+    public Vector4 WarningColor { get; set; } = new(1, .8f, .15f, 1);
+    public Vector4 CriticalColor { get; set; } = new(1, .25f, .2f, 1);
+    public bool ProgressBarEnabled { get; set; }
+    public float ProgressWidth { get; set; } = 120;
+    public float ProgressHeight { get; set; } = 5;
+    public Vector2 ProgressOffset { get; set; }
+    public Vector4 ProgressBackground { get; set; } = new(0, 0, 0, .55f);
+}
+
 public sealed class EnemyHpSettings
 {
+    public int DecimalPlaces { get; set; }
+    public HpDisplayMode DisplayMode { get; set; }
+    public bool UseActualHp { get; set; } = true;
+    public bool LowHpEnabled { get; set; }
+    public float LowHpThreshold { get; set; } = 20;
+    public Vector4 LowHpColor { get; set; } = new(1, .25f, .2f, 1);
     public bool IsLeftAligned { get; set; }
     public int OffsetX { get; set; }
     public int OffsetY { get; set; }
@@ -67,6 +90,7 @@ public sealed class DistanceWidget
     public int FontAlignment { get; set; } = 8;
     public Vector4 TextColor { get; set; } = new(1, .97f, .69f, 1);
     public Vector4 TextEdgeColor { get; set; } = new(.38f, .31f, 0, 1);
+    public DistanceColorMode? ColorMode { get; set; }
     public bool TrackTargetBarTextColor { get; set; } = true;
     public bool UseDistanceBasedColor { get; set; }
     public Vector4 NearThresholdTextColor { get; set; } = new(1, .7f, 0, 1);
@@ -112,6 +136,7 @@ public sealed class PingSettings
     public float MonitorBgAlpha { get; set; }
     public Vector4 MonitorFontColor { get; set; } = new(1, 1, 0, 1);
     public Vector4 MonitorErrorFontColor { get; set; } = new(1, 0, 0, 1);
+    public Vector4 MonitorWaitingFontColor { get; set; } = new(.7f, .7f, .7f, 1);
     public bool ClickThrough { get; set; } = true;
     public bool GraphIsVisible { get; set; }
     public bool MonitorIsVisible { get; set; } = true;
