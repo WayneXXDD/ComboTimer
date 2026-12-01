@@ -14,7 +14,17 @@
 
 設定視窗右上角有摺疊／展開按鈕。摺疊後保留標題列，各項功能繼續運作。
 
-## 1.4.2.0
+## 1.4.3.0
+
+- Corrected the preview horizon for every supported job: LAST action → CURRENT usable action(s) → the stage AFTER CURRENT. The icon is no longer merely a duplicate of today's hotbar state.
+- VPR: while stage 2 is still on the hotbar, an existing matching venom predicts its enhanced stage-3 finisher. With no matching venom and unresolved stage-2 branches, keep the current two choices. Idle without a valid enhancement produces no invented preview.
+- All 13 jobs/base classes use the same bounded forecast/fallback rule. Known basic transitions, shared next stages, learned restarts, proc/stack consumption, dance steps, GNB/Reaper gauges and RDM mana/free-enchantment costs are checked.
+- Future candidates do not have to be highlighted today. The forecast does not call a live replacement plugin with hypothetical memory. Unrelated highlighted burst actions stay excluded.
+- Random future Dancer procs, unknown stack/resource data, and branches with different future outcomes retain current choices rather than guessing.
+- Settings label: **顯示下一階連擊預覽** under `/ct` → **Combo Timer**. Existing setting switches, countdown logic/font, independent frame coordinates, conflict handling and the other six modules are preserved.
+- See [all-job forecast scope and tests](docs/COMBO-ICON-AUDIT.md). Automated checks do not replace in-game verification.
+
+## 1.4.2.0 (superseded preview horizon)
 
 - Corrected next-combo semantics: show the immediate continuation of the current chain, rather than scanning all highlighted spells/weaponskills. Unrelated ready burst skills cannot displace the basic combo.
 - Audited normal single-target/AoE branches, trait upgrades and level sync for all 13 supported jobs and their related base classes.

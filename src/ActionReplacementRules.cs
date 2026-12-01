@@ -1,5 +1,5 @@
 // Generated from xivapi/ffxiv-datamining ReplaceAction.csv and Trait.csv at 5d45773d35a859bf2ea25c20616554cb508bc5ae.
-// Replacement membership is data-driven; only the game's live highlight result admits a displayed action.
+// Replacement metadata describes possible upgrades; current context and bounded forecasts select displayed actions.
 namespace WayneComboTimer;
 
 internal static class ActionReplacementRules

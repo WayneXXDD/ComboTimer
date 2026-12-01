@@ -1,51 +1,71 @@
-# Nexus HUD contextual next-combo audit — 1.4.2.0
+# Nexus HUD after-current combo forecast — 1.4.3.0
 
-The desired output is the immediate continuation of the current combo, not every highlighted action on a job's hotbars. Version 1.4.1.0 scanned all highlighted spells/weaponskills; that behavior could confuse unrelated burst readiness with a combo continuation. The global scan has been removed.
+## Correct display horizon
 
-## Context and evidence
+The user's three Viper screenshots establish the required horizon: predict what comes AFTER the skill currently available on the hotbar. Version 1.4.2.0 identified the current usable stage correctly in many cases, but displayed that same stage. That is a useful current-action indicator, not the requested forecast.
 
-- Normal combos use the game's active Combo action/timer plus the current Global ActionCombo graph. True choices in the current stage remain separate options.
-- Actual proc statuses and job gauge fields refine only the appropriate job's chain. Random future procs are not predicted.
-- Follow-up-only chains require a matching recently observed preceding GCD and an appropriate live ready status/gauge. Existing native spell/weapon combo edges remain authoritative.
-- The shared GCD recast group 57 supplies a read-only last-action observation. No queued-action field, action hook, network interception or game-memory write is added. Cast-end observations alone do not authorize a follow-up; the real combo/status/gauge must validate it.
-- Native highlights are used only to narrow finite same-stage Viper candidates. A highlight elsewhere cannot add an action to the result.
-- Job membership, effective level (including trait level), non-PvP metadata and immediate-step replacement rules reject unlearned, cross-job and unrelated replacement-hook actions.
-- Actor/job/level changes, death and the inactive icon path clear observation state. Stable selection is cached for at most 50 ms; combo/status/gauge changes refresh immediately.
-- There is no full rotation optimizer, enemy-count-based ST/AoE switching or prediction of a player's discretionary future choice. The last observed basic ST/AoE action preserves the current action family.
+The runtime now follows LAST → CURRENT → AFTER CURRENT:
 
-## Per-job coverage
+1. Establish finite currently usable chain actions using native combo, actual proc/status/gauge, job and level.
+2. Forecast one stage after each possible current action using bounded per-job transitions. This calculation is local and does not execute an action or modify game state.
+3. If current branches produce the same future choices, show that shared future. If they diverge, rely on unknown data or need a new random roll, retain the currently known choices.
+4. A future action is not required to glow today. Live replacement/highlight functions are never queried as though a hypothetical future context already existed.
 
-| Job | Current-chain behavior |
+This is a combo-stage preview, not a full rotation optimizer or an emulator of every optional Combo-plugin override. Ranged substitutions, unrelated cooldown priorities, weaving and a player's discretionary choice are not projected. Actual current replacements are constrained to the relevant immediate step. No Combo configuration file is read or changed.
+
+## Viper screenshot acceptance cases
+
+| Observation | Current action(s) | Preview |
+| --- | --- | --- |
+| Idle, no valid Honed/basic-chain state | No established current chain | No invented icon |
+| Starter already used; both stage-2 keys glow; no matching third-stage venom | Hunter's Sting / Swiftskin's Sting | Keep these two current choices |
+| Starter already used; Flankstung Venom is present | Hunter's Sting | Flanksting Strike, before Hunter's Sting is pressed |
+| Same with Flanksbane Venom | Hunter's Sting | Flanksbane Fang |
+| Same with Hindstung Venom | Swiftskin's Sting | Hindsting Strike |
+| Same with Hindsbane Venom | Swiftskin's Sting | Hindsbane Fang |
+| AoE stage 2 plus Grimhunter's / Grimskin's Venom | Hunter's Bite / Swiftskin's Bite | Jagged Maw / Bloodied Maw |
+| Current finisher has a known Honed follow-up | The enhanced finisher | The corresponding next starter |
+
+VPR remains within the requested basic ST/AoE scope. Reawaken excludes basic hints; Vice/Reawaken burst chains are not newly added.
+
+## All-job forecast audit
+
+| Job | Checked AFTER-CURRENT behavior |
 | --- | --- |
-| PLD / GLA | Fast Blade → Riot Blade → Halone/Royal Authority; AoE; after Royal, actual Atonement → Supplication → Sepulchre ready states; native Confiteor blade chain. Atonement readiness cannot interrupt Fast Blade → Riot Blade. |
-| WAR / MRD | Heavy Swing → Maim → Path/Eye; AoE; Primal Rend → Ruination only after Rend and matching ready state. Ready Fell Cleave/Primal Rend does not replace a basic continuation. |
-| DRK | Hard Slash → Syphon → Souleater; AoE; already-started Scarlet Delirium → Comeuppance → Torcleaver with live Delirium. Merely having Delirium does not start a new burst suggestion. |
-| GNB | Basic/AoE; active ammo-combo gauge selects Savage Claw/Wicked Talon or Noble Blood/Lion Heart. Reign readiness alone is not an active chain. |
-| DRG / LNC | Both branches and AoE; Raiden/Draconian, Lance Barrage/Spiral Blow, Heavens/Chaotic upgrades; Fang and Claw/Wheeling → Drakesbane. Unrelated burst actions do not enter the graph. |
-| NIN / ROG | Spinning → Gust → Aeolian/Armor Crush; AoE. Unrelated ready Raiju/ninjutsu is not substituted into the basic chain. |
-| SAM | Hakaze/Gyofu → Jinpu/Shifu/Yukikaze and their finishers; Fuga/Fuko AoE branches; active Meikyo permits actual combo finishers. Matching Ogi/Iaijutsu precedes validated Kaeshi follow-ups. |
-| RPR | Basic/AoE; selected Soul Reaver/Executioner state uses enhanced Gibbet/Gallows or AoE; active Enshroud gauge/enhancement selects its current reaping step or Communio. Unrelated ready cooldowns are excluded. |
-| MCH | Split/Slug/Clean and Heated upgrades; active Overheated mode uses Heat Blast/Blazing Shot or Auto Crossbow; Chain Saw → Excavator requires matching recent GCD and ready state. Full Metal Field readiness cannot replace a basic combo step. |
-| DNC | Actual Symmetry/Flow gives Reverse Cascade/Fountainfall or Rising Windmill/Bloodshower, before the ordinary Fountain/Bladeshower continuation. One actual proc produces one choice; two produce two. The dance gauge selects the exact next dance step/finish. |
-| RDM | Basic/enchanted melee stages; actual Moulinet replacement step; three mana stacks after an enchanted finisher allow Verflare/Verholy; native Scorch → Resolution. Unrelated Verfire/Grand Impact readiness does not enter the melee chain. |
-| VPR | Existing basic ST/AoE scope: current stage first, then venom selects Hunter/Swiftskin and the finisher; only at a starter stage does Honed select Steel/Reaving. No starter pair without a real enhancement, no basic suggestions during Reawaken. Vice/Reawaken burst chains remain outside the requested basic Viper scope. |
-| BST | Smash Axe → Axeblade Bite → Shieldsplitter from native combo data. Borrowed/battlehorn cooldowns do not enter the basic combo hints. |
+| PLD / GLA | Riot Blade → learned Halone/Royal; Royal → Atonement where learned; Atonement → Supplication → Sepulchre; Confiteor blade stages; AoE/restart; resume a parked basic chain |
+| WAR / MRD | Maim → both real finishers; either finisher shares Heavy Swing; AoE restart; Ruination returns to a parked basic step |
+| DRK | Syphon → Souleater → restart; AoE; started Delirium follow-ups and chain completion without repeating the finishing burst stage |
+| GNB | Brutal → Solid → restart; AoE; Savage Claw → Wicked Talon and Noble Blood → Lion Heart; completed gauge chain resumes basic context |
+| DRG / LNC | Distinguish unresolved Lance/Spiral branches from known future Heavens/Chaotic, Fang/Wheeling/Drakesbane; learned Raiden/Draconian restart; AoE |
+| NIN / ROG | Gust → two real finishers; both finishers share Spinning; AoE restart; unrelated Raiju/ninjutsu readiness excluded |
+| SAM | Divergent Jinpu/Shifu/Yukikaze paths stay unresolved; known Gekko/Kasha/restarts and AoE; Meikyo stack consumption; Kaeshi completion resumes basic context |
+| RPR | Basic/AoE; Soul Reaver/Executioner stack consumption and enhanced alternation; Reaping alternation/Lemure consumption/Communio. Unknown stack count or optional post-Communio behavior retains current choice |
+| MCH | Heated/unheated basic progression and restart; Overheated stack consumption; last stack/Excavator resume parked basic context. Unknown stacks are not treated as zero |
+| DNC | Consume the current Symmetry/Flow proc before forecasting the remaining proc or basic continuation; future random proc rolls are unknown; dance gauge supplies the following step/finish |
+| RDM | Subtract the current enchantment's mana/free-charge cost before selecting the next enchantment; enchanted finisher → Verflare/Verholy; both lead to shared Scorch → Resolution; actual Moulinet stage. Unknown future resource/restart decisions retain current choices |
+| VPR | All three screenshots, four ST venoms, both AoE venoms, starter/finisher horizon, Honed, unresolved choices and level sync |
+| BST | Axeblade Bite → Shieldsplitter → Smash Axe; job/level filters |
 
-The 13 jobs above plus GLA/MRD/LNC/ROG are the existing supported timed-combo set. MNK form timers and other jobs without the existing native timed combo feature are not newly added.
+MNK forms and jobs outside the existing timed-combo set are not newly introduced.
 
-## Placement and settings
+## Runtime and existing settings
 
-The two independently draggable frames, saved coordinates, countdown font/size and original Simple Tweaks countdown anchor are unchanged. Showing/hiding icons cannot move the countdown. Only one frame owns a mouse drag, even if both are unlocked. No configuration schema, plugin identity, command, other module or countdown-rule change is required.
+There is no speculative game-memory write, queued action execution, action hook or network interception. Snapshot additions read only a few already available status parameters, Dancer step bytes and RDM gauge fields. Current-state changes refresh immediately; otherwise the existing 50 ms cache remains.
 
-## Automated coverage and limits
+The forecast uses bounded stack spans and cached metadata. It does not scan every highlighted action or simulate a full rotation. Repeated-update tests cover both forecast and uncertainty paths for all 13 jobs without managed allocations.
 
-The same runtime selector is exercised with complete normal-chain traces and real Global metadata for all supported jobs. Tests deliberately report every unrelated action as highlighted and assert that the output still contains only the current chain. Other cases cover proc arrival/consumption, true multi-branch choices, Viper stage/venom transitions, Dancer dance steps, started-versus-merely-ready burst chains, expiry, casting, repeating the same GCD, job/level filters and unrelated replacement hooks. Steady-state selection/history sampling are checked for zero managed allocations.
+The countdown, original Simple Tweaks default, font/size, independent draggable frames, saved positions, plugin/config identity, command, source-plugin conflict handling and six other modules are unchanged. The settings text explains the after-current horizon and uncertainty fallback.
 
-Independent-frame ownership and the previous countdown, migration, HP, import, ping and source-conflict checks remain in the build. Packaging verifies the source/version and installable DLL/ZIP. These tests verify code/state behavior; actual game rendering, mouse interaction, and game FPS have not been tested.
+## Evidence and validation boundary
 
-## Primary references
+The same runtime forecast has explicit LAST/CURRENT/AFTER expectations for all 13 jobs and GLA/MRD/LNC/ROG. Tests reproduce the screenshots with stage-2 hotbar actions highlighted and stage-3 forecast actions deliberately unlit. Other tests cover common/divergent branch futures, state immutability, proc/stack consumption, mana boundaries, learned upgrades, level sync, expired/idle contexts, hostile replacements, output bounds and allocations.
 
-- [Pinned Global Action/ClassJobCategory/ReplaceAction/Trait data](https://github.com/xivapi/ffxiv-datamining/tree/5d45773d35a859bf2ea25c20616554cb508bc5ae/csv/en).
-- [FFXIVClientStructs ActionManager and RecastDetail](https://github.com/aers/FFXIVClientStructs/blob/main/FFXIVClientStructs/FFXIV/Client/Game/ActionManager.cs).
-- [Job gauge structures](https://github.com/aers/FFXIVClientStructs/blob/main/FFXIVClientStructs/FFXIV/Client/Game/Gauge/JobGauges.cs) and [gauge enum values](https://github.com/aers/FFXIVClientStructs/blob/main/FFXIVClientStructs/FFXIV/Client/Game/Gauge/JobGaugeEnums.cs).
-- Status/action IDs and mechanics cross-checked against the corresponding [WrathCombo PvE helpers](https://github.com/PunishXIV/WrathCombo/tree/main/WrathCombo/Combos/PvE); rules here are independently implemented.
+Existing native-rule, migration, HP, ping, independent-frame, source-conflict and replacement-data checks remain. The package is built against Dalamud API 15 and validated before publication. These are automated code/state tests; actual game rendering, inputs and FPS have not been measured.
+
+Primary references:
+
+- [Pinned Global Action/ReplaceAction/Trait metadata](https://github.com/xivapi/ffxiv-datamining/tree/5d45773d35a859bf2ea25c20616554cb508bc5ae/csv/en).
+- [User's Combo job rules at inspected revision](https://github.com/WayneXXDD/Combo/tree/1bb79e3251a7ef9bec75eaf838b8a091c29f9043/XIVComboExpanded/Combos).
+- [FFXIVClientStructs ActionManager](https://github.com/aers/FFXIVClientStructs/blob/main/FFXIVClientStructs/FFXIV/Client/Game/ActionManager.cs).
+- [Job gauge layouts](https://github.com/aers/FFXIVClientStructs/blob/main/FFXIVClientStructs/FFXIV/Client/Game/Gauge/JobGauges.cs).
+- Status mechanics cross-checked against corresponding [WrathCombo job helpers](https://github.com/PunishXIV/WrathCombo/tree/main/WrathCombo/Combos/PvE). Forecast logic is independently implemented.
