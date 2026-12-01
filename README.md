@@ -14,6 +14,14 @@
 
 設定視窗右上角有摺疊／展開按鈕。摺疊後保留標題列，各項功能繼續運作。
 
+## 1.2.0.1
+
+- Enemy-list HP binds native rendering components to logical row entity IDs rather than assuming both orders match. Actual HP uses the general entity-ID object index and retains the 100 ms sampling interval.
+- Percentage decimals now require a real current/maximum HP ratio. When a corresponding object is unavailable, the native integer bar is shown without a misleading decimal suffix; settings explain the fallback.
+- The right titlebar arrow is `▶` when folded and `▼` when expanded. Folding keeps only a full-width titlebar, hides the content and scrollbar, and expanding restores the saved window size.
+- An expand click no longer overwrites the expanded dimensions with the folded height. Previously corrupted tiny window heights recover automatically, while existing module positions, fonts, colors and switches are retained.
+- Automated checks cover reversed native row order, a single enemy in the last render node, unavailable HP and repeated collapse/expand cycles. Live game rendering still requires in-game verification.
+
 ## 1.2.0.0
 
 - A1: Distance uses a single color mode. Existing combined flags migrate to the previously effective mode, preserving current appearance.

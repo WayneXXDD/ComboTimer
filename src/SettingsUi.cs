@@ -55,20 +55,34 @@ internal sealed class SettingsUi : IDisposable
         if (!open) return;
         using var scope = font?.Push();
         var scale = ImGui.GetIO().FontGlobalScale;
-        if (resize || c.Collapsed)
-            ImGui.SetNextWindowSize(c.Collapsed ? new(c.WindowSize.X, ImGui.GetFrameHeight() + 4) : c.WindowSize, ImGuiCond.Always);
+        bool collapsedThisFrame = c.Collapsed;
+        var expanded = SettingsWindowLayout.ExpandedSize(c.WindowSize);
+        if (expanded != c.WindowSize) { c.WindowSize = expanded; changed(); }
+        var titleHeight = ImGui.GetFrameHeight();
+        if (collapsedThisFrame)
+        {
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowMinSize, new Vector2(1, titleHeight));
+            ImGui.SetNextWindowSizeConstraints(new Vector2(1, titleHeight), new Vector2(float.MaxValue, titleHeight));
+        }
         else
-            ImGui.SetNextWindowSize(c.WindowSize, ImGuiCond.FirstUseEver);
+            ImGui.SetNextWindowSizeConstraints(new Vector2(300, 120), new Vector2(float.MaxValue, float.MaxValue));
+        if (resize || collapsedThisFrame)
+            ImGui.SetNextWindowSize(collapsedThisFrame
+                ? SettingsWindowLayout.CollapsedSize(expanded, titleHeight) : expanded, ImGuiCond.Always);
+        else
+            ImGui.SetNextWindowSize(expanded, ImGuiCond.FirstUseEver);
         resize = false;
-        var flags = ImGuiWindowFlags.NoCollapse;
-        if (c.Collapsed) flags |= ImGuiWindowFlags.NoResize;
+        var flags = ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
+        if (collapsedThisFrame) flags |= ImGuiWindowFlags.NoResize;
         var visible = ImGui.Begin("Combo Timer###WayneComboTimer", ref open, flags);
         try
         {
-        DrawCollapseButton(scale);
-        if (visible && !c.Collapsed)
+        DrawCollapseButton();
+        if (collapsedThisFrame) ImGui.SetScrollY(0);
+        if (visible && !collapsedThisFrame)
         {
-            var size = ImGui.GetWindowSize();
+            var size = SettingsWindowLayout.CaptureExpanded(collapsedThisFrame, ImGui.GetWindowSize(), c.WindowSize);
             if (size != c.WindowSize) { c.WindowSize = size; changed(); }
             ImGui.BeginChild("modules", new Vector2(205 * scale, 0), true);
             try
@@ -140,7 +154,11 @@ internal sealed class SettingsUi : IDisposable
         if (requestImport) { ImGui.OpenPopup(ImportPopup); requestImport = false; }
         DrawImportDialog();
         }
-        finally { ImGui.End(); }
+        finally
+        {
+            ImGui.End();
+            if (collapsedThisFrame) ImGui.PopStyleVar(2);
+        }
     }
 
     private void DrawImportDialog()
@@ -213,28 +231,38 @@ internal sealed class SettingsUi : IDisposable
         finally { ImGui.EndPopup(); }
     }
 
-    private void DrawCollapseButton(float scale)
+    private void DrawCollapseButton()
     {
         var pos = ImGui.GetWindowPos();
         var size = ImGui.GetWindowSize();
         var height = ImGui.GetFrameHeight();
-        var max = pos + new Vector2(size.X - 32 * scale, height - 2);
-        var min = new Vector2(max.X - 26 * scale, pos.Y + 2);
+        // One title-bar button beside the native close button; spacing follows the current font size.
+        var min = pos + new Vector2(size.X - height * 2, 0);
+        var max = min + new Vector2(height, height);
         var hovered = ImGui.IsMouseHoveringRect(min, max, false) && ImGui.IsWindowHovered();
         var draw = ImGui.GetWindowDrawList();
         draw.PushClipRect(pos, pos + size, false);
-        if (hovered) draw.AddRectFilled(min, max, ImGui.GetColorU32(ImGuiCol.ButtonHovered), 3);
+        if (hovered) draw.AddRectFilled(min + new Vector2(1), max - new Vector2(1),
+            ImGui.GetColorU32(ImGuiCol.ButtonHovered), 3);
         var center = (min + max) / 2;
-        float direction = c.Collapsed ? 1 : -1;
+        var radius = Math.Max(3, ImGui.GetFontSize() * .25f);
         var color = ImGui.GetColorU32(ImGuiCol.Text);
-        draw.AddLine(center + new Vector2(-5, -2 * direction), center + new Vector2(0, 3 * direction), color, 1.5f);
-        draw.AddLine(center + new Vector2(0, 3 * direction), center + new Vector2(5, -2 * direction), color, 1.5f);
+        if (c.Collapsed)
+            draw.AddTriangleFilled(center + new Vector2(-radius * .6f, -radius),
+                center + new Vector2(-radius * .6f, radius), center + new Vector2(radius, 0), color);
+        else
+            draw.AddTriangleFilled(center + new Vector2(-radius, -radius * .6f),
+                center + new Vector2(radius, -radius * .6f), center + new Vector2(0, radius), color);
         draw.PopClipRect();
-        if (hovered && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
+        if (hovered)
         {
-            c.Collapsed = !c.Collapsed;
-            resize = true;
-            changed();
+            ImGui.SetTooltip(c.Collapsed ? "展開設定" : "折疊設定");
+            if (ImGui.IsMouseClicked(ImGuiMouseButton.Left))
+            {
+                c.Collapsed = !c.Collapsed;
+                resize = true;
+                changed();
+            }
         }
     }
 
@@ -294,6 +322,7 @@ internal sealed class SettingsUi : IDisposable
             ["百分比", "目前HP", "目前／最大HP", "百分比＋目前HP"]);
         Int("百分比小數位數", s.DecimalPlaces, v => s.DecimalPlaces = v, 0, 2);
         Check("百分比使用實際HP計算", s.UseActualHp, v => s.UseActualHp = v);
+        ImGui.TextWrapped("小數以實際HP比例計算；未取得實際HP時只顯示整數，避免補出假小數。");
         Check("低血量變色", s.LowHpEnabled, v => s.LowHpEnabled = v);
         if (s.LowHpEnabled)
         {

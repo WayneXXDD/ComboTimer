@@ -16,5 +16,7 @@
     <Compile Include="../src/ImportPreview.cs" Link="ImportPreview.cs" />
     <Compile Include="../src/BoundedMeasurement.cs" Link="BoundedMeasurement.cs" />
     <Compile Include="../src/ModuleExecutionGuard.cs" Link="ModuleExecutionGuard.cs" />
+    <Compile Include="../src/EnemyRowBinding.cs" Link="EnemyRowBinding.cs" />
+    <Compile Include="../src/SettingsWindowLayout.cs" Link="SettingsWindowLayout.cs" />
   </ItemGroup>
 </Project>

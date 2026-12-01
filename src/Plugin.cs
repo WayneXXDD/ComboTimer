@@ -108,7 +108,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
     private string? ModuleStatus(int module)
         => execution.Failed(module)
             ? "此功能剛才發生錯誤，已暫停並會自動重試；詳細原因已寫入紀錄。"
-            : module == 4 ? personal.Status : null;
+            : module == 1 ? enemyHp.Status : module == 4 ? personal.Status : null;
 
     private bool BeginModule(int module)
     {

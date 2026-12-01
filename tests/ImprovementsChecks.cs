@@ -112,6 +112,7 @@ internal static class ImprovementsChecks
         Check(GC.GetAllocatedBytesForCurrentThread() == allocations, "The healthy hot-path guard allocates no per-frame objects");
         Console.WriteLine($"Passed {checks} display, HP precision, bounded-network, layout and isolation checks.");
 
+        HpAndWindowRegressionChecks.Run();
         await ImportChecks();
     }
 

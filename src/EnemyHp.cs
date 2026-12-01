@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
+using FFXIVClientStructs.FFXIV.Client.Game.Object;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 
@@ -23,8 +24,9 @@ internal sealed unsafe class EnemyHp
     private readonly Entry[] entries = Enumerable.Range(0, 8).Select(_ => new Entry()).ToArray();
     private nint host;
     private long lastSample;
+    internal string? Status { get; private set; }
 
-    internal void Release() { host = 0; lastSample = 0; foreach (var entry in entries) entry.Id = 0; }
+    internal void Release() { host = 0; lastSample = 0; Status = null; foreach (var entry in entries) entry.Id = 0; }
 
     internal void Draw(AtkUnitBase* addon, EnemyHpSettings settings)
     {
@@ -33,8 +35,21 @@ internal sealed unsafe class EnemyHp
         if (host != (nint)addon) { Release(); host = (nint)addon; }
         var stage = AtkStage.Instance();
         var numbers = stage == null ? null : stage->GetNumberArrayData(NumberArrayType.EnemyList);
-        bool canReadIds = numbers != null && numbers->IntArray != null && numbers->Size >= 51;
-        var characters = CharacterManager.Instance();
+        var list = (AddonEnemyList*)addon;
+        Span<nint> logicalComponents = stackalloc nint[8];
+        Span<uint> logicalEntities = stackalloc uint[8];
+        logicalComponents.Clear(); logicalEntities.Clear();
+        int logicalCount = Math.Clamp((int)list->EnemyCount, 0, 8);
+        for (int logical = 0; logical < logicalCount; logical++)
+        {
+            var handle = (&list->EnemyOneComponent)[logical];
+            if (handle != null) logicalComponents[logical] = (nint)(*handle);
+            int index = 8 + logical * 6;
+            if (numbers != null && numbers->IntArray != null && numbers->Size > index)
+                logicalEntities[logical] = (uint)numbers->IntArray[index];
+        }
+        var objects = GameObjectManager.Instance();
+        bool missingActual = false;
         bool sample = Stopwatch.GetElapsedTime(lastSample).TotalMilliseconds >= 100;
         if (sample) lastSample = Stopwatch.GetTimestamp();
 
@@ -48,29 +63,36 @@ internal sealed unsafe class EnemyHp
             var bar = tile->Component->UldManager.NodeList[10];
             if (bar == null || !float.IsFinite(bar->ScaleX)) continue;
 
-            uint id = canReadIds ? (uint)numbers->IntArray[8 + i * 6] : 0;
+            uint id = EnemyRowBinding.EntityForComponent(logicalComponents, logicalEntities, (nint)tile->Component);
             var entry = entries[i];
             bool newEnemy = entry.Id != id;
             bool needHp = DisplayRules.NeedsActualHp(settings);
             if (sample || newEnemy || !needHp || entry.Mode != settings.DisplayMode)
             {
                 entry.Id = id; entry.Current = entry.Maximum = null;
-                if (needHp && id != 0 && characters != null)
+                if (needHp && id != 0 && objects != null)
                 {
-                    var enemy = (Character*)characters->LookupBattleCharaByEntityId(id);
-                    if (enemy != null && enemy->CharacterData.MaxHealth > 0)
-                    { entry.Current = enemy->CharacterData.Health; entry.Maximum = enemy->CharacterData.MaxHealth; }
+                    // Use the general object index: CharacterManager covers only its own character pool.
+                    var obj = objects->Objects.GetObjectByEntityId(id);
+                    if (obj != null && obj->EntityId == id && (obj->ObjectKind is ObjectKind.Pc or ObjectKind.BattleNpc))
+                    {
+                        var enemy = (Character*)obj;
+                        if (enemy->CharacterData.MaxHealth > 0)
+                        { entry.Current = enemy->CharacterData.Health; entry.Maximum = enemy->CharacterData.MaxHealth; }
+                    }
                 }
             }
             var actual = entry.Current.HasValue && entry.Maximum is > 0;
             double percent = settings.UseActualHp && actual ? DisplayRules.HpPercent(entry.Current!.Value, entry.Maximum!.Value)!.Value :
                 Math.Clamp(bar->ScaleX, 0, 1) * 100d;
-            var decimals = Math.Clamp(settings.DecimalPlaces, 0, 2);
+            bool precise = settings.UseActualHp && actual;
+            var decimals = precise ? Math.Clamp(settings.DecimalPlaces, 0, 2) : 0;
+            if (needHp && !actual) missingActual = true;
             if (entry.Text.Length == 0 || newEnemy || entry.Percent != percent || entry.Decimals != decimals ||
                 entry.Mode != settings.DisplayMode || entry.HadActual != actual ||
                 entry.LabelCurrent != entry.Current || entry.LabelMaximum != entry.Maximum)
             {
-                entry.Text = DisplayRules.HpLabel(percent, entry.Current, entry.Maximum, settings);
+                entry.Text = DisplayRules.HpLabel(percent, entry.Current, entry.Maximum, settings, precise);
                 entry.Percent = percent; entry.Decimals = decimals; entry.Mode = settings.DisplayMode;
                 entry.HadActual = actual; entry.LabelCurrent = entry.Current; entry.LabelMaximum = entry.Maximum;
             }
@@ -109,5 +131,7 @@ internal sealed unsafe class EnemyHp
                 ImGui.PopStyleColor(3); ImGui.PopStyleVar(3);
             }
         }
+        Status = missingActual ? "部分敵人的實際HP尚未取得；百分比暫顯示整數，不補小數。" :
+            !settings.UseActualHp && settings.DecimalPlaces > 0 ? "血條只有整數精度；小數需要開啟『百分比使用實際HP計算』。" : null;
     }
 }
