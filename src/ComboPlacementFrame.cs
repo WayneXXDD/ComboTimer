@@ -45,12 +45,12 @@ internal sealed class ComboPlacementFrame
         if (!unlocked || !ComboHintLayout.Finite(contentMin) || !ComboHintLayout.Finite(contentMax))
         { Reset(); owner.Release(frameId); return false; }
         var size = Vector2.Max(contentMax - contentMin, Vector2.One);
-        float closeSize = Math.Max(18 * scale, 16);
+        float closeSize = Math.Max(24 * scale, 24);
         float closeGap = Math.Max(4 * scale, 2);
-        var controlOffset = new Vector2(0, closeSize + closeGap);
-        var windowMin = contentMin - controlOffset;
+        // Keep the complete lock button visible even when the countdown frame is narrower.
+        var windowMin = new Vector2(Math.Min(contentMin.X, contentMax.X - closeSize), contentMin.Y - closeSize - closeGap);
         ImGui.SetNextWindowPos(windowMin, ImGuiCond.Always);
-        ImGui.SetNextWindowSize(size + controlOffset, ImGuiCond.Always);
+        ImGui.SetNextWindowSize(Vector2.Max(contentMax - windowMin, Vector2.One), ImGuiCond.Always);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowMinSize, Vector2.Zero);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
@@ -65,13 +65,19 @@ internal sealed class ComboPlacementFrame
             bool close = ImGui.InvisibleButton("##lock", new Vector2(closeSize));
             bool overClose = ImGui.IsItemHovered();
             owner.Claim(frameId, ImGui.IsMouseClicked(ImGuiMouseButton.Left), overClose);
-            uint color = ImGui.GetColorU32(overClose ? new Vector4(1, .9f, .65f, 1) : new Vector4(1, 1, 1, .9f));
-            var inset = new Vector2(closeSize * .27f);
+            uint color = ImGui.GetColorU32(Vector4.One);
+            var inset = new Vector2(closeSize * .22f);
             var closeMax = closeMin + new Vector2(closeSize);
             var draw = ImGui.GetWindowDrawList();
-            draw.AddLine(closeMin + inset, closeMax - inset, color, 1.5f);
+            float rounding = closeSize * .22f;
+            uint background = ImGui.GetColorU32(overClose ? new Vector4(.22f, .18f, .10f, .98f) : new Vector4(.04f, .05f, .07f, .95f));
+            uint border = ImGui.GetColorU32(overClose ? new Vector4(1, .87f, .55f, 1) : new Vector4(.80f, .71f, .49f, 1));
+            draw.AddRectFilled(closeMin, closeMax, background, rounding);
+            draw.AddRect(closeMin + new Vector2(.5f), closeMax - new Vector2(.5f), border, rounding);
+            float thickness = Math.Max(2.5f * scale, 2.5f);
+            draw.AddLine(closeMin + inset, closeMax - inset, color, thickness);
             draw.AddLine(new(closeMin.X + inset.X, closeMax.Y - inset.Y),
-                new(closeMax.X - inset.X, closeMin.Y + inset.Y), color, 1.5f);
+                new(closeMax.X - inset.X, closeMin.Y + inset.Y), color, thickness);
             if (close && owner.AllowsMove(frameId))
             { unlocked = false; Reset(); owner.Release(frameId); return false; }
 
