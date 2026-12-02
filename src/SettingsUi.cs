@@ -237,6 +237,8 @@ internal sealed class SettingsUi : IDisposable
         {
             if (ImGui.Button(EditComboIcons ? "鎖定圖示位置" : "解鎖圖示位置（拖曳定位）"))
                 EditComboIcons = !EditComboIcons;
+            ComboPosition("圖示位置", next.IconAnchor ?? ComboHintLayout.LegacyIconAnchor(new(-45f + c.OffsetX, 15f + c.OffsetY), next),
+                v => next.IconAnchor = v);
             Check("顯示連擊圖示共用外框", next.FrameEnabled, v => next.FrameEnabled = v);
             Float("技能圖示大小", next.IconSize, v => next.IconSize = v, 16, 128);
             Float("圖示上下間距", next.IconGap, v => next.IconGap = v, 0, 40);
@@ -247,13 +249,15 @@ internal sealed class SettingsUi : IDisposable
                 changed();
             }
         }
-        ImGui.TextWrapped("解鎖後按住圖示外框或倒數區域直接拖曳；完成後在此按「鎖定圖示位置」或「鎖定倒數位置」。沒有正在連擊也能預覽；重新載入插件會自動鎖定。");
+        ImGui.TextWrapped("解鎖後按住外框直接拖曳，按各自右上角的 X 即可鎖定；也可在此鎖定。沒有正在連擊也能預覽；重新載入插件會自動鎖定。");
         ImGui.TextWrapped("圖示和倒數各自儲存位置；切換圖示開關不會移動倒數。");
+        ImGui.TextWrapped("X 增加往右、Y 增加往下，依 HUD 縮放換算。倒數 X／Y 是原位置的偏移，0、0 即原本 Simple Tweaks 的位置。");
         ImGui.TextWrapped("依目前連段階段與現有加成／觸發，顯示當前可按的技能；多個有效選項會一起顯示。");
         ImGui.Separator();
         ImGui.TextUnformatted("連段倒數");
         if (ImGui.Button(EditComboCountdown ? "鎖定倒數位置" : "解鎖倒數位置（拖曳定位）"))
             EditComboCountdown = !EditComboCountdown;
+        ComboPosition("倒數位置微調", next.CountdownOffset, v => next.CountdownOffset = v);
         if (ImGui.Button("倒數回到原本 Simple Tweaks 位置"))
         { next.CountdownOffset = Vector2.Zero; changed(); }
         Check("隱藏 Combo 文字", c.NoComboText, v => c.NoComboText = v);
@@ -486,6 +490,21 @@ internal sealed class SettingsUi : IDisposable
             ImGui.PopID();
         }
     }
+    private void ComboPosition(string label, Vector2 value, Action<Vector2> set)
+    {
+        ImGui.PushID(label);
+        try
+        {
+            ImGui.TextUnformatted(label);
+            ImGui.SetNextItemWidth(160);
+            bool edited = ImGui.InputFloat("X", ref value.X, 1f, 10f, "%.1f");
+            ImGui.SetNextItemWidth(160);
+            edited |= ImGui.InputFloat("Y", ref value.Y, 1f, 10f, "%.1f");
+            if (edited && ComboHintLayout.Finite(value)) { set(value); changed(); }
+        }
+        finally { ImGui.PopID(); }
+    }
+
     private void Position(string label, Vector2 value, Action<Vector2> set)
     {
         ImGui.SetNextItemWidth(220);
