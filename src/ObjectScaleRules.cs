@@ -110,7 +110,9 @@ internal sealed class RenderScaleLease
     }
     internal Vector3 Apply(Vector3 natural, float factor)
     {
-        Natural = natural; Applied = natural * ObjectScaleMath.ValidScale(factor); owns = true;
+        Natural = natural; Applied = natural * ObjectScaleMath.ValidScale(factor);
+        if (!ObjectScaleMath.Finite(Applied)) Applied = natural;
+        owns = true;
         return Applied;
     }
     internal bool Restore(Vector3 current, out Vector3 natural)
