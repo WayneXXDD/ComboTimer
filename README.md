@@ -14,6 +14,13 @@
 
 設定視窗右上角有摺疊／展開按鈕。摺疊後保留標題列，各項功能繼續運作。
 
+## 1.4.5.0
+
+- 連擊圖示加入共用外框：淡金色細邊、半透明深色背景，依目前實際顯示的一個或多個技能自動調整高度。
+- `/ct` → **Combo Timer** → **顯示連擊圖示共用外框** 可開關，預設啟用；沒有技能且未解鎖定位時不顯示空框。
+- 拖曳定位框包含外框留白；保留原有圖示座標、大小及間距，連段倒數的獨立位置、字體及時間不變。
+- 沿用 1.4.4.0 的目前連段階段及實際加成判定，其他功能與原設定不變。
+
 ## 1.4.4.0
 
 - Restored the requested **1.4.2-style current-stage display**. Icons show what can be used now according to the current combo stage and actual enhancement/proc state; they do not forecast an additional stage after the current action.

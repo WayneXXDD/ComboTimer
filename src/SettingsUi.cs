@@ -237,6 +237,7 @@ internal sealed class SettingsUi : IDisposable
         {
             if (ImGui.Button(EditComboIcons ? "鎖定圖示位置" : "解鎖圖示位置（拖曳定位）"))
                 EditComboIcons = !EditComboIcons;
+            Check("顯示連擊圖示共用外框", next.FrameEnabled, v => next.FrameEnabled = v);
             Float("技能圖示大小", next.IconSize, v => next.IconSize = v, 16, 128);
             Float("圖示上下間距", next.IconGap, v => next.IconGap = v, 0, 40);
             if (ImGui.Button("重設圖示位置"))

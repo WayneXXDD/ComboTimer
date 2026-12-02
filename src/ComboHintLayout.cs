@@ -5,6 +5,7 @@ namespace WayneComboTimer;
 public sealed class NextComboSettings
 {
     public bool Enabled { get; set; } = true;
+    public bool FrameEnabled { get; set; } = true;
     // Legacy anchor settings remain for migration and for the default icon layout.
     public Vector2 Offset { get; set; } = new(-205, -180);
     public float IconSize { get; set; } = 72;
