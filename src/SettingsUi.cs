@@ -31,7 +31,7 @@ internal sealed class SettingsUi : IDisposable
     private bool resize = true;
     internal bool EditComboIcons { get; set; }
     internal bool EditComboCountdown { get; set; }
-    internal string PingStatus { get; set; } = "正在取得測量位址…";
+    internal string PingStatus { get; set; } = "正在取得測量位址...";
 
     internal SettingsUi(IDalamudPluginInterface pi, Configuration config, IPluginLog log,
         Func<int, string?> conflictReason, Action changed, Func<int, string?> runtimeStatus, ObjectScaleUi objectScale)
@@ -46,7 +46,9 @@ internal sealed class SettingsUi : IDisposable
                 toolkit.AddFontFromFile(path, new SafeFontConfig
                 {
                     SizePx = 17,
-                    GlyphRanges = [0x20, 0x7e, 0x3000, 0x30ff, 0x3400, 0x9fff, 0]
+                    // Include Latin symbols, punctuation, arrows and full-width forms as well as CJK.
+                    GlyphRanges = [0x20, 0xff, 0x2000, 0x206f, 0x2190, 0x22ff,
+                        0x3000, 0x30ff, 0x3400, 0x9fff, 0xff00, 0xffef, 0]
                 });
             }));
         }
@@ -139,7 +141,7 @@ internal sealed class SettingsUi : IDisposable
             if (selectedConflict is not null)
             {
                 ImGui.TextWrapped(selectedConflict);
-                ImGui.TextWrapped("衝突期間無法勾選。關閉原插件或 SimpleTweaks 的 Combo Timer 後，再手動勾選此功能。");
+                ImGui.TextWrapped("衝突期間無法勾選. 關閉原插件或 SimpleTweaks 的 Combo Timer 後, 再手動勾選此功能. ");
                 if (ImGui.Button("開啟原插件清單")) pi.OpenPluginInstallerTo(searchText: Sources[selected]);
                 ImGui.Separator();
             }
@@ -176,7 +178,7 @@ internal sealed class SettingsUi : IDisposable
         if (!ImGui.BeginPopupModal(ImportPopup, ref popupOpen, ImGuiWindowFlags.None)) return;
         try
         {
-            ImGui.TextWrapped("只匯入勾選的功能，保留目前各功能的開關。先讀取預覽，再決定是否套用。");
+            ImGui.TextWrapped("只匯入勾選的功能, 保留目前各功能的開關. 先讀取預覽, 再決定是否套用. ");
             for (int i = 0; i < Names.Length; i++)
                 if (ImGui.Checkbox(Names[i] + "##import", ref importSelection[i]))
                 { importPreview = null; importMessage = ""; }
@@ -184,15 +186,15 @@ internal sealed class SettingsUi : IDisposable
             if (ImGui.Button("讀取預覽"))
             {
                 var directory = pi.ConfigDirectory.Parent?.FullName;
-                if (directory is null) importMessage = "找不到原設定資料夾。";
+                if (directory is null) importMessage = "找不到原設定資料夾. ";
                 else
                 {
                     importPreview = ImportPreview.Create(c.Snapshot(), directory,
                         Enumerable.Range(0, 7).Where(i => importSelection[i]));
                     foreach (var result in importPreview.Results)
                         if (result.Error is not null) log.Warning(result.Error, "Could not preview settings from {Module}.", Names[result.Module]);
-                    importMessage = importPreview.Modules.Count == 0 ? "沒有可匯入的設定。" :
-                        importPreview.HasChanges ? "以下差異尚未套用。" : "所選功能與目前設定相同。";
+                    importMessage = importPreview.Modules.Count == 0 ? "沒有可匯入的設定. " :
+                        importPreview.HasChanges ? "以下差異尚未套用. " : "所選功能與目前設定相同. ";
                 }
             }
             ImGui.SameLine();
@@ -201,7 +203,7 @@ internal sealed class SettingsUi : IDisposable
             {
                 c.ApplyImportedSnapshot(importPreview!.After, importPreview.Modules);
                 undoImport = importPreview; importPreview = null;
-                importMessage = "已套用所選功能。可還原上次匯入，其他功能設定不變。";
+                importMessage = "已套用所選功能. 可還原上次匯入, 其他功能設定不變. ";
                 changed();
             }
             ImGui.EndDisabled();
@@ -211,12 +213,12 @@ internal sealed class SettingsUi : IDisposable
             {
                 c.ApplyImportedSnapshot(undoImport!.Before, undoImport.Modules);
                 undoImport = null; importPreview = null;
-                importMessage = "已還原上次匯入影響的功能。";
+                importMessage = "已還原上次匯入影響的功能. ";
                 changed();
             }
             ImGui.EndDisabled();
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                ImGui.SetTooltip("只保留本次插件執行期間最後一次匯入的還原記錄。");
+                ImGui.SetTooltip("只保留本次插件執行期間最後一次匯入的還原記錄. ");
             if (importMessage.Length != 0) ImGui.TextWrapped(importMessage);
             ImGui.Separator();
             ImGui.BeginChild("import-differences", new Vector2(0, -45), true);
@@ -225,11 +227,11 @@ internal sealed class SettingsUi : IDisposable
             if (importPreview is { } preview)
             {
                 foreach (var result in preview.Results)
-                    ImGui.TextWrapped(Names[result.Module] + "：" + result.Message);
+                    ImGui.TextWrapped(Names[result.Module] + ": " + result.Message);
                 ImGui.Separator();
                 foreach (var difference in preview.Changes)
-                    ImGui.TextWrapped(Names[difference.Module] + " / " + difference.Path + "：" +
-                        difference.Before + " → " + difference.After);
+                    ImGui.TextWrapped(Names[difference.Module] + " / " + difference.Path + ": " +
+                        difference.Before + " -> " + difference.After);
             }
             }
             finally { ImGui.EndChild(); }
@@ -244,7 +246,7 @@ internal sealed class SettingsUi : IDisposable
         Check("顯示下一段連擊圖示", next.Enabled, v => { next.Enabled = v; if (!v) EditComboIcons = false; });
         if (next.Enabled)
         {
-            if (ImGui.Button(EditComboIcons ? "鎖定圖示位置" : "解鎖圖示位置（拖曳定位）"))
+            if (ImGui.Button(EditComboIcons ? "鎖定圖示位置" : "解鎖圖示位置 (拖曳定位)"))
                 EditComboIcons = !EditComboIcons;
             ComboPosition("圖示位置", next.IconAnchor ?? ComboHintLayout.LegacyIconAnchor(new(-45f + c.OffsetX, 15f + c.OffsetY), next),
                 v => next.IconAnchor = v);
@@ -258,20 +260,20 @@ internal sealed class SettingsUi : IDisposable
                 changed();
             }
         }
-        ImGui.TextWrapped("解鎖後按住外框直接拖曳，按各自右上角的 X 即可鎖定；也可在此鎖定。沒有正在連擊也能預覽；重新載入插件會自動鎖定。");
-        ImGui.TextWrapped("圖示和倒數各自儲存位置；切換圖示開關不會移動倒數。");
-        ImGui.TextWrapped("X 增加往右、Y 增加往下，依 HUD 縮放換算。倒數 X／Y 是原位置的偏移，0、0 即原本 Simple Tweaks 的位置。");
-        ImGui.TextWrapped("依目前連段階段與現有加成／觸發，顯示當前可按的技能；多個有效選項會一起顯示。");
+        ImGui.TextWrapped("解鎖後直接拖曳外框. 按右上角 X 鎖定, 重新載入插件也會鎖定. ");
+        ImGui.TextWrapped("圖示與倒數位置各自獨立, 關閉圖示不會移動倒數. ");
+        ImGui.TextWrapped("X 往右增加, Y 往下增加. 倒數偏移 0, 0 是原本 Simple Tweaks 的位置. ");
+        ImGui.TextWrapped("圖示依目前連段與加成顯示當下可用技能, 有多個選項時一起顯示. ");
         ImGui.Separator();
         ImGui.TextUnformatted("連段倒數");
-        if (ImGui.Button(EditComboCountdown ? "鎖定倒數位置" : "解鎖倒數位置（拖曳定位）"))
+        if (ImGui.Button(EditComboCountdown ? "鎖定倒數位置" : "解鎖倒數位置 (拖曳定位)"))
             EditComboCountdown = !EditComboCountdown;
         ComboPosition("倒數位置微調", next.CountdownOffset, v => next.CountdownOffset = v);
         if (ImGui.Button("倒數回到原本 Simple Tweaks 位置"))
         { next.CountdownOffset = Vector2.Zero; changed(); }
         Check("隱藏 Combo 文字", c.NoComboText, v => c.NoComboText = v);
         Check("常駐顯示", c.AlwaysVisible, v => c.AlwaysVisible = v);
-        Int("字體大小（兩種模式共用）", c.FontSize, v => c.FontSize = v, 6, 255);
+        Int("字體大小 (兩種模式共用)", c.FontSize, v => c.FontSize = v, 6, 255);
         Int("小數位數", c.DecimalPlaces, v => c.DecimalPlaces = v, 0, 4);
         Color("文字顏色", c.Color, v => c.Color = v);
         Color("外框顏色", c.EdgeColor, v => c.EdgeColor = v);
@@ -318,10 +320,10 @@ internal sealed class SettingsUi : IDisposable
     {
         var s = c.EnemyHp;
         Select("血量顯示方式", (int)s.DisplayMode, v => s.DisplayMode = (HpDisplayMode)v,
-            ["百分比", "目前HP", "目前／最大HP", "百分比＋目前HP"]);
+            ["百分比", "目前HP", "目前 / 最大HP", "百分比+目前HP"]);
         Int("百分比小數位數", s.DecimalPlaces, v => s.DecimalPlaces = v, 0, 2);
         Check("百分比使用實際HP計算", s.UseActualHp, v => s.UseActualHp = v);
-        ImGui.TextWrapped("小數以實際HP比例計算；未取得實際HP時只顯示整數，避免補出假小數。");
+        ImGui.TextWrapped("小數以實際HP比例計算; 未取得實際HP時只顯示整數, 避免補出假小數. ");
         Check("低血量變色", s.LowHpEnabled, v => s.LowHpEnabled = v);
         if (s.LowHpEnabled)
         {
