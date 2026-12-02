@@ -89,6 +89,8 @@ internal static class ComboForecastChecks
             Expect(41,At(34607,state:example.State|ComboHighlightState.HonedReavers),
                 [example.Current],[example.Future],lit:id=>id is 34608 or 34609);
         }
+        Expect(41,At(34608,state:ComboHighlightState.Hindstung),[34610,34611],[34610,34611]);
+        Expect(41,At(34609,state:ComboHighlightState.Flanksbane),[34612,34613],[34612,34613]);
         Expect(41,At(34608,state:ComboHighlightState.Flankstung|ComboHighlightState.HonedReavers),[34610],[34607]);
         Expect(41,At(34609,state:ComboHighlightState.Hindsbane|ComboHighlightState.HonedSteel),[34613],[34606]);
         Expect(41,new(0,false,0,false,false,ComboHighlightState.HonedSteel|ComboHighlightState.Hindstung),[34606],[34609]);
@@ -162,6 +164,10 @@ internal static class ComboForecastChecks
         Expect(35,new(7527,true,7527,true,false,ComboHighlightState.None),[7528],[7528],adjust:enchanted);
         Expect(35,new(7528,true,7528,true,false,ComboHighlightState.None,ManaStacks:2,WhiteMana:20,BlackMana:20,ManaKnown:true),
             [7529],[7525,7526],adjust:enchanted);
+        Expect(35,new(45960,true,45960,true,false,ComboHighlightState.None,ManaStacks:1,WhiteMana:30,BlackMana:30,ManaKnown:true),
+            [45961],[45962],adjust:id=>id==7512?45961u:id);
+        Expect(35,new(7527,true,7527,true,false,ComboHighlightState.None,ManaStacks:1,SwordplayStacks:1,ManaKnown:true),
+            [7528],[7516],adjust:enchanted);
         Expect(35,new(0,false,7529,true,false,ComboHighlightState.None,ManaStacks:3),[7525,7526],[16530]);
         Expect(35,At(7525),[16530],[25858]);
         Expect(35,At(16530),[25858],[25858]);

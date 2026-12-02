@@ -100,9 +100,9 @@ internal static class NativeHighlightChecks
             Expect(41,start,[34608],level:19);
         }
         Expect(41,34608,[34610],ComboHighlightState.Flankstung);
-        Expect(41,34608,[34611],ComboHighlightState.Hindsbane);
+        Expect(41,34608,[34610,34611],ComboHighlightState.Hindsbane);
         Expect(41,34609,[34612],ComboHighlightState.Hindstung);
-        Expect(41,34609,[34613],ComboHighlightState.Flanksbane);
+        Expect(41,34609,[34612,34613],ComboHighlightState.Flanksbane);
         Expect(41,34610,[34607],ComboHighlightState.HonedReavers);
         Expect(41,34613,[34606],ComboHighlightState.HonedSteel);
         foreach(uint start in new uint[]{34614,34615})

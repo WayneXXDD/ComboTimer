@@ -133,10 +133,10 @@ internal sealed partial class ComboHintCatalog
         {
             34606 or 34607 => c.Has(ComboHighlightState.Flankstung | ComboHighlightState.Flanksbane) ? [34608] :
                 c.Has(ComboHighlightState.Hindstung | ComboHighlightState.Hindsbane) ? [34609] : [34608, 34609],
-            34608 => c.Has(ComboHighlightState.Flankstung | ComboHighlightState.Hindstung) ? [34610] :
-                c.Has(ComboHighlightState.Flanksbane | ComboHighlightState.Hindsbane) ? [34611] : [34610, 34611],
-            34609 => c.Has(ComboHighlightState.Flankstung | ComboHighlightState.Hindstung) ? [34612] :
-                c.Has(ComboHighlightState.Flanksbane | ComboHighlightState.Hindsbane) ? [34613] : [34612, 34613],
+            34608 => c.Has(ComboHighlightState.Flankstung) ? [34610] :
+                c.Has(ComboHighlightState.Flanksbane) ? [34611] : [34610, 34611],
+            34609 => c.Has(ComboHighlightState.Hindstung) ? [34612] :
+                c.Has(ComboHighlightState.Hindsbane) ? [34613] : [34612, 34613],
             34614 or 34615 => c.Has(ComboHighlightState.Grimhunters) ? [34616] :
                 c.Has(ComboHighlightState.Grimskins) ? [34617] : [34616, 34617],
             34616 or 34617 => c.Has(ComboHighlightState.Grimhunters) ? [34618] :
