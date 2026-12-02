@@ -3,7 +3,7 @@
     "Author": "WayneXXDD",
     "Name": "Nexus HUD",
     "InternalName": "WayneComboTimer",
-    "AssemblyVersion": "1.4.3.0",
+    "AssemblyVersion": "1.4.4.0",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
     "IsTestingExclusive": false,
@@ -21,6 +21,6 @@
     "DownloadLinkInstall": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "DownloadLinkUpdate": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "IconUrl": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/main/assets/icon.png",
-    "Changelog": "Combo icons now forecast the stage AFTER the currently usable action across all 13 supported jobs. Viper uses existing venom to preview stage 3 while stage 2 is still on the hotbar; unresolved stage-2 choices remain visible without guessing. Per-job forecasts account for deterministic transitions, consumed procs/stacks, active gauges and RDM mana costs. Random or unknown future states retain current choices. Countdown rules, font, saved frame positions and other modules are preserved."
+    "Changelog": "Restored the 1.4.2-style current-stage combo hints across all supported jobs. Icons show actions currently available from the active combo and existing proc/enhancement state, without forecasting a stage after the current action. Removed the hypothetical future-state/stack/mana projection. Retained the matching Viper venom-branch correction. Countdown timing, font, saved independent frame positions and all other modules/settings are preserved."
   }
 ]
