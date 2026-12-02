@@ -153,8 +153,8 @@ internal sealed unsafe class HudText(ITextureProvider textures)
             var bounds = IconBounds(geometry, hintCount == 0 ? 2 : hintCount, next.FrameEnabled);
             var top = ComboHintLayout.ToScreen(bounds.Min, root, scale, viewport);
             var bottom = ComboHintLayout.ToScreen(bounds.Max, root, scale, viewport);
-            var title = hintCount == 0 ? "Combo Icons (preview)###NexusComboIconsPlacement" : "Combo Icons###NexusComboIconsPlacement";
-            if (iconsFrame.Draw(title, ref editIcons, top, bottom, placementOwner, 1, out var pixels))
+            if (iconsFrame.Draw("###NexusComboIconsPlacement", editIcons, top, bottom, placementOwner, 1,
+                out var pixels, outline: !next.FrameEnabled))
             {
                 var delta = ComboHintLayout.ScreenDrag(pixels, scale);
                 if (delta != Vector2.Zero)
@@ -170,8 +170,8 @@ internal sealed unsafe class HudText(ITextureProvider textures)
             var bounds = ComboHintLayout.CountdownBounds(config.FontSize, config.NoComboText);
             var top = timer + new Vector2(0, bounds.Top) * scale;
             var bottom = top + new Vector2(200, bounds.Height) * scale;
-            var title = previewCountdown ? "Combo Countdown (preview)###NexusComboCountdownPlacement" : "Combo Countdown###NexusComboCountdownPlacement";
-            if (countdownFrame.Draw(title, ref editCountdown, top, bottom, placementOwner, 2, out var pixels))
+            if (countdownFrame.Draw("###NexusComboCountdownPlacement", editCountdown, top, bottom, placementOwner, 2,
+                out var pixels, outline: true))
             {
                 var delta = ComboHintLayout.ScreenDrag(pixels, scale);
                 if (delta != Vector2.Zero) { next.CountdownOffset += delta; changed(); }
