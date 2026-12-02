@@ -101,13 +101,12 @@ internal sealed unsafe class HudText(ITextureProvider textures)
         var size = new Vector2(geometry.Size) * scale;
         var draw = ImGui.GetBackgroundDrawList();
         int count = preview ? 2 : hintCount;
-        if (config.NextCombo.FrameEnabled)
+        if (config.NextCombo.FrameEnabled || editIcons)
         {
             var bounds = IconBounds(geometry, count, true);
             var min = ComboHintLayout.ToScreen(bounds.Min, root, scale, viewport);
             var max = ComboHintLayout.ToScreen(bounds.Max, root, scale, viewport);
-            draw.AddRectFilled(min, max, ImGui.GetColorU32(new Vector4(10 / 255f, 12 / 255f, 14 / 255f, .62f)), 6 * scale);
-            draw.AddRect(min, max, ImGui.GetColorU32(new Vector4(189 / 255f, 167 / 255f, 116 / 255f, .85f)), 6 * scale);
+            ComboPlacementFrame.DrawSharedFrame(min, max, scale);
         }
         for (int i = 0; i < count; i++)
         {
@@ -150,11 +149,11 @@ internal sealed unsafe class HudText(ITextureProvider textures)
         if (!next.Enabled) editIcons = false;
         if (editIcons)
         {
-            var bounds = IconBounds(geometry, hintCount == 0 ? 2 : hintCount, next.FrameEnabled);
+            var bounds = IconBounds(geometry, hintCount == 0 ? 2 : hintCount, true);
             var top = ComboHintLayout.ToScreen(bounds.Min, root, scale, viewport);
             var bottom = ComboHintLayout.ToScreen(bounds.Max, root, scale, viewport);
-            if (iconsFrame.Draw("###NexusComboIconsPlacement", editIcons, top, bottom, placementOwner, 1,
-                out var pixels, outline: !next.FrameEnabled))
+            if (iconsFrame.Draw("###NexusComboIconsPlacement", ref editIcons, top, bottom, placementOwner, 1,
+                out var pixels, scale))
             {
                 var delta = ComboHintLayout.ScreenDrag(pixels, scale);
                 if (delta != Vector2.Zero)
@@ -168,10 +167,20 @@ internal sealed unsafe class HudText(ITextureProvider textures)
         if (editCountdown)
         {
             var bounds = ComboHintLayout.CountdownBounds(config.FontSize, config.NoComboText);
-            var top = timer + new Vector2(0, bounds.Top) * scale;
-            var bottom = top + new Vector2(200, bounds.Height) * scale;
-            if (countdownFrame.Draw("###NexusComboCountdownPlacement", editCountdown, top, bottom, placementOwner, 2,
-                out var pixels, outline: true))
+            var text = (AtkTextNode*)FindNode(addon);
+            ushort width = 0, height = 0;
+            if (text != null) text->GetTextDrawSize(&width, &height);
+            float textWidth = width > 0 ? width : 200;
+            float textHeight = height > 0 ? height : bounds.Height;
+            // The original native text is centered in its 200 x 14 box. Measure only while editing;
+            // the frame fits the glyphs without moving or changing that native text box.
+            var top = timer + new Vector2((200 - textWidth) / 2, (ComboHintLayout.NativeTextHeight - textHeight) / 2) * scale;
+            var bottom = top + new Vector2(textWidth, textHeight) * scale;
+            var padding = new Vector2(6 * scale);
+            var edge = new Vector2(2 * scale);
+            ComboPlacementFrame.DrawSharedFrame(top - padding, bottom + padding, scale, top - edge, bottom + edge);
+            if (countdownFrame.Draw("###NexusComboCountdownPlacement", ref editCountdown, top - padding, bottom + padding, placementOwner, 2,
+                out var pixels, scale))
             {
                 var delta = ComboHintLayout.ScreenDrag(pixels, scale);
                 if (delta != Vector2.Zero) { next.CountdownOffset += delta; changed(); }
