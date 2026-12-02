@@ -9,17 +9,48 @@ internal sealed class ComboPlacementFrame
 
     internal void Reset() => mouseHeld = false;
 
-    // The transparent hit area follows the visible HUD. Only an owned mouse drag writes a delta;
-    // HUD rebuilds, scale changes and programmatic placement never write into saved offsets.
-    internal bool Draw(string id, bool unlocked, Vector2 contentMin, Vector2 contentMax,
-        PlacementDragOwner owner, int frameId, out Vector2 delta, bool outline = false)
+    internal static void DrawSharedFrame(Vector2 min, Vector2 max, float scale,
+        Vector2? clearMin = null, Vector2? clearMax = null)
+    {
+        var draw = ImGui.GetBackgroundDrawList();
+        uint fill = ImGui.GetColorU32(new Vector4(10 / 255f, 12 / 255f, 14 / 255f, .62f));
+        float radius = 6 * scale;
+        if (clearMin is { } a && clearMax is { } b)
+        {
+            // Native countdown glyphs render below ImGui. Shade the frame padding only,
+            // so editing never covers or recolors the original game text.
+            FillBand(min, new(max.X, a.Y));
+            FillBand(new(min.X, b.Y), max);
+            FillBand(new(min.X, a.Y), new(a.X, b.Y));
+            FillBand(new(b.X, a.Y), new(max.X, b.Y));
+        }
+        else draw.AddRectFilled(min, max, fill, radius);
+        draw.AddRect(min, max, ImGui.GetColorU32(new Vector4(189 / 255f, 167 / 255f, 116 / 255f, .85f)), radius);
+
+        void FillBand(Vector2 from, Vector2 to)
+        {
+            if (to.X <= from.X || to.Y <= from.Y) return;
+            draw.PushClipRect(from, to, true);
+            draw.AddRectFilled(min, max, fill, radius);
+            draw.PopClipRect();
+        }
+    }
+
+    // Only an owned mouse drag writes a delta. The separate X locks this region;
+    // HUD rebuilds, scale changes and programmatic placement never write saved offsets.
+    internal bool Draw(string id, ref bool unlocked, Vector2 contentMin, Vector2 contentMax,
+        PlacementDragOwner owner, int frameId, out Vector2 delta, float scale)
     {
         delta = Vector2.Zero;
         if (!unlocked || !ComboHintLayout.Finite(contentMin) || !ComboHintLayout.Finite(contentMax))
         { Reset(); owner.Release(frameId); return false; }
         var size = Vector2.Max(contentMax - contentMin, Vector2.One);
-        ImGui.SetNextWindowPos(contentMin, ImGuiCond.Always);
-        ImGui.SetNextWindowSize(size, ImGuiCond.Always);
+        float closeSize = Math.Max(18 * scale, 16);
+        float closeGap = Math.Max(4 * scale, 2);
+        var controlOffset = new Vector2(0, closeSize + closeGap);
+        var windowMin = contentMin - controlOffset;
+        ImGui.SetNextWindowPos(windowMin, ImGuiCond.Always);
+        ImGui.SetNextWindowSize(size + controlOffset, ImGuiCond.Always);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowMinSize, Vector2.Zero);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
@@ -29,16 +60,28 @@ internal sealed class ComboPlacementFrame
         ImGui.Begin(id, flags);
         try
         {
-            ImGui.SetCursorPos(Vector2.Zero);
+            var closeMin = new Vector2(contentMax.X - closeSize, windowMin.Y);
+            ImGui.SetCursorScreenPos(closeMin);
+            bool close = ImGui.InvisibleButton("##lock", new Vector2(closeSize));
+            bool overClose = ImGui.IsItemHovered();
+            owner.Claim(frameId, ImGui.IsMouseClicked(ImGuiMouseButton.Left), overClose);
+            uint color = ImGui.GetColorU32(overClose ? new Vector4(1, .9f, .65f, 1) : new Vector4(1, 1, 1, .9f));
+            var inset = new Vector2(closeSize * .27f);
+            var closeMax = closeMin + new Vector2(closeSize);
+            var draw = ImGui.GetWindowDrawList();
+            draw.AddLine(closeMin + inset, closeMax - inset, color, 1.5f);
+            draw.AddLine(new(closeMin.X + inset.X, closeMax.Y - inset.Y),
+                new(closeMax.X - inset.X, closeMin.Y + inset.Y), color, 1.5f);
+            if (close && owner.AllowsMove(frameId))
+            { unlocked = false; Reset(); owner.Release(frameId); return false; }
+
+            ImGui.SetCursorScreenPos(contentMin);
             ImGui.InvisibleButton("##drag", size);
             owner.Claim(frameId, ImGui.IsMouseClicked(ImGuiMouseButton.Left), ImGui.IsItemHovered());
             bool active = owner.Owns(frameId) && ImGui.IsItemActive() && ImGui.IsMouseDown(ImGuiMouseButton.Left);
-            // Ignore activation: its MouseDelta may include travel from before the initial press.
+            // Ignore activation: its MouseDelta may include travel before the initial press.
             if (active && mouseHeld) delta = ImGui.GetIO().MouseDelta;
             mouseHeld = active;
-            if (outline)
-                ImGui.GetWindowDrawList().AddRect(contentMin, contentMin + size,
-                    ImGui.GetColorU32(ImGuiCol.PlotHistogram), 2);
         }
         finally { ImGui.End(); ImGui.PopStyleVar(3); }
         return delta != Vector2.Zero && ComboHintLayout.Finite(delta);
