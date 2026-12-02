@@ -247,7 +247,7 @@ internal sealed class SettingsUi : IDisposable
                 changed();
             }
         }
-        ImGui.TextWrapped("解鎖後拖曳定位框的標題列，完成後按框右上角 X 鎖定。沒有正在連擊也能預覽；重新載入插件會自動鎖定。");
+        ImGui.TextWrapped("解鎖後按住圖示外框或倒數區域直接拖曳；完成後在此按「鎖定圖示位置」或「鎖定倒數位置」。沒有正在連擊也能預覽；重新載入插件會自動鎖定。");
         ImGui.TextWrapped("圖示和倒數各自儲存位置；切換圖示開關不會移動倒數。");
         ImGui.TextWrapped("依目前連段階段與現有加成／觸發，顯示當前可按的技能；多個有效選項會一起顯示。");
         ImGui.Separator();
