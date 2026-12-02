@@ -21,6 +21,9 @@ public sealed class ObjectScaleRule
 public sealed class ObjectScaleSettings
 {
     public bool Enabled { get; set; }
+    public bool LegacyDrMode { get; set; }
+    public bool DrImportComplete { get; set; }
+    public string DrImportMessage { get; set; } = "";
     public List<ObjectScaleRule> Rules { get; set; } = [];
     private int revision;
     private CompiledScaleRule[] compiled = [];
@@ -34,6 +37,7 @@ public sealed class ObjectScaleSettings
     internal void Normalize()
     {
         Rules ??= [];
+        DrImportMessage ??= "";
         Rules.RemoveAll(r => r is null);
         if (Rules.Count > 256) Rules.RemoveRange(256, Rules.Count - 256);
         foreach (var r in Rules)

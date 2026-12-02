@@ -12,12 +12,13 @@ using NativeVector3 = FFXIVClientStructs.FFXIV.Common.Math.Vector3;
 namespace WayneComboTimer;
 
 // Rule discovery is throttled; active render objects are updated after their own native update.
-// Gameplay Scale, Height, HitboxRadius, model data and camera offsets are never written.
+// Visual mode changes render objects. Optional legacy mode changes logical scale and redraws.
+// Neither mode provides radius customization; legacy mode preserves the original hitbox radius.
 internal sealed unsafe class ObjectScaleController(
     IDalamudPluginInterface pi, IObjectTable objects, ITargetManager targets, IFramework framework,
     IClientState client, ICondition conditions, IGameInteropProvider interop, IPluginLog log) : IDisposable
 {
-    private sealed class Entry(int index, ulong id, uint entityId, nint draw, int model, int skeleton, CompiledScaleRule rule)
+    private sealed class Entry(int index, ulong id, uint entityId, nint draw, int model, int skeleton, CompiledScaleRule rule, bool legacy)
     {
         internal readonly int Index = index;
         internal readonly ulong Id = id;
@@ -26,6 +27,10 @@ internal sealed unsafe class ObjectScaleController(
         internal readonly int Model = model, Skeleton = skeleton;
         internal readonly CompiledScaleRule Rule = rule;
         internal readonly RenderScaleLease Lease = new();
+        internal readonly bool Legacy = legacy;
+        internal readonly LegacyDrScaleLease LegacyLease = new();
+        internal long LastRedraw;
+        internal bool RedrawPending;
         internal float NativeNameplateHeight;
         internal bool HasNameplateHeight;
         internal float NaturalVfx, AppliedVfx;
@@ -40,7 +45,7 @@ internal sealed unsafe class ObjectScaleController(
     private long lastScan, lastConflict, retryAfter, lastPreview;
     private int previewRequested;
     private ScaleTarget? preview;
-    private bool conflict, faultPending;
+    private bool conflict, faultPending, legacyMode;
     private string? conflictText, failureText;
     internal bool Blocked => conflict;
     internal string? Status => conflictText ?? failureText;
@@ -124,6 +129,7 @@ internal sealed unsafe class ObjectScaleController(
             {
                 ReleaseEntries(false);
                 rules = settings.Snapshot;
+                legacyMode = settings.LegacyDrMode;
                 revision = settings.Revision;
                 if (rules.Length == 0)
                 { Stop(); revision = settings.Revision; failureText = null; return; }
@@ -143,22 +149,34 @@ internal sealed unsafe class ObjectScaleController(
         catch (Exception error) { Fault(error); Stop(); faultPending = false; }
     }
 
-    private bool Live(nint address, Entry e, out NativeObject* p)
+    // A redraw may replace DrawObject without replacing the game object.
+    private bool ActorLive(nint address, Entry e, out NativeObject* p)
     {
         p = null;
         if (e.Index < 0 || e.Index >= objects.Length || objects.GetObjectAddress(e.Index) != address) return false;
         var candidate = (NativeObject*)address;
-        if ((ulong)candidate->GetGameObjectId() != e.Id || candidate->EntityId != e.EntityId ||
-            (nint)candidate->DrawObject != e.Draw) return false;
-        var character = (Character*)candidate;
-        if (character->ModelContainer.ModelCharaId != e.Model || character->ModelContainer.ModelSkeletonId != e.Skeleton) return false;
+        if ((ulong)candidate->GetGameObjectId() != e.Id || candidate->EntityId != e.EntityId) return false;
         p = candidate; return true;
     }
+
+    private static bool SameModel(NativeObject* p, Entry e)
+    {
+        var character = (Character*)p;
+        return character->ModelContainer.ModelCharaId == e.Model && character->ModelContainer.ModelSkeletonId == e.Skeleton;
+    }
+
+    private bool Live(nint address, Entry e, out NativeObject* p)
+        => ActorLive(address, e, out p) && SameModel(p, e) &&
+            (e.Legacy || ((nint)p->DrawObject == e.Draw && p->DrawObject != null));
 
     private void Scan()
     {
         foreach (var pair in entries.ToArray())
-            if (!Live(pair.Key, pair.Value, out _)) entries.Remove(pair.Key);
+            if (!Live(pair.Key, pair.Value, out _))
+            {
+                RestoreLegacy(pair.Key, pair.Value);
+                entries.Remove(pair.Key);
+            }
         foreach (var obj in objects)
         {
             if (obj is not ICharacter || obj.Address == 0 || entries.ContainsKey(obj.Address)) continue;
@@ -196,13 +214,19 @@ internal sealed unsafe class ObjectScaleController(
                 hook.Enable();
             }
             entries[obj.Address] = new(go->ObjectIndex, obj.GameObjectId, go->EntityId,
-                (nint)go->DrawObject, subject.ModelCharaId, subject.ModelSkeletonId, rule);
+                (nint)go->DrawObject, subject.ModelCharaId, subject.ModelSkeletonId, rule, legacyMode);
         }
     }
 
     private void Before(nint address, bool flush = false)
     {
-        if (!entries.TryGetValue(address, out var e) || !Live(address, e, out var p)) return;
+        if (!entries.TryGetValue(address, out var e)) return;
+        if (e.Legacy)
+        {
+            if (flush) RestoreLegacy(address, e);
+            return;
+        }
+        if (!Live(address, e, out var p)) return;
         if (e.Lease.Restore((Vector3)p->DrawObject->Scale, out var natural))
         {
             p->DrawObject->Scale = (NativeVector3)natural;
@@ -215,7 +239,14 @@ internal sealed unsafe class ObjectScaleController(
 
     private void After(nint address)
     {
-        if (!entries.TryGetValue(address, out var e) || !Live(address, e, out var p)) return;
+        if (!entries.TryGetValue(address, out var e)) return;
+        if (!Live(address, e, out var p))
+        {
+            RestoreLegacy(address, e);
+            entries.Remove(address);
+            return;
+        }
+        if (e.Legacy) { ApplyLegacy(p, e); return; }
         var natural = (Vector3)p->DrawObject->Scale;
         if (!ObjectScaleMath.Finite(natural)) return;
         NativeVector3 anchor = default;
@@ -233,13 +264,57 @@ internal sealed unsafe class ObjectScaleController(
         }
     }
 
+    private static LegacyScaleValues ReadLegacy(NativeObject* p)
+        => new(p->Scale, ((Character*)p)->CharacterData.ModelScale, p->VfxScale, p->HitboxRadius);
+
+    private static void WriteLegacy(NativeObject* p, LegacyScaleValues values)
+    {
+        p->Scale = values.Scale;
+        ((Character*)p)->CharacterData.ModelScale = values.ModelScale;
+        p->VfxScale = values.VfxScale;
+        p->HitboxRadius = values.Radius;
+    }
+
+    private static void Redraw(NativeObject* p)
+    {
+        if (!p->IsReadyToDraw()) return;
+        p->DisableDraw();
+        p->EnableDraw();
+    }
+
+    private static void ApplyLegacy(NativeObject* p, Entry e)
+    {
+        var change = e.LegacyLease.Apply(ReadLegacy(p), e.Rule);
+        WriteLegacy(p, change.Values);
+        e.RedrawPending |= change.RebuildModel;
+        if (e.RedrawPending && p->IsReadyToDraw() &&
+            (e.LastRedraw == 0 || Stopwatch.GetElapsedTime(e.LastRedraw).TotalMilliseconds >= 250))
+        {
+            // Let the native redraw recompute derived height. Do not independently adjust nameplate Y.
+            e.RedrawPending = false;
+            e.LastRedraw = Stopwatch.GetTimestamp();
+            Redraw(p);
+            p->HitboxRadius = e.LegacyLease.Radius;
+        }
+    }
+
+    private void RestoreLegacy(nint address, Entry e)
+    {
+        if (!e.Legacy || !ActorLive(address, e, out var p)) return;
+        bool sameModel = SameModel(p, e);
+        var change = e.LegacyLease.Restore(ReadLegacy(p), sameModel);
+        WriteLegacy(p, change.Values);
+        if (change.RebuildModel) Redraw(p);
+        if (sameModel) p->HitboxRadius = change.Values.Radius;
+    }
+
     private NativeVector3* Nameplate(NativeObject* obj, NativeVector3* output)
     {
         var result = nameplateHook!.Original(obj, output);
         if (result == null || !framework.IsInFrameworkUpdateThread || faultPending) return result;
         try
         {
-            if (entries.TryGetValue((nint)obj, out var e) && e.HasNameplateHeight && !e.Lease.Updating && Live((nint)obj, e, out _))
+            if (entries.TryGetValue((nint)obj, out var e) && !e.Legacy && e.HasNameplateHeight && !e.Lease.Updating && Live((nint)obj, e, out _))
                 result->Y = ObjectScaleMath.NameplateY(obj->Position.Y,
                     obj->Position.Y + e.NativeNameplateHeight, e.Rule);
         }
@@ -259,7 +334,12 @@ internal sealed unsafe class ObjectScaleController(
     private void ReleaseEntries(bool flush = true)
     {
         foreach (var address in entries.Keys)
-            try { Before(address, flush); }
+            try
+            {
+                var e = entries[address];
+                if (e.Legacy) RestoreLegacy(address, e);
+                else Before(address, flush);
+            }
             catch (Exception error) { log.Warning(error, "Could not restore a scaled render object."); }
         entries.Clear();
     }

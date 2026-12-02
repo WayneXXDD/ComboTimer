@@ -66,10 +66,16 @@ public sealed unsafe class Plugin : IDalamudPlugin
         execution = new((module, error) => log.Error(error, "{Module} display failed; other modules remain active.", SettingsUi.Names[module]));
         distances = new(gui, targets, objects);
         var configRoot = pi.ConfigDirectory.Parent?.FullName;
+        var drDirectory = configRoot is null ? null : Path.Combine(configRoot, "DailyRoutines");
+        try
+        {
+            if (DrScaleImport.TryAutomatic(config.ObjectScale, drDirectory)) MarkChanged();
+        }
+        catch (Exception error) { log.Warning(error, "DR size-rule import could not complete; existing settings remain available."); }
         sourceGuard = new(configRoot is null ? null : Path.Combine(configRoot, "SimpleTweaksPlugin.json"));
         objectScale = new(pi, objects, targets, framework, client, conditions, interop, log);
         settings = new(pi, config, log, ConflictReason, MarkChanged, ModuleStatus,
-            new ObjectScaleUi(config.ObjectScale, objectScale, MarkChanged));
+            new ObjectScaleUi(config.ObjectScale, objectScale, MarkChanged, drDirectory));
         placementChanged = MarkChanged;
         statistics = new(dtr, pi, settings.Open, MarkChanged);
         CheckSources();

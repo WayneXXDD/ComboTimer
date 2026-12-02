@@ -3,5 +3,5 @@
     <OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
   </PropertyGroup>
-  <ItemGroup><Compile Include="../src/ObjectScaleRules.cs" Link="ObjectScaleRules.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../src/ObjectScaleRules.cs" Link="ObjectScaleRules.cs" /><Compile Include="../src/DrScaleImport.cs" Link="DrScaleImport.cs" /><Compile Include="../src/LegacyDrScaleRules.cs" Link="LegacyDrScaleRules.cs" /></ItemGroup>
 </Project>
