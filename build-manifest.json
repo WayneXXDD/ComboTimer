@@ -3,7 +3,7 @@
     "Author": "WayneXXDD",
     "Name": "Nexus HUD",
     "InternalName": "WayneComboTimer",
-    "AssemblyVersion": "1.4.7.0",
+    "AssemblyVersion": "1.4.7.1",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
     "IsTestingExclusive": false,
@@ -21,6 +21,6 @@
     "DownloadLinkInstall": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "DownloadLinkUpdate": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "IconUrl": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/main/assets/icon.png",
-    "Changelog": "Restored separate upper-right X buttons to lock the combo-icon and countdown regions without title bars. The unlocked countdown uses the same gold rounded frame and padding as the icons, fitted to the native text. Added independent numeric X/Y controls in /ct > Combo Timer, backed by the existing saved positions. The shared icon frame styling, icon size, native countdown font/position/timing, combo rules and other modules are preserved."
+    "Changelog": "Made both upper-right X lock buttons easier to see and click: minimum 24px size, near-opaque dark background, gold outline, larger opaque white cross with a thicker stroke and a visible hover state. The button stays fully visible even beside a narrow countdown. Shared frames, saved positions, X/Y controls, dragging, countdown appearance/timing, combo rules and other modules are unchanged."
   }
 ]
