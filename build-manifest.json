@@ -3,7 +3,7 @@
     "Author": "WayneXXDD",
     "Name": "Nexus HUD",
     "InternalName": "WayneComboTimer",
-    "AssemblyVersion": "1.5.1.0",
+    "AssemblyVersion": "1.5.2.0",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
     "IsTestingExclusive": false,
@@ -21,6 +21,6 @@
     "DownloadLinkInstall": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "DownloadLinkUpdate": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "IconUrl": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/main/assets/icon.png",
-    "Changelog": "Object Scale now imports DR size rules automatically when empty, with manual JSON/Base64 preview, merge/replace and undo. Added optional legacy DR scale-and-redraw compatibility mode, preserving original hitbox radius. Existing seven HUD modules and settings are unchanged. Native nameplate behavior and FPS need in-game verification."
+    "Changelog": "Reworked Object Scale into a compact, searchable rule table with inline controls, per-rule settings and separate import previews. Hold Ctrl while clicking Delete to remove a rule. Added missing font glyph ranges for full-width punctuation and symbols, and simplified Traditional Chinese UI text. Existing mode selection, rules, scale behavior and all other HUD settings are preserved."
   }
 ]
