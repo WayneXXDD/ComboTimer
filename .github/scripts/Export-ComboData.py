@@ -28,6 +28,9 @@ for row in actions:
                 Icon=int(row["Icon"]), Player=player, PvP=pvp,
                 Category=int(row["ActionCategory"]), ProcStatus=int(row["ActionProcStatus"]))
     result.append(item)
+    if action_id in {7527,7528,7529,7530,37002,37003,45960,45961,45962}:
+        print("FORECAST_COST " + json.dumps(dict(Id=action_id, Name=row["Name"], PvP=pvp,
+              CostType=row.get("PrimaryCostType"), Cost=row.get("PrimaryCostValue")), ensure_ascii=True))
     if action_id in focus or (player and not pvp and previous > 0):
         print("COMBO_DATA " + json.dumps(dict(item, Name=row["Name"]), ensure_ascii=True))
 output_path.write_text(json.dumps(result, separators=(",", ":")), encoding="utf-8")

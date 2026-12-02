@@ -7,7 +7,8 @@ internal static class ComboForecastChecks
     {
         if(path is null) throw new Exception("Forecast checks require Global action metadata.");
         int checks=0;
-        void Check(bool condition,string message){checks++;if(!condition)throw new Exception(message);}
+        var errors=new List<string>();
+        void Check(bool condition,string message){checks++;if(!condition)errors.Add(message);}
         var catalog=new ComboHintCatalog(JsonSerializer.Deserialize<ComboActionData[]>(File.ReadAllText(path))!);
         uint[] result=new uint[8], current=new uint[8];
         Func<uint,uint> identity=static id=>id;
@@ -40,7 +41,7 @@ internal static class ComboForecastChecks
         Expect(21,At(31),[37],[42,45]);
         Expect(21,At(37),[42,45],[31]); // Either finisher has the same next basic stage.
         Expect(21,At(41,true),[16462],[41]);
-        Expect(3,At(31),[37],[42]);
+        Expect(3,At(31),[37],[42],level:26);
         Expect(32,At(3617),[3623],[3632]);
         Expect(32,At(3623),[3632],[3617]);
         Expect(32,At(3621,true),[16468],[3621]);
@@ -59,7 +60,7 @@ internal static class ComboForecastChecks
         Expect(30,At(2240),[2242],[2255,3563]);
         Expect(30,At(2242),[2255,3563],[2240]);
         Expect(30,At(2254,true),[16488],[2254]);
-        Expect(29,At(2240),[2242],[2255]);
+        Expect(29,At(2240),[2242],[2255],level:26);
         Expect(34,At(36963),[7478,7479,7480],[7478,7479,7480]);
         Expect(34,At(7478),[7481],[36963]);
         Expect(34,At(7479),[7482],[36963]);
@@ -194,6 +195,7 @@ internal static class ComboForecastChecks
             for(int i=0;i<10000;i++) catalog.FillPreview(sample.Context,sample.Job,100,result,identity,allLit);
             Check(GC.GetAllocatedBytesForCurrentThread()==before,$"Job {sample.Job} forecast/fallback path allocates nothing per repeated update");
         }
+        if(errors.Count>0) throw new Exception(string.Join(Environment.NewLine,errors));
         Console.WriteLine($"Passed {checks} LAST -> CURRENT -> AFTER-CURRENT forecast checks for all 13 jobs, three Viper screenshots, proc/stack consumption, uncertainty and zero-allocation paths.");
     }
 }

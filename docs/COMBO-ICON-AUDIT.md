@@ -69,3 +69,6 @@ Primary references:
 - [FFXIVClientStructs ActionManager](https://github.com/aers/FFXIVClientStructs/blob/main/FFXIVClientStructs/FFXIV/Client/Game/ActionManager.cs).
 - [Job gauge layouts](https://github.com/aers/FFXIVClientStructs/blob/main/FFXIVClientStructs/FFXIV/Client/Game/Gauge/JobGauges.cs).
 - Status mechanics cross-checked against corresponding [WrathCombo job helpers](https://github.com/PunishXIV/WrathCombo/tree/main/WrathCombo/Combos/PvE). Forecast logic is independently implemented.
+
+- [Official Red Mage action costs and Mana Stack mechanics](https://na.finalfantasyxiv.com/jobguide/redmage/).
+- [Official Machinist Overheated stack mechanics](https://na.finalfantasyxiv.com/jobguide/machinist/).
