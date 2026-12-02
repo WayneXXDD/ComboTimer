@@ -1,0 +1,95 @@
+name: Prepare and publish compact scale interface
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: combo-timer-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply reviewed UI source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Run-Git {
+            & git.exe @args
+            if ($LASTEXITCODE -ne 0) { throw 'Git operation failed.' }
+          }
+          if ($env:GITHUB_REPOSITORY -cne 'WayneXXDD/ComboTimer' -or $env:GITHUB_REF -cne 'refs/heads/main') { throw 'Unexpected repository/ref.' }
+          $parent = git.exe rev-parse HEAD^
+          if ($LASTEXITCODE -ne 0 -or $parent -cne 'a86129ed9cb069cdf9927fe7c2c95ac7bf07b88a') { throw 'Source changed; review again before applying.' }
+          Run-Git config core.autocrlf false
+          Run-Git restore --source=2189efe386f0c844a6eaa01b42511453aaba14a6 --staged --worktree -- .
+          $plan = @'
+          [{"path":"src/SettingsUi.cs","sha":"7522dcd54311a9492174c3b54e004f6e20249af9"},{"path":"src/ObjectScaleUi.cs","sha":"19436b933604c259394ed113377a97893ea5cab2"},{"path":"src/WayneComboTimer.csproj","sha":"c288c87d6056d449b010c6905d34d610902daf76"},{"path":"WayneComboTimer.json","sha":"89bd65c17002f04e4432256bc1a89b906e3c9a30"},{"path":".github/scripts/Package-Plugin.ps1","sha":"ef72bf0f59767091083a286b131eb7c122bcf503"},{"path":".github/workflows/build.yml","sha":"b62246c420f8f252e5448171562cb4ad170f6a89"},{"path":"README.md","sha":"9b5c08cc4078307363b8d98c7cda788d6044c539"}]
+          '@ | ConvertFrom-Json
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json'; 'X-GitHub-Api-Version' = '2022-11-28' }
+          foreach ($item in $plan) {
+            $blob = Invoke-RestMethod "https://api.github.com/repos/WayneXXDD/ComboTimer/git/blobs/$($item.sha)" -Headers $headers
+            if ($blob.sha -cne $item.sha -or $blob.encoding -cne 'base64') { throw 'Blob verification failed.' }
+            $path = Join-Path $PWD $item.path
+            [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($path)) | Out-Null
+            [IO.File]::WriteAllBytes($path, [Convert]::FromBase64String($blob.content))
+            Run-Git add -- $item.path
+          }
+          $tree = git.exe write-tree
+          if ($LASTEXITCODE -ne 0 -or $tree -cne '080743173b79ca4c45b40c0a77a66faf0bc97a2d') { throw 'Reviewed source tree mismatch.' }
+          Run-Git restore "--source=$env:GITHUB_SHA" --staged --worktree -- .github/workflows/prepare-scale-table-ui.yml
+          Run-Git config user.name 'github-actions[bot]'
+          Run-Git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          Run-Git commit -m 'Improve settings font coverage and compact Object Scale table'
+          Run-Git push origin HEAD:main
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Inspect Global combo data
+        run: |
+          $revision = '5d45773d35a859bf2ea25c20616554cb508bc5ae'
+          $actionsPath = Join-Path $env:RUNNER_TEMP 'Action.csv'
+          $categoriesPath = Join-Path $env:RUNNER_TEMP 'ClassJobCategory.csv'
+          $replacePath = Join-Path $env:RUNNER_TEMP 'ReplaceAction.csv'
+          Invoke-WebRequest "https://raw.githubusercontent.com/xivapi/ffxiv-datamining/$revision/csv/en/Action.csv" -OutFile $actionsPath
+          Invoke-WebRequest "https://raw.githubusercontent.com/xivapi/ffxiv-datamining/$revision/csv/en/ClassJobCategory.csv" -OutFile $categoriesPath
+          Invoke-WebRequest "https://raw.githubusercontent.com/xivapi/ffxiv-datamining/$revision/csv/en/ReplaceAction.csv" -OutFile $replacePath
+          Invoke-WebRequest "https://raw.githubusercontent.com/xivapi/ffxiv-datamining/$revision/csv/en/Trait.csv" -OutFile (Join-Path $env:RUNNER_TEMP 'Trait.csv')
+          python .github/scripts/Export-ComboData.py $actionsPath $categoriesPath (Join-Path $env:RUNNER_TEMP 'ComboActions.json')
+          if ($LASTEXITCODE -ne 0) { throw 'Action data export failed.' }
+      - name: Check original rules, migration and improvements
+        run: |
+          dotnet run --project tests/ViperStarterChecks.csproj --configuration Release -- (Join-Path $env:RUNNER_TEMP 'ComboActions.json') (Join-Path $env:RUNNER_TEMP 'ReplaceAction.csv') (Join-Path $env:RUNNER_TEMP 'Trait.csv')
+          if ($LASTEXITCODE -ne 0) { throw 'Regression checks failed.' }
+          git diff --exit-code d30419b4adc3a28fafed3e7b811e730aeb70fe46 -- src/TimerLogic.cs src/ViperStarter.cs src/ComboActions.cs src/SourceConflictGuard.cs assets LICENSE THIRD-PARTY-NOTICES.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Original combo rules, conflict handling or assets changed.' }
+      - name: Verify Object Scale rules, restoration and overhead height
+        run: |
+          dotnet run --project scale-tests/ObjectScaleChecks.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { throw 'Object Scale checks failed.' }
+      - name: Build against Dalamud API 15
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'dalamud'
+          $zip = Join-Path $env:RUNNER_TEMP 'dalamud.zip'
+          Invoke-WebRequest 'https://goatcorp.github.io/dalamud-distrib/latest.zip' -OutFile $zip
+          Expand-Archive -LiteralPath $zip -DestinationPath $dir
+          if ([Reflection.AssemblyName]::GetAssemblyName((Join-Path $dir 'Dalamud.dll')).Version.Major -ne 15) { throw 'Expected Dalamud API 15.' }
+          dotnet build src/WayneComboTimer.csproj -c Release "-p:DalamudDir=$dir" -o build
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
+      - name: Verify installable package
+        run: ./.github/scripts/Package-Plugin.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NexusHUD-1.5.2.0
+          path: artifacts/*
+          if-no-files-found: error
+      - name: Publish verified package
+        if: github.ref == 'refs/heads/main'
+        run: ./.github/scripts/Publish-Plugin.ps1
