@@ -5,50 +5,42 @@ namespace WayneComboTimer;
 
 internal sealed class ComboPlacementFrame
 {
-    private bool visible;
     private bool mouseHeld;
-    private Vector2 lastPosition, lastTarget, lastSize;
 
-    internal void Reset() { visible = mouseHeld = false; }
+    internal void Reset() => mouseHeld = false;
 
-    // Only actual mouse-driven movement is returned. HUD rebuilds, scale changes and programmatic
-    // placement never write back into the saved offsets.
-    internal bool Draw(string title, ref bool unlocked, Vector2 contentMin, Vector2 contentMax, PlacementDragOwner owner, int frameId, out Vector2 delta)
+    // The transparent hit area follows the visible HUD. Only an owned mouse drag writes a delta;
+    // HUD rebuilds, scale changes and programmatic placement never write into saved offsets.
+    internal bool Draw(string id, bool unlocked, Vector2 contentMin, Vector2 contentMax,
+        PlacementDragOwner owner, int frameId, out Vector2 delta, bool outline = false)
     {
         delta = Vector2.Zero;
         if (!unlocked || !ComboHintLayout.Finite(contentMin) || !ComboHintLayout.Finite(contentMax))
         { Reset(); owner.Release(frameId); return false; }
-        var padding = ImGui.GetStyle().WindowPadding;
-        float titleHeight = ImGui.GetFrameHeight();
-        var content = Vector2.Max(contentMax - contentMin, Vector2.One);
-        var target = contentMin - padding - new Vector2(0, titleHeight);
-        var size = content + padding * 2 + new Vector2(0, titleHeight);
-        size.X = Math.Max(size.X, ImGui.GetFontSize() * 12);
-        bool held = owner.Owns(frameId) && mouseHeld && ImGui.IsMouseDown(ImGuiMouseButton.Left);
-        bool rebase = !visible || (!held && (target != lastTarget || size != lastSize));
-        if (rebase) ImGui.SetNextWindowPos(target, ImGuiCond.Always);
+        var size = Vector2.Max(contentMax - contentMin, Vector2.One);
+        ImGui.SetNextWindowPos(contentMin, ImGuiCond.Always);
         ImGui.SetNextWindowSize(size, ImGuiCond.Always);
-        var flags = ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoResize |
-            ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse |
-            ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoBackground;
-        if (!owner.AllowsMove(frameId)) flags |= ImGuiWindowFlags.NoMove;
-        ImGui.Begin(title, ref unlocked, flags);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowMinSize, Vector2.Zero);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
+        var flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoSavedSettings |
+            ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoScrollWithMouse |
+            ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoNav;
+        ImGui.Begin(id, flags);
         try
         {
-            var actual = ImGui.GetWindowPos();
-            owner.Claim(frameId, ImGui.IsMouseClicked(ImGuiMouseButton.Left), ImGui.IsWindowHovered());
-            bool mouse = owner.Owns(frameId) && ImGui.IsWindowFocused() && ImGui.IsMouseDown(ImGuiMouseButton.Left);
-            if (visible && !rebase && mouse && unlocked) delta = actual - lastPosition;
-            lastPosition = actual; lastTarget = target; lastSize = size; mouseHeld = mouse;
-            visible = unlocked;
-            var draw = ImGui.GetWindowDrawList();
-            draw.AddRect(actual + new Vector2(0, titleHeight), actual + ImGui.GetWindowSize(),
-                ImGui.GetColorU32(ImGuiCol.PlotHistogram), 2);
-            ImGui.Dummy(content);
-            if (ImGui.IsWindowHovered()) ImGui.SetTooltip("Drag the title bar. X locks the position.");
+            ImGui.SetCursorPos(Vector2.Zero);
+            ImGui.InvisibleButton("##drag", size);
+            owner.Claim(frameId, ImGui.IsMouseClicked(ImGuiMouseButton.Left), ImGui.IsItemHovered());
+            bool active = owner.Owns(frameId) && ImGui.IsItemActive() && ImGui.IsMouseDown(ImGuiMouseButton.Left);
+            // Ignore activation: its MouseDelta may include travel from before the initial press.
+            if (active && mouseHeld) delta = ImGui.GetIO().MouseDelta;
+            mouseHeld = active;
+            if (outline)
+                ImGui.GetWindowDrawList().AddRect(contentMin, contentMin + size,
+                    ImGui.GetColorU32(ImGuiCol.PlotHistogram), 2);
         }
-        finally { ImGui.End(); }
-        if (!unlocked) { Reset(); owner.Release(frameId); }
+        finally { ImGui.End(); ImGui.PopStyleVar(3); }
         return delta != Vector2.Zero && ComboHintLayout.Finite(delta);
     }
 }
