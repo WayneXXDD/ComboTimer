@@ -232,7 +232,7 @@ internal sealed class SettingsUi : IDisposable
     private void Combo()
     {
         var next = c.NextCombo;
-        Check("顯示下一階連擊預覽", next.Enabled, v => { next.Enabled = v; if (!v) EditComboIcons = false; });
+        Check("顯示下一段連擊圖示", next.Enabled, v => { next.Enabled = v; if (!v) EditComboIcons = false; });
         if (next.Enabled)
         {
             if (ImGui.Button(EditComboIcons ? "鎖定圖示位置" : "解鎖圖示位置（拖曳定位）"))
@@ -248,7 +248,7 @@ internal sealed class SettingsUi : IDisposable
         }
         ImGui.TextWrapped("解鎖後拖曳定位框的標題列，完成後按框右上角 X 鎖定。沒有正在連擊也能預覽；重新載入插件會自動鎖定。");
         ImGui.TextWrapped("圖示和倒數各自儲存位置；切換圖示開關不會移動倒數。");
-        ImGui.TextWrapped("預覽目前可用招式施放後的下一階；分支或隨機觸發還無法確定時，保留目前可選招式。");
+        ImGui.TextWrapped("依目前連段階段與現有加成／觸發，顯示當前可按的技能；多個有效選項會一起顯示。");
         ImGui.Separator();
         ImGui.TextUnformatted("連段倒數");
         if (ImGui.Button(EditComboCountdown ? "鎖定倒數位置" : "解鎖倒數位置（拖曳定位）"))

@@ -19,10 +19,7 @@ internal enum ComboHighlightState : ulong
 
 internal readonly record struct ComboChainContext(uint NativeAction, bool NativeActive, uint LastGcd,
     bool RecentGcd, bool Area, ComboHighlightState State, byte GunStep = 0, byte ManaStacks = 0,
-    byte Lemure = 0, byte DanceStep = 0, byte Kaeshi = 0, byte DanceIndex = 0,
-    byte DanceNext = 0, byte MeikyoStacks = 0, byte SoulStacks = 0, byte ExecutionerStacks = 0,
-    byte OverheatStacks = 0, byte SwordplayStacks = 0, byte WhiteMana = 0, byte BlackMana = 0,
-    bool ManaKnown = false)
+    byte Lemure = 0, byte DanceStep = 0, byte Kaeshi = 0, byte DanceIndex = 0)
 {
     internal bool Has(ComboHighlightState flag) => (State & flag) != 0;
     internal uint RecentAction => RecentGcd ? LastGcd : 0;

@@ -14,7 +14,16 @@
 
 設定視窗右上角有摺疊／展開按鈕。摺疊後保留標題列，各項功能繼續運作。
 
-## 1.4.3.0
+## 1.4.4.0
+
+- Restored the requested **1.4.2-style current-stage display**. Icons show what can be used now according to the current combo stage and actual enhancement/proc state; they do not forecast an additional stage after the current action.
+- Multiple currently valid choices remain visible. VPR uses the current stage and existing Honed/venom; DNC uses actual proc statuses. No speculative future proc, charge consumption or mana state is used.
+- Removed the after-current forecast implementation/tests and restored the 1.4.2 tracker/status snapshot. The newer fix that requires Viper's venom to match its actual flank/hind branch is retained.
+- Settings checkbox is **顯示下一段連擊圖示** under `/ct` → **Combo Timer**.
+- Countdown timing/font, original Simple Tweaks default, saved icon/countdown frame coordinates, conflict handling and other modules/settings remain unchanged. The numeric version is higher so Dalamud can update an installed 1.4.3.0 normally.
+- See [current-stage behavior and validation](docs/COMBO-ICON-AUDIT.md). Automated tests are not live game verification.
+
+## 1.4.3.0 (forecast withdrawn in 1.4.4.0)
 
 - Corrected the preview horizon for every supported job: LAST action → CURRENT usable action(s) → the stage AFTER CURRENT. The icon is no longer merely a duplicate of today's hotbar state.
 - VPR: while stage 2 is still on the hotbar, an existing matching venom predicts its enhanced stage-3 finisher. With no matching venom and unresolved stage-2 branches, keep the current two choices. Idle without a valid enhancement produces no invented preview.
@@ -24,7 +33,7 @@
 - Settings label: **顯示下一階連擊預覽** under `/ct` → **Combo Timer**. Existing setting switches, countdown logic/font, independent frame coordinates, conflict handling and the other six modules are preserved.
 - See [all-job forecast scope and tests](docs/COMBO-ICON-AUDIT.md). Automated checks do not replace in-game verification.
 
-## 1.4.2.0 (superseded preview horizon)
+## 1.4.2.0 (current-stage behavior restored in 1.4.4.0)
 
 - Corrected next-combo semantics: show the immediate continuation of the current chain, rather than scanning all highlighted spells/weaponskills. Unrelated ready burst skills cannot displace the basic combo.
 - Audited normal single-target/AoE branches, trait upgrades and level sync for all 13 supported jobs and their related base classes.

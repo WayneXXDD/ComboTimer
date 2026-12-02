@@ -97,51 +97,32 @@ internal sealed unsafe class ComboHintTracker
             area = nativeArea;
         ulong hash = 1469598103934665603UL;
         var state = ComboHighlightState.None;
-        byte meikyo = 0, soul = 0, executioner = 0, overheated = 0, swordplay = 0;
         foreach (var status in player.StatusList)
         {
             if (status.StatusId == 0 || !float.IsFinite(status.RemainingTime) || MathF.Abs(status.RemainingTime) <= 0) continue;
             hash = unchecked((hash ^ status.StatusId) * 1099511628211UL);
             hash = unchecked((hash ^ status.Param) * 1099511628211UL);
             state |= ComboHighlightStates.FromStatus(status.StatusId);
-            // Unknown/non-stack parameters remain unknown; the forecast then keeps current choices.
-            byte stacks = status.Param is > 0 and <= 5 ? (byte)status.Param : (byte)0;
-            switch (status.StatusId)
-            {
-                case 1233: meikyo = stacks; break;
-                case 2587: soul = stacks; break;
-                case 3858: executioner = stacks; break;
-                case 2688: overheated = stacks; break;
-                case 3875: swordplay = stacks; break;
-            }
         }
         byte gun = 0, mana = 0, lemure = 0, dance = 0, kaeshi = 0, danceIndex = 0;
-        byte danceNext = 0, white = 0, black = 0;
-        bool manaKnown = false;
         var gauge = JobGaugeManager.Instance();
         if (gauge != null && gauge->CurrentGauge != null && gauge->ClassJobId == currentJob)
         {
             switch (currentJob)
             {
                 case 37: gun = gauge->Gunbreaker.AmmoComboStep; break;
-                case 35:
-                    mana = gauge->RedMage.ManaStacks; white = gauge->RedMage.WhiteMana;
-                    black = gauge->RedMage.BlackMana; manaKnown = white <= 100 && black <= 100; break;
+                case 35: mana = gauge->RedMage.ManaStacks; break;
                 case 39: lemure = gauge->Reaper.LemureShroud; break;
-                case 38:
-                    dance = (byte)gauge->Dancer.CurrentStep; danceIndex = gauge->Dancer.StepIndex;
-                    if (danceIndex < 3) danceNext = gauge->Dancer.DanceSteps[danceIndex + 1];
-                    break;
+                case 38: dance = (byte)gauge->Dancer.CurrentStep; danceIndex = gauge->Dancer.StepIndex; break;
                 case 34: kaeshi = (byte)gauge->Samurai.Kaeshi; break;
             }
         }
         var context = new ComboChainContext(combo.Action, active, history.Last, history.Recent(now),
-            area, state, gun, mana, lemure, dance, kaeshi, danceIndex,
-            danceNext, meikyo, soul, executioner, overheated, swordplay, white, black, manaKnown);
+            area, state, gun, mana, lemure, dance, kaeshi, danceIndex);
         // New chain steps, proc transitions and gauge changes refresh immediately; otherwise at most 20 Hz.
         if (!contextChanged && hash == lastStatusHash && context == lastContext &&
             Stopwatch.GetElapsedTime(lastRefresh).TotalMilliseconds < 50) return hints.AsSpan(0, count);
-        count = catalog!.FillPreview(context, currentJob, player.Level, ids, adjust, highlighted);
+        count = catalog!.FillNext(context, currentJob, player.Level, ids, adjust, highlighted);
         for (int i = 0; i < count; i++)
             if (catalog.TryGet(ids[i], out var info)) hints[i] = new(info.Id, info.Icon);
         lastStatusHash = hash; lastContext = context; lastRefresh = Stopwatch.GetTimestamp();

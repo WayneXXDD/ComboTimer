@@ -22,7 +22,6 @@
     <Compile Include="../src/ComboHintLayout.cs" Link="ComboHintLayout.cs" />
     <Compile Include="../src/ComboHighlightState.cs" Link="ComboHighlightState.cs" />
     <Compile Include="../src/ComboContinuationRules.cs" Link="ComboContinuationRules.cs" />
-    <Compile Include="../src/ComboForecastRules.cs" Link="ComboForecastRules.cs" />
     <Compile Include="../src/ComboGcdHistory.cs" Link="ComboGcdHistory.cs" />
     <Compile Include="../src/ActionReplacementRules.cs" Link="ActionReplacementRules.cs" />
     <Compile Include="../src/PlacementDragOwner.cs" Link="PlacementDragOwner.cs" />
