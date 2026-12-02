@@ -3,7 +3,7 @@
     "Author": "WayneXXDD",
     "Name": "Nexus HUD",
     "InternalName": "WayneComboTimer",
-    "AssemblyVersion": "1.4.4.0",
+    "AssemblyVersion": "1.4.5.0",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
     "IsTestingExclusive": false,
@@ -21,6 +21,6 @@
     "DownloadLinkInstall": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "DownloadLinkUpdate": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "IconUrl": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/main/assets/icon.png",
-    "Changelog": "Restored the 1.4.2-style current-stage combo hints across all supported jobs. Icons show actions currently available from the active combo and existing proc/enhancement state, without forecasting a stage after the current action. Removed the hypothetical future-state/stack/mana projection. Retained the matching Viper venom-branch correction. Countdown timing, font, saved independent frame positions and all other modules/settings are preserved."
+    "Changelog": "Added the shared combo-icon frame: a thin muted-gold rounded border with a translucent background automatically fits the currently visible skill icons. Enable or disable it in /ct > Combo Timer. The positioning preview includes the border. Existing icon anchors, countdown position/font/timing, current-stage hint selection and all other modules remain unchanged."
   }
 ]
