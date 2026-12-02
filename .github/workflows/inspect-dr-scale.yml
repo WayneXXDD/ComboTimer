@@ -54,14 +54,28 @@ jobs:
                   {
                       using var asm = AssemblyDefinition.ReadAssembly(file, new ReaderParameters { ReadingMode = ReadingMode.Deferred });
                       var types = All(asm.MainModule.Types).ToArray();
-                      var selected = types.Where(t => Has(t,"CustomizeGameObject") || t.Name == "ModuleConfig").ToArray();
+                      string[] Names(TypeDefinition t) => t.Properties.Select(p => p.Name)
+                          .Concat(t.Fields.Select(f => Regex.Replace(f.Name, @"^<([^>]+)>k__BackingField$", "$1"))).Distinct().ToArray();
+                      bool ScaleSchema(TypeDefinition t)
+                      {
+                          var names = Names(t);
+                          return names.Contains("CustomizePresets") ||
+                              (names.Contains("Scale") && (names.Contains("Value") || names.Contains("ScaleVFX") || names.Contains("ScaleVfx")));
+                      }
+                      var seeds = types.Where(t => Has(t,"CustomizeGameObject") || t.Name == "ModuleConfig" || ScaleSchema(t) ||
+                          t.Fields.Any(f => f.FieldType.FullName.Contains("UpdateVisualScale") || f.FieldType.FullName.Contains("/SetScale"))).ToList();
+                      foreach (var seed in seeds.ToArray())
+                          for (var parent = seed.DeclaringType; parent != null; parent = parent.DeclaringType)
+                              if (!seeds.Contains(parent)) seeds.Add(parent);
+                      var selected = types.Where(t => seeds.Any(seed => t == seed || t.FullName.StartsWith(seed.FullName + "/"))).Take(100).ToArray();
                       if (selected.Length == 0) continue;
                       var summary = selected.Select(t => new {
-                          name=t.FullName, baseType=t.BaseType?.FullName,
+                          name=t.FullName, baseType=t.BaseType?.FullName, schemaMemberNames=Names(t),
                           fields=t.Fields.Select(f => new {name=f.Name, type=f.FieldType.FullName, constant=f.HasConstant ? f.Constant : null}).ToArray(),
                           properties=t.Properties.Select(p => new {name=p.Name,type=p.PropertyType.FullName}).ToArray(),
                           methods=t.Methods.Where(m => m.HasBody && !Regex.IsMatch(m.Name,@"UI|Draw|Editor|Preview|Export|Import")).Select(m => new {
                               name=m.Name, returns=m.ReturnType.FullName,
+                              ilLength=m.Body.CodeSize, opcodes=m.Body.Instructions.Select(i=>i.OpCode.Name).Take(24).ToArray(),
                               parameters=m.Parameters.Select(p=>new {name=p.Name,type=p.ParameterType.FullName}).ToArray(),
                               calls=m.Body.Instructions.Select(i=>i.Operand).OfType<MethodReference>()
                                   .Select(x=>x.FullName).Where(x=>Regex.IsMatch(x,@"Scale|Height|Radius|Name[Pp]late|NamePlate|Hook|Config|Load|Save|Directory|Json"))
