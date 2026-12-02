@@ -34,8 +34,10 @@ internal static class DisplayRules
 
     internal static string HpLabel(double percentage, uint? current, uint? maximum, EnemyHpSettings settings, bool precise = true)
     {
-        var percent = Math.Clamp(percentage, 0, 100).ToString("F" + (precise ? Math.Clamp(settings.DecimalPlaces, 0, 2) : 0),
-            CultureInfo.InvariantCulture) + "%";
+        var number = Math.Clamp(percentage, 0, 100).ToString("F" + (precise ? Math.Clamp(settings.DecimalPlaces, 0, 2) : 0),
+            CultureInfo.InvariantCulture);
+        // Hide the decimal suffix only at the displayed 100% endpoint.
+        var percent = (number is "100" or "100.0" or "100.00" ? "100" : number) + "%";
         var hp = current?.ToString("N0", CultureInfo.InvariantCulture);
         return settings.DisplayMode switch
         {
