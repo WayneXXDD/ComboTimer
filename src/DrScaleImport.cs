@@ -146,7 +146,7 @@ internal static class DrScaleImport
                 {
                     if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0) continue;
                     string filename = Path.GetFileNameWithoutExtension(path);
-                    string parent = Path.GetFileName(Path.GetDirectoryName(path));
+                    string parent = Path.GetFileName(Path.GetDirectoryName(path)) ?? "";
                     int priority = Array.FindIndex(ModuleNames, n => string.Equals(n, filename, StringComparison.OrdinalIgnoreCase));
                     if (priority < 0 && filename is "Config" or "Configuration")
                         priority = Array.FindIndex(ModuleNames, n => string.Equals(n, parent, StringComparison.OrdinalIgnoreCase));
