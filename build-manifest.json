@@ -3,7 +3,7 @@
     "Author": "WayneXXDD",
     "Name": "Nexus HUD",
     "InternalName": "WayneComboTimer",
-    "AssemblyVersion": "1.4.6.0",
+    "AssemblyVersion": "1.4.7.0",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
     "IsTestingExclusive": false,
@@ -21,6 +21,6 @@
     "DownloadLinkInstall": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "DownloadLinkUpdate": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "IconUrl": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/main/assets/icon.png",
-    "Changelog": "Drag combo icons and countdown directly after unlocking them in /ct. Removed placement title bars, close buttons and hover tooltips. The icon hit area fits the existing shared frame, whose style and padding are unchanged. The countdown shows only a temporary outline during placement. Lock each area from settings; saved positions, icon size, countdown appearance/timing, combo rules and other modules are preserved."
+    "Changelog": "Restored separate upper-right X buttons to lock the combo-icon and countdown regions without title bars. The unlocked countdown uses the same gold rounded frame and padding as the icons, fitted to the native text. Added independent numeric X/Y controls in /ct > Combo Timer, backed by the existing saved positions. The shared icon frame styling, icon size, native countdown font/position/timing, combo rules and other modules are preserved."
   }
 ]
