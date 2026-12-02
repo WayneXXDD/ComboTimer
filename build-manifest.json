@@ -3,7 +3,7 @@
     "Author": "WayneXXDD",
     "Name": "Nexus HUD",
     "InternalName": "WayneComboTimer",
-    "AssemblyVersion": "1.4.2.0",
+    "AssemblyVersion": "1.4.3.0",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
     "IsTestingExclusive": false,
@@ -21,6 +21,6 @@
     "DownloadLinkInstall": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "DownloadLinkUpdate": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "IconUrl": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/main/assets/icon.png",
-    "Changelog": "Next-combo icons now follow the current chain across all 13 supported jobs and related base classes. Unrelated highlighted burst skills no longer replace the next combo step. Dancer uses actual proc state; Viper uses the current stage, Honed and venom to choose its branch. Started follow-up chains use matching previous GCD and live status/gauge validation. Countdown timing, fonts, independent frame positions and other modules are preserved."
+    "Changelog": "Combo icons now forecast the stage AFTER the currently usable action across all 13 supported jobs. Viper uses existing venom to preview stage 3 while stage 2 is still on the hotbar; unresolved stage-2 choices remain visible without guessing. Per-job forecasts account for deterministic transitions, consumed procs/stacks, active gauges and RDM mana costs. Random or unknown future states retain current choices. Countdown rules, font, saved frame positions and other modules are preserved."
   }
 ]
