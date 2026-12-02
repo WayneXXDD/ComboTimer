@@ -101,6 +101,14 @@ internal sealed unsafe class HudText(ITextureProvider textures)
         var size = new Vector2(geometry.Size) * scale;
         var draw = ImGui.GetBackgroundDrawList();
         int count = preview ? 2 : hintCount;
+        if (config.NextCombo.FrameEnabled)
+        {
+            var bounds = IconBounds(geometry, count, true);
+            var min = ComboHintLayout.ToScreen(bounds.Min, root, scale, viewport);
+            var max = ComboHintLayout.ToScreen(bounds.Max, root, scale, viewport);
+            draw.AddRectFilled(min, max, ImGui.GetColorU32(new Vector4(10 / 255f, 12 / 255f, 14 / 255f, .62f)), 6 * scale);
+            draw.AddRect(min, max, ImGui.GetColorU32(new Vector4(189 / 255f, 167 / 255f, 116 / 255f, .85f)), 6 * scale);
+        }
         for (int i = 0; i < count; i++)
         {
             var top = ComboHintLayout.ToScreen(geometry.Icon(i, count), root, scale, viewport);
@@ -115,6 +123,14 @@ internal sealed unsafe class HudText(ITextureProvider textures)
             var texture = textures.GetFromGameIcon(new GameIconLookup(nextHints[i].Icon)).GetWrapOrDefault();
             if (texture != null) draw.AddImage(texture.Handle, top, top + size);
         }
+    }
+
+    // Wrap only the visible icons; their saved anchor and the native countdown stay unchanged.
+    private static (Vector2 Min, Vector2 Max) IconBounds(ComboHintGeometry geometry, int count, bool framed)
+    {
+        var padding = new Vector2(framed ? 6 : 0);
+        return (geometry.Icon(0, count) - padding,
+            geometry.Icon(count - 1, count) + new Vector2(geometry.Size) + padding);
     }
 
     internal void DrawPlacementFrames(AtkUnitBase* addon, Configuration config, bool enabled,
@@ -134,11 +150,11 @@ internal sealed unsafe class HudText(ITextureProvider textures)
         if (!next.Enabled) editIcons = false;
         if (editIcons)
         {
-            var top = ComboHintLayout.ToScreen(geometry.IconTop, root, scale, viewport);
-            var size = new Vector2(geometry.Size,
-                geometry.Rows * geometry.Size + (geometry.Rows - 1) * geometry.Gap) * scale;
+            var bounds = IconBounds(geometry, hintCount == 0 ? 2 : hintCount, next.FrameEnabled);
+            var top = ComboHintLayout.ToScreen(bounds.Min, root, scale, viewport);
+            var bottom = ComboHintLayout.ToScreen(bounds.Max, root, scale, viewport);
             var title = hintCount == 0 ? "Combo Icons (preview)###NexusComboIconsPlacement" : "Combo Icons###NexusComboIconsPlacement";
-            if (iconsFrame.Draw(title, ref editIcons, top, top + size, placementOwner, 1, out var pixels))
+            if (iconsFrame.Draw(title, ref editIcons, top, bottom, placementOwner, 1, out var pixels))
             {
                 var delta = ComboHintLayout.ScreenDrag(pixels, scale);
                 if (delta != Vector2.Zero)
