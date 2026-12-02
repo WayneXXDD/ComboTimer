@@ -44,7 +44,7 @@ internal sealed class ObjectScaleUi(ObjectScaleSettings settings, ObjectScaleCon
         var target = controller.Target();
         bool openRule = false, openImport = false;
         ImGui.BeginDisabled(target is null || settings.Rules.Count >= 256);
-        if (ImGui.Button("+ 從目前目標新增"))
+        if (ImGui.Button("+ 從當前目標新增"))
         {
             var t = target!.Subject;
             editingRule = new ObjectScaleRule
@@ -66,8 +66,14 @@ internal sealed class ObjectScaleUi(ObjectScaleSettings settings, ObjectScaleCon
         ImGui.EndDisabled();
         ImGui.SameLine();
         if (ImGui.Button("匯入 DR 規則")) openImport = true;
-        if (target is null) ImGui.TextDisabled("目前未選取目標.");
-        else ImGui.TextUnformatted($"目前目標: {target.Subject.Name} / Data ID: {target.Subject.DataId}");
+        if (target is null) ImGui.TextDisabled("尚未選取目標.");
+        else
+        {
+            var t = target.Subject;
+            ImGui.TextUnformatted($"當前目標: {t.Name}");
+            ImGui.TextUnformatted($"Data ID: {t.DataId} / Object ID: {t.ObjectId}");
+            ImGui.TextUnformatted($"Model Chara ID: {t.ModelCharaId} / Model Skeleton ID: {t.ModelSkeletonId}");
+        }
 
         ImGui.SetNextItemWidth(260 * scale);
         ImGui.InputTextWithHint("##scale-search", "搜尋備註, 類型或 ID", ref search, 128);
