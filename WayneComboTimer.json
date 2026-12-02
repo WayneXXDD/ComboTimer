@@ -2,7 +2,7 @@
   "Author": "WayneXXDD",
   "Name": "Nexus HUD",
   "InternalName": "WayneComboTimer",
-  "AssemblyVersion": "1.5.2.0",
+  "AssemblyVersion": "1.5.2.1",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "IsTestingExclusive": false,
@@ -20,5 +20,5 @@
   "DownloadLinkInstall": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
   "DownloadLinkUpdate": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
   "IconUrl": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/main/assets/icon.png",
-  "Changelog": "Reworked Object Scale into a compact, searchable rule table with inline controls, per-rule settings and separate import previews. Hold Ctrl while clicking Delete to remove a rule. Added missing font glyph ranges for full-width punctuation and symbols, and simplified Traditional Chinese UI text. Existing mode selection, rules, scale behavior and all other HUD settings are preserved."
+  "Changelog": "EnemyListHP displays 100% without a decimal suffix, including the settings preview and combined percentage/HP mode. Other percentages keep the configured decimal precision. Existing HUD positions, sizes, colors and settings are preserved."
 }
