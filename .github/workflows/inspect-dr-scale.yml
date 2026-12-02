@@ -1,0 +1,86 @@
+name: Inspect DR scale behavior and config schema
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Compare public release metadata without running either plugin
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP 'dr-release-inspection'
+          $probe = Join-Path $env:RUNNER_TEMP 'dr-metadata-probe'
+          New-Item -ItemType Directory -Force $root,$probe | Out-Null
+          foreach ($version in @('2.2.9.0','2.3.0.0')) {
+              $zip = Join-Path $env:RUNNER_TEMP "dr-$version.zip"
+              Invoke-WebRequest "https://github.com/Dalamud-DailyRoutines/DailyRoutines/releases/download/$version/latest.zip" -OutFile $zip
+              Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $root $version)
+          }
+          @'
+          <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup><ItemGroup><PackageReference Include="Mono.Cecil" Version="0.11.6" /></ItemGroup></Project>
+          '@ | Set-Content -Encoding utf8 (Join-Path $probe 'Probe.csproj')
+          @'
+          using Mono.Cecil;
+          using Mono.Cecil.Cil;
+          using System.Text.Json;
+          using System.Text.RegularExpressions;
+          
+          var root = args[0];
+          IEnumerable<TypeDefinition> All(IEnumerable<TypeDefinition> ts)
+          {
+              foreach (var t in ts) { yield return t; foreach (var n in All(t.NestedTypes)) yield return n; }
+          }
+          bool Has(TypeDefinition t, string name) => t.FullName.Contains(name, StringComparison.OrdinalIgnoreCase);
+          bool KeepLiteral(string s) =>
+              Regex.IsMatch(s, @"^(CustomizeGameObject(Scale)?|DailyRoutines|Modules|Configs?|Configuration|\.json|Config\.json)$") ||
+              Regex.IsMatch(s, @"^[0-9A-Fa-f? ]{18,}$");
+          foreach (var folder in Directory.GetDirectories(root))
+          {
+              var version = Path.GetFileName(folder);
+              Console.WriteLine("DR_ZIP " + JsonSerializer.Serialize(new { version,
+                  files = Directory.GetFiles(folder, "*", SearchOption.AllDirectories)
+                      .Select(p => Path.GetRelativePath(folder,p)).Where(p => !p.EndsWith(".pdb")).ToArray() }));
+              foreach (var file in Directory.GetFiles(folder, "*.dll", SearchOption.AllDirectories))
+              {
+                  try
+                  {
+                      using var asm = AssemblyDefinition.ReadAssembly(file, new ReaderParameters { ReadingMode = ReadingMode.Deferred });
+                      var types = All(asm.MainModule.Types).ToArray();
+                      var selected = types.Where(t => Has(t,"CustomizeGameObject") || t.Name == "ModuleConfig").ToArray();
+                      if (selected.Length == 0) continue;
+                      var summary = selected.Select(t => new {
+                          name=t.FullName, baseType=t.BaseType?.FullName,
+                          fields=t.Fields.Select(f => new {name=f.Name, type=f.FieldType.FullName, constant=f.HasConstant ? f.Constant : null}).ToArray(),
+                          properties=t.Properties.Select(p => new {name=p.Name,type=p.PropertyType.FullName}).ToArray(),
+                          methods=t.Methods.Where(m => m.HasBody && !Regex.IsMatch(m.Name,@"UI|Draw|Editor|Preview|Export|Import")).Select(m => new {
+                              name=m.Name, returns=m.ReturnType.FullName,
+                              parameters=m.Parameters.Select(p=>new {name=p.Name,type=p.ParameterType.FullName}).ToArray(),
+                              calls=m.Body.Instructions.Select(i=>i.Operand).OfType<MethodReference>()
+                                  .Select(x=>x.FullName).Where(x=>Regex.IsMatch(x,@"Scale|Height|Radius|Name[Pp]late|NamePlate|Hook|Config|Load|Save|Directory|Json"))
+                                  .Distinct().Take(65).ToArray(),
+                              fields=m.Body.Instructions.Select(i=>i.Operand).OfType<FieldReference>().Select(x=>x.FullName).Distinct().Take(80).ToArray(),
+                              fieldWrites=m.Body.Instructions.Where(i=>i.OpCode==OpCodes.Stfld || i.OpCode==OpCodes.Stsfld)
+                                  .Select(i=>i.Operand is FieldReference f ? f.FullName : i.Operand?.ToString()).Distinct().ToArray(),
+                              literals=m.Body.Instructions.Where(i=>i.OpCode==OpCodes.Ldstr).Select(i=>(string)i.Operand).Where(KeepLiteral).Distinct().ToArray(),
+                              arithmetic=m.Body.Instructions.Where(i=>i.OpCode==OpCodes.Mul || i.OpCode==OpCodes.Add || i.OpCode==OpCodes.Sub || i.OpCode==OpCodes.Div)
+                                  .Select(i=>i.OpCode.Name).ToArray()
+                          }).ToArray()
+                      }).ToArray();
+                      Console.WriteLine("DR_METADATA " + JsonSerializer.Serialize(new {version,file=Path.GetRelativePath(folder,file),assembly=asm.Name.Name,assemblyVersion=asm.Name.Version.ToString(),types=summary}));
+                  }
+                  catch (BadImageFormatException) { }
+                  catch (Exception ex) { Console.WriteLine("DR_READ_ERROR " + JsonSerializer.Serialize(new {version,file=Path.GetRelativePath(folder,file),error=ex.GetType().Name})); }
+              }
+          }
+          
+          '@ | Set-Content -Encoding utf8 (Join-Path $probe 'Program.cs')
+          dotnet run --project (Join-Path $probe 'Probe.csproj') -c Release -- $root
+          if ($LASTEXITCODE -ne 0) { throw 'Metadata inspection failed.' }
