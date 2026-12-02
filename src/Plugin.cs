@@ -362,7 +362,8 @@ public sealed unsafe class Plugin : IDalamudPlugin
                     try { CleanupModule(module); }
                     catch (Exception e) { log.Warning(e, "Could not fully clean up {Module}.", SettingsUi.Names[module]); }
                 }
-                objectScale.Dispose();
+                try { objectScale.Dispose(); }
+                catch (Exception e) { log.Warning(e, "Could not fully clean up Object Scale."); }
                 statistics.Dispose();
             }).GetAwaiter().GetResult();
         }
