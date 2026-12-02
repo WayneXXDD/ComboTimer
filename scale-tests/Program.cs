@@ -45,6 +45,10 @@ foreach (float factor in new[] { .05f, .25f, .5f, 1f, 2f, 5f })
     Check(!lease.Restore(value + Vector3.One, out _), "An external owner's transform is never overwritten during restoration.");
     Check(!lease.Restore(value, out _), "A released lease cannot restore a stale transform.");
 }
+var overflow = new RenderScaleLease();
+var huge = new Vector3(float.MaxValue);
+Check(overflow.Apply(huge, 5) == huge, "Overflow cannot write an infinite transform.");
+Check(overflow.Restore(huge, out var originalHuge) && originalHuge == huge, "Overflow fallback keeps restoration ownership correct.");
 var depth = new RenderScaleLease();
 Check(depth.BeginUpdate() && depth.Updating, "Outer update owns scaling.");
 Check(!depth.BeginUpdate(), "A base-class update nested inside an override does not scale a second time.");
