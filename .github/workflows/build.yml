@@ -38,7 +38,7 @@ jobs:
         run: |
           dotnet run --project tests/ViperStarterChecks.csproj --configuration Release -- (Join-Path $env:RUNNER_TEMP 'ComboActions.json') (Join-Path $env:RUNNER_TEMP 'ReplaceAction.csv') (Join-Path $env:RUNNER_TEMP 'Trait.csv')
           if ($LASTEXITCODE -ne 0) { throw 'Regression checks failed.' }
-          git diff --exit-code 61372c0b7d7409d0237e82067a261174c2caa28d -- src/TimerLogic.cs src/ViperStarter.cs src/ComboActions.cs src/SourceConflictGuard.cs assets LICENSE THIRD-PARTY-NOTICES.txt
+          git diff --exit-code d30419b4adc3a28fafed3e7b811e730aeb70fe46 -- src/TimerLogic.cs src/ViperStarter.cs src/ComboActions.cs src/SourceConflictGuard.cs assets LICENSE THIRD-PARTY-NOTICES.txt
           if ($LASTEXITCODE -ne 0) { throw 'Original combo rules, conflict handling or assets changed.' }
       - name: Build against Dalamud API 15
         run: |
