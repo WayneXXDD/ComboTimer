@@ -3,7 +3,7 @@
     "Author": "WayneXXDD",
     "Name": "Nexus HUD",
     "InternalName": "WayneComboTimer",
-    "AssemblyVersion": "1.4.7.1",
+    "AssemblyVersion": "1.5.0.0",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
     "IsTestingExclusive": false,
@@ -21,6 +21,6 @@
     "DownloadLinkInstall": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "DownloadLinkUpdate": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "IconUrl": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/main/assets/icon.png",
-    "Changelog": "Made both upper-right X lock buttons easier to see and click: minimum 24px size, near-opaque dark background, gold outline, larger opaque white cross with a thicker stroke and a visible hover state. The button stays fully visible even beside a narrow countdown. Shared frames, saved positions, X/Y controls, dragging, countdown appearance/timing, combo rules and other modules are unchanged."
+    "Changelog": "Added optional Object Scale with per-object/name/model rules, visual-only model scaling, matching overhead nameplate/HP height, independent height offset, optional VFX scaling and DR module conflict protection. Disabled by default. Existing seven HUD modules, combo rules, saved positions, sizes and colors are preserved. Native rendering and live FPS still require in-game verification."
   }
 ]

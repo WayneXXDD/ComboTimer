@@ -1,13 +1,16 @@
 {
   "Name": "Nexus HUD",
-  "Version": "1.4.7.1",
-  "SourceCommit": "72ee2921ef4bc08ed1a181bb82c436e8e93f8c3d",
-  "ZipSHA256": "40E4CDCFA7C22927522B37F894433FED464A72B1FDCBD3342459A2C8A881FA4D",
-  "DllSHA256": "2D7D3A28DDD90021978C65FEF11BFCCE1ACCBD1F3FED1891D0464E53EF4EF8C4",
+  "Version": "1.5.0.0",
+  "SourceCommit": "89cc9faf2c13b98f961f6bca021fa0af0d21d687",
+  "ZipSHA256": "1C8A3C27ADCAE43FF2B502442CE7DB5165EF69901130F51BABDEB5F00571A18C",
+  "DllSHA256": "27C3C032036B1BF608E89F06C524C3913083DE74C4E0EF7974833DB898B1727E",
   "OriginalComboRulesUnchanged": true,
   "ConflictGuardUnchanged": true,
   "ExistingWarningProgressDefaultsUnchanged": true,
   "NextComboIconsEnabledByDefault": true,
+  "ObjectScaleDisabledByDefault": true,
+  "ObjectScaleRuleAndHeightChecksPassed": true,
+  "GameplayScaleHeightAndRadiusNotWritten": true,
   "InGameTested": false,
   "GameFpsMeasured": false
 }
