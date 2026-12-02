@@ -3,12 +3,12 @@
     "Author": "WayneXXDD",
     "Name": "Nexus HUD",
     "InternalName": "WayneComboTimer",
-    "AssemblyVersion": "1.5.0.0",
+    "AssemblyVersion": "1.5.1.0",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
     "IsTestingExclusive": false,
     "Punchline": "Combo countdown, enemy information, distance, FPS and ping in one plugin.",
-    "Description": "Seven independently switchable modules: combo timer, enemy-list HP, enemy-list statuses, target distance, personal target-status enlargement, FPS and ping. Existing settings are imported automatically on the first upgrade, including saved Ping window positions. Open /ct for settings.",
+    "Description": "Eight independently switchable features: combo timer, enemy-list HP and statuses, target distance, personal target-status enlargement, FPS, ping and object scaling. Existing settings are preserved. Open /ct for settings.",
     "RepoUrl": "https://github.com/WayneXXDD/ComboTimer",
     "Tags": [
       "UI",
@@ -21,6 +21,6 @@
     "DownloadLinkInstall": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "DownloadLinkUpdate": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "IconUrl": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/main/assets/icon.png",
-    "Changelog": "Added optional Object Scale with per-object/name/model rules, visual-only model scaling, matching overhead nameplate/HP height, independent height offset, optional VFX scaling and DR module conflict protection. Disabled by default. Existing seven HUD modules, combo rules, saved positions, sizes and colors are preserved. Native rendering and live FPS still require in-game verification."
+    "Changelog": "Object Scale now imports DR size rules automatically when empty, with manual JSON/Base64 preview, merge/replace and undo. Added optional legacy DR scale-and-redraw compatibility mode, preserving original hitbox radius. Existing seven HUD modules and settings are unchanged. Native nameplate behavior and FPS need in-game verification."
   }
 ]
