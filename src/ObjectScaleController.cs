@@ -58,13 +58,25 @@ internal sealed unsafe class ObjectScaleController(
         if (targets.Target is ICharacter target && target.Address != 0)
         {
             var p = (Character*)target.Address;
-            snapshot = new(new(target.Name.TextValue, target.DataId, target.GameObjectId,
+            snapshot = new(new(target.Name.TextValue, target.BaseId, target.GameObjectId,
                 p->ModelContainer.ModelCharaId, p->ModelContainer.ModelSkeletonId));
         }
         Volatile.Write(ref preview, snapshot);
     }
 
     internal void Update(ObjectScaleSettings settings)
+    {
+        try { UpdateCore(settings); }
+        catch (Exception error)
+        {
+            Fault(error);
+            try { Stop(); }
+            catch (Exception cleanup) { log.Warning(cleanup, "Object Scale cleanup failed."); }
+            faultPending = false;
+        }
+    }
+
+    private void UpdateCore(ObjectScaleSettings settings)
     {
         if (Volatile.Read(ref previewRequested) != 0 &&
             (lastPreview == 0 || Stopwatch.GetElapsedTime(lastPreview).TotalMilliseconds >= 250))
@@ -154,7 +166,7 @@ internal sealed unsafe class ObjectScaleController(
             var go = &p->GameObject;
             if (go->DrawObject == null || !go->IsReadyToDraw()) continue;
             var subject = new ScaleSubject(rules.Any(r => r.Match == ObjectScaleMatch.Name) ? obj.Name.TextValue : "",
-                obj.DataId, obj.GameObjectId, p->ModelContainer.ModelCharaId, p->ModelContainer.ModelSkeletonId);
+                obj.BaseId, obj.GameObjectId, p->ModelContainer.ModelCharaId, p->ModelContainer.ModelSkeletonId);
             var rule = rules.FirstOrDefault(r => r.Matches(subject));
             if (rule is null) continue;
             var address = (nint)go->VirtualTable->Update;
@@ -216,7 +228,8 @@ internal sealed unsafe class ObjectScaleController(
         {
             e.NaturalVfx = p->VfxScale;
             e.AppliedVfx = e.NaturalVfx * e.Rule.Scale;
-            p->VfxScale = e.AppliedVfx; e.OwnsVfx = true;
+            if (float.IsFinite(e.AppliedVfx))
+            { p->VfxScale = e.AppliedVfx; e.OwnsVfx = true; }
         }
     }
 
