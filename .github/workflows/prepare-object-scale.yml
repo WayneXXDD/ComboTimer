@@ -1,0 +1,92 @@
+name: Prepare and publish Nexus HUD Object Scale
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: combo-timer-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply reviewed Object Scale source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Run-Git([string[]]$Arguments) { & git.exe @Arguments; if ($LASTEXITCODE -ne 0) { throw "Git failed: $($Arguments[0])" } }
+          if ($env:GITHUB_REPOSITORY -cne 'WayneXXDD/ComboTimer' -or $env:GITHUB_REF -cne 'refs/heads/main') { throw 'Unexpected source target.' }
+          if ((git.exe rev-parse 'HEAD^') -cne '1907af5969ad0b705e6721ae8ad89df7350b544c') { throw 'Repository changed since source review.' }
+          Run-Git @('config','core.autocrlf','false')
+          Run-Git @('restore','--source=72ee2921ef4bc08ed1a181bb82c436e8e93f8c3d','--staged','--worktree','--','.')
+          $files = @'
+          [{"path":"src/ObjectScaleRules.cs","sha":"1c3fc952a68dcf32b7056089af3bc518936158f0"},{"path":"src/ObjectScaleController.cs","sha":"cbb603f501e4c68d2c0df9fcace77058caab62aa"},{"path":"src/ObjectScaleUi.cs","sha":"400d4c3c5c80e1dc45467c43f054b98f23afa3bb"},{"path":"src/Plugin.cs","sha":"15307a47369c1af59af07f7cfb062656d9751b9d"},{"path":"src/Configuration.cs","sha":"7634f30f06f8fb0e550fece3da4973cbf6c2b5fa"},{"path":"src/SettingsUi.cs","sha":"7f3ef07737869b1765326ab97a0107915bcc6b93"},{"path":"scale-tests/ObjectScaleChecks.csproj","sha":"f94a55f42fa26303a15a69d78982d74359dee349"},{"path":"scale-tests/Program.cs","sha":"cd87f744b9bfc5cbce6c0f43717e2d5f0740416c"},{"path":"src/WayneComboTimer.csproj","sha":"396f738f1a8166eb1c2ba39ffc87d28b7677351c"},{"path":"WayneComboTimer.json","sha":"470406b10c0491b4c98f7a73756d52154800710f"},{"path":".github/scripts/Package-Plugin.ps1","sha":"9b2b1043cf14ec99f33320d31351189a960bccbc"},{"path":".github/workflows/build.yml","sha":"424bee05fb6ee30cc84e642b3f80614aa3c896dc"},{"path":"README.md","sha":"93de278758d18a80c4645d18ba4692cf11883316"}]
+          '@ | ConvertFrom-Json
+          $root = [IO.Path]::GetFullPath($PWD.Path).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
+          $headers = @{Authorization="Bearer $env:GH_TOKEN"; Accept='application/vnd.github+json'; 'X-GitHub-Api-Version'='2022-11-28'}
+          foreach ($file in $files) {
+              $target = [IO.Path]::GetFullPath((Join-Path $PWD $file.path))
+              if (-not $target.StartsWith($root,[StringComparison]::OrdinalIgnoreCase)) { throw 'Invalid source path.' }
+              $blob = Invoke-RestMethod -Headers $headers -Uri "https://api.github.com/repos/WayneXXDD/ComboTimer/git/blobs/$($file.sha)"
+              if ($blob.sha -cne $file.sha -or $blob.encoding -cne 'base64') { throw 'Unexpected source blob.' }
+              [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target))
+              [IO.File]::WriteAllBytes($target,[Convert]::FromBase64String(($blob.content -replace '\s','')))
+              Run-Git @('add','--',$file.path)
+          }
+          if ((git.exe write-tree) -cne 'ed629526918af19f5238685e4dc98618f6295985') { throw 'Reviewed tree mismatch.' }
+          Run-Git @('restore',"--source=$env:GITHUB_SHA",'--staged','--worktree','--','.github/workflows/prepare-object-scale.yml')
+          Run-Git @('config','user.name','github-actions[bot]')
+          Run-Git @('config','user.email','41898282+github-actions[bot]@users.noreply.github.com')
+          Run-Git @('commit','-m','Add optional Object Scale and synchronized overhead HP height')
+          Run-Git @('push','origin','HEAD:refs/heads/main')
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Inspect Global combo data
+        run: |
+          $revision = '5d45773d35a859bf2ea25c20616554cb508bc5ae'
+          $actionsPath = Join-Path $env:RUNNER_TEMP 'Action.csv'
+          $categoriesPath = Join-Path $env:RUNNER_TEMP 'ClassJobCategory.csv'
+          $replacePath = Join-Path $env:RUNNER_TEMP 'ReplaceAction.csv'
+          Invoke-WebRequest "https://raw.githubusercontent.com/xivapi/ffxiv-datamining/$revision/csv/en/Action.csv" -OutFile $actionsPath
+          Invoke-WebRequest "https://raw.githubusercontent.com/xivapi/ffxiv-datamining/$revision/csv/en/ClassJobCategory.csv" -OutFile $categoriesPath
+          Invoke-WebRequest "https://raw.githubusercontent.com/xivapi/ffxiv-datamining/$revision/csv/en/ReplaceAction.csv" -OutFile $replacePath
+          Invoke-WebRequest "https://raw.githubusercontent.com/xivapi/ffxiv-datamining/$revision/csv/en/Trait.csv" -OutFile (Join-Path $env:RUNNER_TEMP 'Trait.csv')
+          python .github/scripts/Export-ComboData.py $actionsPath $categoriesPath (Join-Path $env:RUNNER_TEMP 'ComboActions.json')
+          if ($LASTEXITCODE -ne 0) { throw 'Action data export failed.' }
+      - name: Check original rules, migration and improvements
+        run: |
+          dotnet run --project tests/ViperStarterChecks.csproj --configuration Release -- (Join-Path $env:RUNNER_TEMP 'ComboActions.json') (Join-Path $env:RUNNER_TEMP 'ReplaceAction.csv') (Join-Path $env:RUNNER_TEMP 'Trait.csv')
+          if ($LASTEXITCODE -ne 0) { throw 'Regression checks failed.' }
+          git diff --exit-code d30419b4adc3a28fafed3e7b811e730aeb70fe46 -- src/TimerLogic.cs src/ViperStarter.cs src/ComboActions.cs src/SourceConflictGuard.cs assets LICENSE THIRD-PARTY-NOTICES.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Original combo rules, conflict handling or assets changed.' }
+      - name: Verify Object Scale rules, restoration and overhead height
+        run: |
+          dotnet run --project scale-tests/ObjectScaleChecks.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { throw 'Object Scale checks failed.' }
+      - name: Build against Dalamud API 15
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'dalamud'
+          $zip = Join-Path $env:RUNNER_TEMP 'dalamud.zip'
+          Invoke-WebRequest 'https://goatcorp.github.io/dalamud-distrib/latest.zip' -OutFile $zip
+          Expand-Archive -LiteralPath $zip -DestinationPath $dir
+          if ([Reflection.AssemblyName]::GetAssemblyName((Join-Path $dir 'Dalamud.dll')).Version.Major -ne 15) { throw 'Expected Dalamud API 15.' }
+          dotnet build src/WayneComboTimer.csproj -c Release "-p:DalamudDir=$dir" -o build
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
+      - name: Verify installable package
+        run: ./.github/scripts/Package-Plugin.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NexusHUD-1.5.0.0
+          path: artifacts/*
+          if-no-files-found: error
+      - name: Publish verified package
+        if: github.ref == 'refs/heads/main'
+        run: ./.github/scripts/Publish-Plugin.ps1
