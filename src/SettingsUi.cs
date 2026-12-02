@@ -16,6 +16,7 @@ internal sealed class SettingsUi : IDisposable
     private readonly Func<int, string?> conflictReason;
     private readonly Action changed;
     private readonly Func<int, string?> runtimeStatus;
+    private readonly ObjectScaleUi objectScale;
     private readonly IFontHandle? font;
     private readonly bool[] importSelection = new bool[7];
     private ImportPreview? importPreview;
@@ -33,9 +34,10 @@ internal sealed class SettingsUi : IDisposable
     internal string PingStatus { get; set; } = "正在取得測量位址…";
 
     internal SettingsUi(IDalamudPluginInterface pi, Configuration config, IPluginLog log,
-        Func<int, string?> conflictReason, Action changed, Func<int, string?> runtimeStatus)
+        Func<int, string?> conflictReason, Action changed, Func<int, string?> runtimeStatus, ObjectScaleUi objectScale)
     {
         this.pi = pi; c = config; this.log = log; this.conflictReason = conflictReason; this.changed = changed; this.runtimeStatus = runtimeStatus;
+        this.objectScale = objectScale;
         var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "msjh.ttc");
         if (File.Exists(path))
         {
@@ -50,7 +52,7 @@ internal sealed class SettingsUi : IDisposable
         }
     }
 
-    internal void Open(int page = 0) { selected = Math.Clamp(page, 0, 6); open = true; }
+    internal void Open(int page = 0) { selected = Math.Clamp(page, 0, 7); open = true; }
 
     internal void Draw()
     {
@@ -112,8 +114,14 @@ internal sealed class SettingsUi : IDisposable
                 ImGui.PopID();
                 ImGui.Spacing();
             }
+            bool scaleEnabled = objectScale.Enabled;
+            ImGui.BeginDisabled(objectScale.Blocked);
+            if (ImGui.Checkbox("##object-scale-enabled", ref scaleEnabled)) objectScale.SetEnabled(scaleEnabled);
+            ImGui.EndDisabled();
+            ImGui.SameLine();
+            if (ImGui.Selectable("Object Scale", selected == 7)) selected = 7;
             ImGui.Spacing();
-            if (ImGui.Button("匯入原設定"))
+            if (selected < Names.Length && ImGui.Button("匯入原設定"))
             {
                 Array.Clear(importSelection);
                 importSelection[selected] = true;
@@ -125,9 +133,9 @@ internal sealed class SettingsUi : IDisposable
             ImGui.BeginChild("settings", new Vector2(0, 0), false);
             try
             {
-            ImGui.TextUnformatted(Names[selected]);
+            ImGui.TextUnformatted(selected == 7 ? "Object Scale" : Names[selected]);
             ImGui.Separator();
-            var selectedConflict = conflictReason(selected);
+            var selectedConflict = selected < Names.Length ? conflictReason(selected) : null;
             if (selectedConflict is not null)
             {
                 ImGui.TextWrapped(selectedConflict);
@@ -135,7 +143,7 @@ internal sealed class SettingsUi : IDisposable
                 if (ImGui.Button("開啟原插件清單")) pi.OpenPluginInstallerTo(searchText: Sources[selected]);
                 ImGui.Separator();
             }
-            var runtime = runtimeStatus(selected);
+            var runtime = selected < Names.Length ? runtimeStatus(selected) : null;
             if (runtime is not null) { ImGui.TextWrapped(runtime); ImGui.Separator(); }
             switch (selected)
             {
@@ -146,6 +154,7 @@ internal sealed class SettingsUi : IDisposable
                 case 4: Float("減益縮放", c.PersonalDebuffs.Scale, v => c.PersonalDebuffs.Scale = v, .5f, 4); break;
                 case 5: Fps(); break;
                 case 6: Ping(); break;
+                case 7: objectScale.Draw(); break;
             }
             ImGui.Spacing();
             ImGui.Separator();

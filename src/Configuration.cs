@@ -19,6 +19,7 @@ public sealed class Configuration : IPluginConfiguration
     public PersonalDebuffSettings PersonalDebuffs { get; set; } = new();
     public DistanceSettings Distance { get; set; } = new();
     public FpsSettings Fps { get; set; } = new();
+    public ObjectScaleSettings ObjectScale { get; set; } = new();
     public PingSettings Ping { get; set; } = new();
     public NextComboSettings NextCombo { get; set; } = new();
     public ComboVisualSettings ComboVisual { get; set; } = new();
@@ -78,6 +79,7 @@ public sealed class Configuration : IPluginConfiguration
     internal void Normalize()
     {
         Modules = NormalizeModules(Modules);
+        ObjectScale ??= new(); ObjectScale.Normalize();
         EnemyHp ??= new(); EnemyDebuffs ??= new(); PersonalDebuffs ??= new();
         Distance ??= new(); Fps ??= new(); Ping ??= new(); ComboVisual ??= new(); NextCombo ??= new();
         ComboHintLayout.InitializePlacement(new Vector2(-45f + OffsetX, 15f + OffsetY), NextCombo);

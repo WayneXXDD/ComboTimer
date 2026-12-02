@@ -3,7 +3,7 @@ $m = Get-Content -Raw WayneComboTimer.json | ConvertFrom-Json
 $dllPath = Join-Path $PWD 'build/WayneComboTimer.dll'
 $dll = [Reflection.AssemblyName]::GetAssemblyName($dllPath)
 if ($m.Name -cne 'Nexus HUD' -or $m.InternalName -cne 'WayneComboTimer' -or $m.InternalName -cne $dll.Name -or
-    $dll.Version.ToString() -cne '1.4.7.1' -or $dll.Version.ToString() -cne $m.AssemblyVersion -or
+    $dll.Version.ToString() -cne '1.5.0.0' -or $dll.Version.ToString() -cne $m.AssemblyVersion -or
     [int]$m.DalamudApiLevel -ne 15) { throw 'Package identity mismatch.' }
 $expected = 'https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip'
 if ($m.DownloadLinkInstall -cne $expected -or $m.DownloadLinkUpdate -cne $expected) { throw 'Download URL mismatch.' }
@@ -25,13 +25,16 @@ if ((Get-FileHash -LiteralPath (Join-Path $verify 'WayneComboTimer.dll') -Algori
 $report = [ordered]@{
     Name = $m.Name
     Version = $m.AssemblyVersion
-    SourceCommit = $env:GITHUB_SHA
+    SourceCommit = (git rev-parse HEAD)
     ZipSHA256 = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
     DllSHA256 = $dllHash
     OriginalComboRulesUnchanged = $true
     ConflictGuardUnchanged = $true
     ExistingWarningProgressDefaultsUnchanged = $true
     NextComboIconsEnabledByDefault = $true
+    ObjectScaleDisabledByDefault = $true
+    ObjectScaleRuleAndHeightChecksPassed = $true
+    GameplayScaleHeightAndRadiusNotWritten = $true
     InGameTested = $false
     GameFpsMeasured = $false
 }

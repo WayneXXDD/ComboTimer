@@ -38,6 +38,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
     private readonly DistanceDisplay distances;
     private readonly StatisticsDisplay statistics;
     private readonly SettingsUi settings;
+    private readonly ObjectScaleController objectScale;
     private readonly Action placementChanged;
     private readonly bool[] originalLoaded = new bool[7];
     private readonly SourceConflictGuard sourceGuard;
@@ -49,7 +50,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
 
     public Plugin(IDalamudPluginInterface pi, IDataManager data, IObjectTable objects, IClientState client,
         ICondition conditions, IGameGui gameGui, IAddonLifecycle lifecycle, IFramework framework,
-        ICommandManager commands, IPluginLog log, ITargetManager targets, IDtrBar dtr, ITextureProvider textures)
+        ICommandManager commands, IPluginLog log, ITargetManager targets, IDtrBar dtr, ITextureProvider textures, IGameInteropProvider interop)
     {
         this.pi = pi; this.objects = objects; this.client = client; this.conditions = conditions;
         gui = gameGui; this.lifecycle = lifecycle; this.framework = framework; this.commands = commands;
@@ -66,7 +67,9 @@ public sealed unsafe class Plugin : IDalamudPlugin
         distances = new(gui, targets, objects);
         var configRoot = pi.ConfigDirectory.Parent?.FullName;
         sourceGuard = new(configRoot is null ? null : Path.Combine(configRoot, "SimpleTweaksPlugin.json"));
-        settings = new(pi, config, log, ConflictReason, MarkChanged, ModuleStatus);
+        objectScale = new(pi, objects, targets, framework, client, conditions, interop, log);
+        settings = new(pi, config, log, ConflictReason, MarkChanged, ModuleStatus,
+            new ObjectScaleUi(config.ObjectScale, objectScale, MarkChanged));
         placementChanged = MarkChanged;
         statistics = new(dtr, pi, settings.Open, MarkChanged);
         CheckSources();
@@ -134,6 +137,13 @@ public sealed unsafe class Plugin : IDalamudPlugin
 
     private void OnFramework(IFramework _)
     {
+        try
+        {
+            objectScale.Update(config.ObjectScale);
+            if (objectScale.Blocked && config.ObjectScale.Enabled)
+            { config.ObjectScale.Enabled = false; MarkChanged(); }
+        }
+        catch (Exception error) { Report(error); }
         try
         {
             if (sourceCheckRequested || Stopwatch.GetElapsedTime(lastSourceCheck).TotalSeconds >= 1)
@@ -352,6 +362,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
                     try { CleanupModule(module); }
                     catch (Exception e) { log.Warning(e, "Could not fully clean up {Module}.", SettingsUi.Names[module]); }
                 }
+                objectScale.Dispose();
                 statistics.Dispose();
             }).GetAwaiter().GetResult();
         }
