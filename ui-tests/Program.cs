@@ -1,0 +1,82 @@
+using System.Text.Json;
+using WayneComboTimer;
+
+int checks = 0;
+void Check(bool condition, string description)
+{
+    checks++;
+    if (!condition) throw new InvalidOperationException(description);
+}
+var original = new UiGeometry(654, 200, 621, 9, 1.25f, .75f);
+var lease = new UiGeometryLease(original);
+var enlarged = lease.Apply(original, new(Width: 754, X: 721));
+Check(lease.Restore(enlarged) == original, "Disable must restore the original width and position.");
+var changedElsewhere = enlarged with { Width = 800, Y = 42, ScaleX = 3, ScaleY = 4 };
+var restored = lease.Restore(changedElsewhere);
+Check(restored.Width == 800 && restored.Y == 42 && restored.ScaleX == 3 && restored.ScaleY == 4,
+    "Cleanup must preserve external changes and fields this module never owned.");
+Check(restored.X == original.X, "An unchanged owned field must still restore independently.");
+var imeLease = new UiGeometryLease(original);
+var scaled = imeLease.Apply(original, new(ScaleX: 2, ScaleY: 2));
+scaled = imeLease.Apply(scaled, new(ScaleX: 3, ScaleY: 3));
+Check(scaled.ScaleX == 3 && scaled.ScaleY == 3, "Editing the scale must use absolute values without compounding.");
+Check(imeLease.Restore(scaled) == original, "Multiple scale edits must retain the initial asymmetric baseline.");
+Check(imeLease.Restore(scaled with { ScaleY = 7 }).ScaleY == 7 &&
+    imeLease.Restore(scaled with { ScaleY = 7 }).ScaleX == original.ScaleX,
+    "Another module's axis must survive while our other axis restores.");
+Check(imeLease.Restore(original) == original, "Already restored values must be harmless.");
+
+foreach (var pair in new (ushort Before, ushort After)[] { (654,754), (640,740), (649,749), (646,746) })
+    Check(DyePreviewLayout.WindowWidth(pair.Before) == pair.After, "Source window width mismatch.");
+Check(DyePreviewLayout.WindowWidth(999) is null, "Unrecognized widths must remain unchanged.");
+Check(DyePreviewLayout.AddonNode(70) == new UiPatch(Y:56), "Preview vertical position mismatch.");
+Check(DyePreviewLayout.AddonNode(71) == new UiPatch(330,550,-6,1), "Preview geometry mismatch.");
+Check(DyePreviewLayout.AddonNode(17) == new UiPatch(Width:386), "Equipment container mismatch.");
+for (uint id = 72; id <= 80; id++)
+    Check(DyePreviewLayout.AddonNode(id) == new UiPatch(X:24+28*(id-72),Y:556), "Gear control placement mismatch.");
+Check(DyePreviewLayout.AddonNode(81) is null && DyePreviewLayout.AddonNode(69) is null, "Other addon nodes must not be moved.");
+Check(DyePreviewLayout.PreviewNode(3) == new UiPatch(330,550) &&
+    DyePreviewLayout.PreviewNode(5) == new UiPatch(330,550) &&
+    DyePreviewLayout.PreviewNode(4) == new UiPatch(322,542), "Preview inner geometry mismatch.");
+
+Check(!new DyePreviewSettings().Enabled && !new ImeSettings().Enabled, "New features must start off.");
+var old = JsonSerializer.Deserialize<Envelope>("{\"ExistingValue\":17,\"Ime\":{\"Scale\":1.7}}")!;
+Check(old.ExistingValue == 17 && old.Ime.Scale == 1.7f && !old.DyePreview.Enabled,
+    "Adding named feature settings must preserve existing fields and settings.");
+Check(ImeConfigImport.ApplyOnce(old.Ime, new[] { 3f }) && old.Ime.Scale == 1.7f,
+    "Automatic source import must not overwrite an existing Nexus scale.");
+var imported = new ImeSettings();
+Check(ImeConfigImport.ApplyOnce(imported, new[] { 2.5f, 2.5f }) && imported.Scale == 2.5f && !imported.Enabled,
+    "A unique source scale must import without enabling the feature.");
+Check(!ImeConfigImport.ApplyOnce(imported, new[] { 4f }) && imported.Scale == 2.5f,
+    "An update must not repeat import over saved settings.");
+var ambiguous = new ImeSettings();
+ImeConfigImport.ApplyOnce(ambiguous, new[] { 2.5f, 3f });
+Check(ambiguous.Scale == 2 && ambiguous.ImportComplete, "Conflicting sources must not be picked arbitrarily.");
+foreach (string json in new[] { "{}", "[]", "null", "{", "{\"Scale\":0}", "{\"Scale\":-1}",
+    "{\"Scale\":11}", "{\"Scale\":1e99}", "{\"Scale\":\"two\"}" })
+    Check(ImeConfigImport.Parse(json) is null, "Invalid source settings must be skipped: " + json);
+Check(ImeConfigImport.Parse("{\"Scale\":2.5,}") == 2.5f, "Source numeric scale must parse.");
+Check(ImeConfigImport.Parse("{\"Scale\":0.1}") == .1f && ImeConfigImport.Parse("{\"Scale\":10}") == 10,
+    "Supported boundary scales must be accepted.");
+Check(ImeConfigImport.Parse(new string(' ',65537)) is null, "Oversized source settings must be rejected.");
+foreach (float value in new[] { float.NaN, float.PositiveInfinity, 0, -.5f, 11 })
+{
+    var settings = new ImeSettings { Scale = value };
+    settings.Normalize();
+    Check(settings.Scale == 2, "Invalid persisted scale must recover to 2x.");
+}
+var saved = JsonSerializer.Deserialize<ImeSettings>(JsonSerializer.Serialize(imported))!;
+Check(saved.ImportComplete && saved.Scale == 2.5f && !saved.Enabled, "Saved import and switch must survive reload.");
+Check(FeatureCategories.All[1].Features.SequenceEqual(new[] {1,2,4,3,10,11}),
+    "New UI features must be appended without changing existing IDs.");
+Check(FeatureCategories.All.SelectMany(c => c.Features).Order().SequenceEqual(Enumerable.Range(0,12)),
+    "Each feature must appear once.");
+
+Console.WriteLine($"PASS: {checks} UI ownership, geometry, migration and source-import checks.");
+internal sealed class Envelope
+{
+    public int ExistingValue { get; set; }
+    public DyePreviewSettings DyePreview { get; set; } = new();
+    public ImeSettings Ime { get; set; } = new();
+}
