@@ -2,8 +2,8 @@ name: Build and publish Nexus HUD
 on:
   workflow_dispatch:
   push:
-    branches: [main, improve/a-c1-c2, fix/enemy-hp-and-window-collapse, feature/next-combo-icons, chore/rename-nexus-hud, feature/draggable-combo-frames, fix/native-highlight-and-independent-drag, fix/contextual-combo-continuations, fix/one-step-ahead-combo-preview, fix/restore-current-combo-hints, feature/shared-combo-frame, feature/direct-hud-drag, feature/placement-lock-and-xy, fix/visible-placement-lock, feature/movement-speed-profiles, feature/speed-chat-feedback]
-    paths: ['src/**', 'tests/**', 'scale-tests/**', 'movement-tests/**', 'assets/**', 'WayneComboTimer.json', 'LICENSE', 'README.md', 'THIRD-PARTY-NOTICES.txt', '.github/**']
+    branches: [main, improve/a-c1-c2, fix/enemy-hp-and-window-collapse, feature/next-combo-icons, chore/rename-nexus-hud, feature/draggable-combo-frames, fix/native-highlight-and-independent-drag, fix/contextual-combo-continuations, fix/one-step-ahead-combo-preview, fix/restore-current-combo-hints, feature/shared-combo-frame, feature/direct-hud-drag, feature/placement-lock-and-xy, fix/visible-placement-lock, feature/movement-speed-profiles, feature/speed-chat-feedback, feature/auto-refocus]
+    paths: ['src/**', 'tests/**', 'scale-tests/**', 'movement-tests/**', 'automation-tests/**', 'assets/**', 'WayneComboTimer.json', 'LICENSE', 'README.md', 'THIRD-PARTY-NOTICES.txt', '.github/**']
 permissions:
   contents: write
 concurrency:
@@ -44,6 +44,10 @@ jobs:
         run: |
           dotnet run --project movement-tests/MovementSpeedChecks.csproj -c Release
           if ($LASTEXITCODE -ne 0) { throw 'Movement Speed checks failed.' }
+      - name: Verify Auto Refocus identity, manual control and lifecycle
+        run: |
+          dotnet run --project automation-tests/AutomationChecks.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { throw 'Auto Refocus checks failed.' }
       - name: Verify Object Scale rules, restoration and overhead height
         run: |
           dotnet run --project scale-tests/ObjectScaleChecks.csproj -c Release
@@ -61,7 +65,7 @@ jobs:
         run: ./.github/scripts/Package-Plugin.ps1
       - uses: actions/upload-artifact@v4
         with:
-          name: NexusHUD-1.6.0.1
+          name: NexusHUD-1.6.1.0
           path: artifacts/*
           if-no-files-found: error
       - name: Publish verified package

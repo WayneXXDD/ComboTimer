@@ -40,6 +40,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
     private readonly SettingsUi settings;
     private readonly ObjectScaleController objectScale;
     private readonly MovementSpeedController movementSpeed;
+    private readonly AutoRefocusController autoRefocus;
     private readonly bool speedCommandRegistered;
     private readonly Action placementChanged;
     private readonly bool[] originalLoaded = new bool[7];
@@ -78,9 +79,11 @@ public sealed unsafe class Plugin : IDalamudPlugin
         objectScale = new(pi, objects, targets, framework, client, conditions, interop, log);
         movementSpeed = new(pi, client, objects, conditions, interop, scanner, log,
             config.MovementSpeed, MarkChanged, message => chat.Print("[Nexus HUD] " + message));
+        autoRefocus = new(pi, client, objects, targets, conditions, interop, log, config.AutoRefocus, MarkChanged);
         settings = new(pi, config, log, ConflictReason, MarkChanged, ModuleStatus,
             new ObjectScaleUi(config.ObjectScale, objectScale, MarkChanged, drDirectory),
-            new MovementSpeedUi(config.MovementSpeed, movementSpeed, MarkChanged));
+            new MovementSpeedUi(config.MovementSpeed, movementSpeed, MarkChanged),
+            new AutoRefocusUi(autoRefocus));
         placementChanged = MarkChanged;
         statistics = new(dtr, pi, settings.Open, MarkChanged);
         CheckSources();
@@ -163,6 +166,8 @@ public sealed unsafe class Plugin : IDalamudPlugin
     private void OnFramework(IFramework _)
     {
         try { movementSpeed.Update(); }
+        catch (Exception error) { Report(error); }
+        try { autoRefocus.Update(); }
         catch (Exception error) { Report(error); }
         try
         {
@@ -394,6 +399,8 @@ public sealed unsafe class Plugin : IDalamudPlugin
                 catch (Exception e) { log.Warning(e, "Could not fully clean up Object Scale."); }
                 try { movementSpeed.Dispose(); }
                 catch (Exception e) { log.Warning(e, "Could not fully clean up Movement Speed."); }
+                try { autoRefocus.Dispose(); }
+                catch (Exception e) { log.Warning(e, "Could not fully clean up Auto Refocus."); }
                 statistics.Dispose();
             }).GetAwaiter().GetResult();
         }

@@ -33,7 +33,7 @@ Movement Speed 位於 Combat 分類，提供獨立開關、預設倍率與戰鬥
 | Combat | Combo Timer、Object Scale、Movement Speed |
 | UI | EnemyListHP、EnemyListDebuffs、BigPlayerDebuffs、Distance |
 | System | FPS Plugin、PingPlugin |
-| Automation | 預留 |
+| Automation | Auto Refocus |
 
 分類只改變排列，原本七項 Modules 編號及各功能位置、顏色和大小設定保留。
 
