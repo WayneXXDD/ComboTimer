@@ -28,7 +28,7 @@ jobs:
         run: |
           import base64, hashlib, json, urllib.request
           from pathlib import Path
-          sha = "e098fa05dc758fb9ee1bbc77468e37e053cd10cc"
+          sha = "97bacaa22086bbc9537f69b0b055035950d47020"
           request = urllib.request.Request(f"https://api.github.com/repos/WayneXXDD/ComboTimer/git/blobs/{sha}", headers={"Accept":"application/vnd.github+json", "User-Agent":"NexusHUD-Builder"})
           with urllib.request.urlopen(request) as response:
               blob = json.load(response)
@@ -66,6 +66,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Regression checks failed.' }
           git diff --exit-code d30419b4adc3a28fafed3e7b811e730aeb70fe46 -- src/TimerLogic.cs src/ViperStarter.cs src/ComboActions.cs src/SourceConflictGuard.cs assets LICENSE THIRD-PARTY-NOTICES.txt
           if ($LASTEXITCODE -ne 0) { throw 'Original combo rules, conflict handling or assets changed.' }
+          git diff --exit-code d5ac0a5a8787f9b4855f2cda028d648437aabcf7 -- src/MovementSpeed* src/AutoRefocus* src/UiEnhancement* README.md
+          if ($LASTEXITCODE -ne 0) { throw 'Previously released four modules or README changed.' }
       - name: Verify movement profiles, commands and lifecycle
         run: |
           dotnet run --project movement-tests/MovementSpeedChecks.csproj -c Release
