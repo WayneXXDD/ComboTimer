@@ -68,9 +68,9 @@ foreach (float value in new[] { float.NaN, float.PositiveInfinity, 0, -.5f, 11 }
 }
 var saved = JsonSerializer.Deserialize<ImeSettings>(JsonSerializer.Serialize(imported))!;
 Check(saved.ImportComplete && saved.Scale == 2.5f && !saved.Enabled, "Saved import and switch must survive reload.");
-Check(FeatureCategories.All[1].Features.SequenceEqual(new[] {1,2,4,3,10,11}),
+Check(FeatureCategories.All[1].Features.SequenceEqual(new[] {1,2,4,3,10,11,15,16}),
     "New UI features must be appended without changing existing IDs.");
-Check(FeatureCategories.All.SelectMany(c => c.Features).Order().SequenceEqual(Enumerable.Range(0,12)),
+Check(FeatureCategories.All.SelectMany(c => c.Features).Order().SequenceEqual(Enumerable.Range(0,17)),
     "Each feature must appear once.");
 
 Console.WriteLine($"PASS: {checks} UI ownership, geometry, migration and source-import checks.");

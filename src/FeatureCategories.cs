@@ -8,8 +8,8 @@ internal static class FeatureCategories
     internal static IReadOnlyList<FeatureCategory> All { get; } =
     [
         new("Combat", [0, 7, 8]),
-        new("UI", [1, 2, 4, 3, 10, 11]),
+        new("UI", [1, 2, 4, 3, 10, 11, 15, 16]),
         new("System", [5, 6]),
-        new("Automation", [9]),
+        new("Automation", [9, 12, 13, 14]),
     ];
 }
