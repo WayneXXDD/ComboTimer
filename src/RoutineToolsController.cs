@@ -99,10 +99,15 @@ internal sealed unsafe class RoutineToolsController : IDisposable
     }
     private void OnPluginsChanged(IActivePluginsChangedEventArgs _)
     { sourceRequested=true; for(int i=0;i<5;i++) Pause(i); }
-    private void OnTerritoryChanged(uint _)
+    private void OnTerritoryChanged(uint territory)
     {
-        // The source cutscene module can act before a local player is drawn during zone introductions.
-        if(cutscene!=null) cutscene.Active=false;
+        // Match OnZoneChanged immediately: zone-introduction playback may occur before the next framework update.
+        if(cutscene!=null)
+        {
+            cutscene.InputAllowed=false;
+            cutscene.Active=Active(2) && RoutineRules.CutsceneZone(settings.Cutscene,territory) &&
+                !(controlHeld && settings.Cutscene.PauseWithControl);
+        }
         RequestRepair();
         Safe(0,()=> { repair.Cancel(); repair.RequestCheck(); });
     }
