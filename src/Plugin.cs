@@ -42,6 +42,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
     private readonly MovementSpeedController movementSpeed;
     private readonly AutoRefocusController autoRefocus;
     private readonly UiEnhancementController uiEnhancements;
+    private readonly RoutineToolsController routines;
     private readonly bool speedCommandRegistered;
     private readonly Action placementChanged;
     private readonly bool[] originalLoaded = new bool[7];
@@ -54,7 +55,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
 
     public Plugin(IDalamudPluginInterface pi, IDataManager data, IObjectTable objects, IClientState client,
         ICondition conditions, IGameGui gameGui, IAddonLifecycle lifecycle, IFramework framework,
-        ICommandManager commands, IPluginLog log, ITargetManager targets, IDtrBar dtr, ITextureProvider textures, IGameInteropProvider interop, ISigScanner scanner, IChatGui chat)
+        ICommandManager commands, IPluginLog log, ITargetManager targets, IDtrBar dtr, ITextureProvider textures, IGameInteropProvider interop, ISigScanner scanner, IChatGui chat, IKeyState keys, IAgentLifecycle agentLifecycle, IDutyState dutyState, IToastGui toast)
     {
         this.pi = pi; this.objects = objects; this.client = client; this.conditions = conditions;
         gui = gameGui; this.lifecycle = lifecycle; this.framework = framework; this.commands = commands;
@@ -83,11 +84,14 @@ public sealed unsafe class Plugin : IDalamudPlugin
         autoRefocus = new(pi, client, objects, targets, conditions, interop, log, config.AutoRefocus, MarkChanged);
         if (ImeConfigImport.ReadOnce(config.Ime, configRoot)) MarkChanged();
         uiEnhancements = new(pi, lifecycle, gui, log, config.DyePreview, config.Ime, MarkChanged);
+        routines = new(pi, data, client, objects, conditions, keys, gui, lifecycle, agentLifecycle, dutyState, interop, scanner,
+            log, chat, toast, config.RoutineTools, MarkChanged, configRoot);
         settings = new(pi, config, log, ConflictReason, MarkChanged, ModuleStatus,
             new ObjectScaleUi(config.ObjectScale, objectScale, MarkChanged, drDirectory),
             new MovementSpeedUi(config.MovementSpeed, movementSpeed, MarkChanged),
             new AutoRefocusUi(autoRefocus),
-            new UiEnhancementUi(uiEnhancements, config.Ime, MarkChanged));
+            new UiEnhancementUi(uiEnhancements, config.Ime, MarkChanged),
+            new RoutineToolsUi(config.RoutineTools, routines, data, MarkChanged));
         placementChanged = MarkChanged;
         statistics = new(dtr, pi, settings.Open, MarkChanged);
         CheckSources();
@@ -174,6 +178,8 @@ public sealed unsafe class Plugin : IDalamudPlugin
         try { autoRefocus.Update(); }
         catch (Exception error) { Report(error); }
         try { uiEnhancements.Update(); }
+        catch (Exception error) { Report(error); }
+        try { routines.Update(); }
         catch (Exception error) { Report(error); }
         try
         {
@@ -409,6 +415,8 @@ public sealed unsafe class Plugin : IDalamudPlugin
                 catch (Exception e) { log.Warning(e, "Could not fully clean up Auto Refocus."); }
                 try { uiEnhancements.Dispose(); }
                 catch (Exception e) { log.Warning(e, "Could not fully clean up UI enhancements."); }
+                try { routines.Dispose(); }
+                catch (Exception e) { log.Warning(e, "Could not fully clean up routine tools."); }
                 statistics.Dispose();
             }).GetAwaiter().GetResult();
         }

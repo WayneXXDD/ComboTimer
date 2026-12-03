@@ -24,6 +24,7 @@ public sealed class Configuration : IPluginConfiguration
     public AutoRefocusSettings AutoRefocus { get; set; } = new();
     public DyePreviewSettings DyePreview { get; set; } = new();
     public ImeSettings Ime { get; set; } = new();
+    public RoutineToolsSettings RoutineTools { get; set; } = new();
     public PingSettings Ping { get; set; } = new();
     public NextComboSettings NextCombo { get; set; } = new();
     public ComboVisualSettings ComboVisual { get; set; } = new();
@@ -87,6 +88,7 @@ public sealed class Configuration : IPluginConfiguration
         MovementSpeed ??= new(); MovementSpeed.Normalize();
         AutoRefocus ??= new();
         DyePreview ??= new(); Ime ??= new(); Ime.Normalize();
+        RoutineTools ??= new(); RoutineTools.Normalize();
         EnemyHp ??= new(); EnemyDebuffs ??= new(); PersonalDebuffs ??= new();
         Distance ??= new(); Fps ??= new(); Ping ??= new(); ComboVisual ??= new(); NextCombo ??= new();
         ComboHintLayout.InitializePlacement(new Vector2(-45f + OffsetX, 15f + OffsetY), NextCombo);
