@@ -14,6 +14,9 @@ internal sealed class MovementSpeedUi(
     internal void Draw()
     {
         ImGui.TextWrapped(controller.Status);
+        bool notify = settings.NotifyChat;
+        if (ImGui.Checkbox("聊天框提示移速變更", ref notify))
+        { settings.NotifyChat = notify; changed(); }
         ImGui.Spacing();
         float normal = settings.DefaultMultiplier;
         float combat = settings.CombatMultiplier;

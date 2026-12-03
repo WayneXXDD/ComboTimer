@@ -5,6 +5,7 @@ namespace WayneComboTimer;
 public sealed class MovementSpeedSettings
 {
     public bool Enabled { get; set; }
+    public bool NotifyChat { get; set; } = true;
     public float DefaultMultiplier { get; set; } = 1f;
     public float CombatMultiplier { get; set; } = 1f;
 
