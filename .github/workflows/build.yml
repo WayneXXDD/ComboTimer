@@ -28,7 +28,7 @@ jobs:
         run: |
           import base64, hashlib, json, urllib.request
           from pathlib import Path
-          sha = "9fde461af2e0cc033972751e033c008b66b68d8b"
+          sha = "93b1222c7252afec621f4deb91b693a0c955ab98"
           request = urllib.request.Request(f"https://api.github.com/repos/WayneXXDD/ComboTimer/git/blobs/{sha}", headers={"Accept":"application/vnd.github+json", "User-Agent":"NexusHUD-Builder"})
           with urllib.request.urlopen(request) as response:
               blob = json.load(response)
@@ -37,7 +37,7 @@ jobs:
           if digest != sha:
               raise RuntimeError("Source payload integrity check failed.")
           files = json.loads(payload)
-          allowed = ["src/RoutineToolsRules.cs","src/RepairAutomation.cs","src/PartyFinderPageHook.cs","src/RoutineToolsController.cs","src/RoutineToolsUi.cs","src/Configuration.cs","src/FeatureCategories.cs","src/SettingsUi.cs","src/Plugin.cs","movement-tests/Program.cs","ui-tests/Program.cs","src/WayneComboTimer.csproj",".github/scripts/Package-Plugin.ps1","WayneComboTimer.json","routines-tests/RoutineChecks.csproj","routines-tests/Program.cs","docs/ROUTINE-TOOLS.md"]
+          allowed = ["src/RoutineToolsRules.cs","src/RepairAutomation.cs","src/PartyFinderPageHook.cs","src/RoutineToolsController.cs","src/RoutineToolsUi.cs","src/Configuration.cs","src/FeatureCategories.cs","src/SettingsUi.cs","src/Plugin.cs","movement-tests/Program.cs","ui-tests/Program.cs","src/WayneComboTimer.csproj",".github/scripts/Package-Plugin.ps1","WayneComboTimer.json","routines-tests/RoutineChecks.csproj","routines-tests/Program.cs","docs/ROUTINE-TOOLS.md","src/RoutineSignatures.cs","src/RoutineHookLifetime.cs","src/RoutineNativeSupport.cs","src/TalkSkipNative.cs","src/CutsceneSkipNative.cs","src/NoUiFadeNative.cs","src/RepairNative.cs"]
           if set(files) != set(allowed):
               raise RuntimeError("Unexpected source path.")
           root = Path.cwd().resolve()
@@ -102,8 +102,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Native UI route lifetime checks failed.' }
       - name: Commit verified routine-tool sources
         run: |
-          git add -- 'src/RoutineToolsRules.cs' 'src/RepairAutomation.cs' 'src/PartyFinderPageHook.cs' 'src/RoutineToolsController.cs' 'src/RoutineToolsUi.cs' 'src/Configuration.cs' 'src/FeatureCategories.cs' 'src/SettingsUi.cs' 'src/Plugin.cs' 'movement-tests/Program.cs' 'ui-tests/Program.cs' 'src/WayneComboTimer.csproj' '.github/scripts/Package-Plugin.ps1' 'WayneComboTimer.json' 'routines-tests/RoutineChecks.csproj' 'routines-tests/Program.cs' 'docs/ROUTINE-TOOLS.md'
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Add five opt-in routine tools with import, cancellation and restoration"
+          git add -- 'src/RoutineToolsRules.cs' 'src/RepairAutomation.cs' 'src/PartyFinderPageHook.cs' 'src/RoutineToolsController.cs' 'src/RoutineToolsUi.cs' 'src/Configuration.cs' 'src/FeatureCategories.cs' 'src/SettingsUi.cs' 'src/Plugin.cs' 'movement-tests/Program.cs' 'ui-tests/Program.cs' 'src/WayneComboTimer.csproj' '.github/scripts/Package-Plugin.ps1' 'WayneComboTimer.json' 'routines-tests/RoutineChecks.csproj' 'routines-tests/Program.cs' 'docs/ROUTINE-TOOLS.md' 'src/RoutineSignatures.cs' 'src/RoutineHookLifetime.cs' 'src/RoutineNativeSupport.cs' 'src/TalkSkipNative.cs' 'src/CutsceneSkipNative.cs' 'src/NoUiFadeNative.cs' 'src/RepairNative.cs'
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Port complete DR/FDR behavior for five routine tools"
           if ($LASTEXITCODE -ne 0) { throw 'Source commit failed.' }
           git push origin HEAD:feature/five-routine-tools
           if ($LASTEXITCODE -ne 0) { throw 'Source push failed.' }
