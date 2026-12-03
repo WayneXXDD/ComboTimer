@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../src/MovementSpeedRules.cs" Link="MovementSpeedRules.cs" />
+    <Compile Include="../src/MovementSpeedCore.cs" Link="MovementSpeedCore.cs" />
+    <Compile Include="../src/FeatureCategories.cs" Link="FeatureCategories.cs" />
+  </ItemGroup>
+</Project>
