@@ -28,7 +28,7 @@ jobs:
         run: |
           import base64, hashlib, json, urllib.request
           from pathlib import Path
-          sha = "97bacaa22086bbc9537f69b0b055035950d47020"
+          sha = "172ebed6e4607293d6543e7ee387181ade2e7db4"
           request = urllib.request.Request(f"https://api.github.com/repos/WayneXXDD/ComboTimer/git/blobs/{sha}", headers={"Accept":"application/vnd.github+json", "User-Agent":"NexusHUD-Builder"})
           with urllib.request.urlopen(request) as response:
               blob = json.load(response)
