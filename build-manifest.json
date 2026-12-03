@@ -3,12 +3,12 @@
     "Author": "WayneXXDD",
     "Name": "Nexus HUD",
     "InternalName": "WayneComboTimer",
-    "AssemblyVersion": "1.6.1.0",
+    "AssemblyVersion": "1.6.2.0",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
     "IsTestingExclusive": false,
     "Punchline": "Combat, UI and automation tools with independent switches.",
-    "Description": "Ten independently switchable features, grouped into Combat, UI, System and Automation. Auto Refocus restores the same remembered focus target inside duties and respects manual changes. Existing HUD and movement speed settings are preserved. Open /ct for settings.",
+    "Description": "Twelve independently switchable features grouped into Combat, UI, System and Automation. Larger Dye Preview and Larger IME include restoration and DR/FDR conflict protection. Existing HUD, movement and focus settings are preserved. Open /ct for settings.",
     "RepoUrl": "https://github.com/WayneXXDD/ComboTimer",
     "Tags": [
       "UI",
@@ -22,6 +22,6 @@
     "DownloadLinkInstall": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "DownloadLinkUpdate": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "IconUrl": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/main/assets/icon.png",
-    "Changelog": "Added Auto Refocus under Automation. Remembers your focus target inside duties and restores the same returning object, while respecting manual clear/change operations. Clears memory on territory change, logout or disable. Includes DR/FDR conflict protection and bounded polling. The new feature defaults to off; existing settings and Movement Speed behavior are preserved."
+    "Changelog": "Added Larger Dye Preview and Larger IME under UI. Both default to off and restore owned geometry on disable/unload. IME uses the active game text input without a custom native hook, with a configurable scale and one-time DR/FDR scale import. Source conflict protection is included. Existing feature settings are preserved."
   }
 ]
