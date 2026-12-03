@@ -1,9 +1,9 @@
 {
   "Name": "Nexus HUD",
-  "Version": "1.5.2.1",
-  "SourceCommit": "cb28f06418e33f655310387cf798dca57cae6b18",
-  "ZipSHA256": "8281842C5151BB902ED8127CD40A0B51113F0AE1BAC10E9B3B751BAB82CFD786",
-  "DllSHA256": "CC020E65F8604B724088FC2B680C3E1FDD43A5AB8C3094CE3E5AFBA4C90F18A3",
+  "Version": "1.6.0.0",
+  "SourceCommit": "ecfb63ede6951f7d4bd213c3e1b369fa36100b95",
+  "ZipSHA256": "B304A290B93F44E305464EBB3B1057522848020DD5076AB7F7C7909942127DBF",
+  "DllSHA256": "DD142AEFC8BBFB5ABD12FB09C393237A4A6EADD37F8FFA666980AC372040A61B",
   "OriginalComboRulesUnchanged": true,
   "ConflictGuardUnchanged": true,
   "ExistingWarningProgressDefaultsUnchanged": true,
@@ -14,6 +14,10 @@
   "RadiusCustomizationNotIncluded": true,
   "LegacyOriginalHitboxRadiusPreserved": true,
   "DrRuleImportChecksPassed": true,
+  "MovementSpeedDisabledByDefault": true,
+  "MovementSpeedProfilesAndCommandsChecked": true,
+  "MovementSpeedNativeDelegateMatchesFdr": true,
+  "MovementSpeedTemporaryOverrideClearsOnTerritoryChange": true,
   "InGameTested": false,
   "GameFpsMeasured": false
 }
