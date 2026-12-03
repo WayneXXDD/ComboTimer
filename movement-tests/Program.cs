@@ -179,7 +179,7 @@ Check(categories.SelectMany(c => c.Features).Order().SequenceEqual(Enumerable.Ra
     "Every feature must appear exactly once with original stable IDs.");
 
 Console.WriteLine($"PASS: {checks} movement speed profile, macro, lifecycle and category checks.");
-Console.WriteLine("Native ABI is checked by the API 15 build; in-game validation is still required.");
+Console.WriteLine("The delegate matches statically inspected FDR source. API 15 compilation checks managed references; native runtime validation still requires the game.");
 
 internal sealed class FakeHook(Func<float, float> transform) : IMovementSpeedHook
 {
