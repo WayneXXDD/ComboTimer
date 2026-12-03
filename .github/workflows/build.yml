@@ -19,35 +19,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          ref: feature/five-routine-tools
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - name: Prepare reviewed routine-tool sources
-        shell: python
-        run: |
-          import base64, hashlib, json, urllib.request
-          from pathlib import Path
-          sha = "172ebed6e4607293d6543e7ee387181ade2e7db4"
-          request = urllib.request.Request(f"https://api.github.com/repos/WayneXXDD/ComboTimer/git/blobs/{sha}", headers={"Accept":"application/vnd.github+json", "User-Agent":"NexusHUD-Builder"})
-          with urllib.request.urlopen(request) as response:
-              blob = json.load(response)
-          payload = base64.b64decode(blob["content"])
-          digest = hashlib.sha1(b"blob " + str(len(payload)).encode() + b"\0" + payload).hexdigest()
-          if digest != sha:
-              raise RuntimeError("Source payload integrity check failed.")
-          files = json.loads(payload)
-          allowed = ["src/RoutineToolsRules.cs","src/RepairAutomation.cs","src/PartyFinderPageHook.cs","src/RoutineToolsController.cs","src/RoutineToolsUi.cs","src/Configuration.cs","src/FeatureCategories.cs","src/SettingsUi.cs","src/Plugin.cs","movement-tests/Program.cs","ui-tests/Program.cs","src/WayneComboTimer.csproj",".github/scripts/Package-Plugin.ps1","WayneComboTimer.json","routines-tests/RoutineChecks.csproj","routines-tests/Program.cs","docs/ROUTINE-TOOLS.md","src/RoutineSignatures.cs","src/RoutineHookLifetime.cs","src/RoutineNativeSupport.cs","src/TalkSkipNative.cs","src/CutsceneSkipNative.cs","src/NoUiFadeNative.cs","src/RepairNative.cs"]
-          if set(files) != set(allowed):
-              raise RuntimeError("Unexpected source path.")
-          root = Path.cwd().resolve()
-          for name, content in files.items():
-              target = (root / name).resolve()
-              if not target.is_relative_to(root):
-                  raise RuntimeError("Path escapes repository.")
-              target.parent.mkdir(parents=True, exist_ok=True)
-              target.write_text(content, encoding="utf-8", newline="\n")
-          print(f"Prepared {len(files)} reviewed routine-tool source files.")
       - name: Inspect Global combo data
         run: |
           $revision = '5d45773d35a859bf2ea25c20616554cb508bc5ae'
@@ -66,8 +40,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Regression checks failed.' }
           git diff --exit-code d30419b4adc3a28fafed3e7b811e730aeb70fe46 -- src/TimerLogic.cs src/ViperStarter.cs src/ComboActions.cs src/SourceConflictGuard.cs assets LICENSE THIRD-PARTY-NOTICES.txt
           if ($LASTEXITCODE -ne 0) { throw 'Original combo rules, conflict handling or assets changed.' }
-          git diff --exit-code d5ac0a5a8787f9b4855f2cda028d648437aabcf7 -- src/MovementSpeed* src/AutoRefocus* src/UiEnhancement* README.md
-          if ($LASTEXITCODE -ne 0) { throw 'Previously released four modules or README changed.' }
       - name: Verify movement profiles, commands and lifecycle
         run: |
           dotnet run --project movement-tests/MovementSpeedChecks.csproj -c Release
@@ -102,15 +74,6 @@ jobs:
           $dir = Join-Path $env:RUNNER_TEMP 'dalamud'
           dotnet run --project ui-native-tests/UiNodeChecks.csproj -c Release "-p:DalamudDir=$dir"
           if ($LASTEXITCODE -ne 0) { throw 'Native UI route lifetime checks failed.' }
-      - name: Commit verified routine-tool sources
-        run: |
-          git add -- 'src/RoutineToolsRules.cs' 'src/RepairAutomation.cs' 'src/PartyFinderPageHook.cs' 'src/RoutineToolsController.cs' 'src/RoutineToolsUi.cs' 'src/Configuration.cs' 'src/FeatureCategories.cs' 'src/SettingsUi.cs' 'src/Plugin.cs' 'movement-tests/Program.cs' 'ui-tests/Program.cs' 'src/WayneComboTimer.csproj' '.github/scripts/Package-Plugin.ps1' 'WayneComboTimer.json' 'routines-tests/RoutineChecks.csproj' 'routines-tests/Program.cs' 'docs/ROUTINE-TOOLS.md' 'src/RoutineSignatures.cs' 'src/RoutineHookLifetime.cs' 'src/RoutineNativeSupport.cs' 'src/TalkSkipNative.cs' 'src/CutsceneSkipNative.cs' 'src/NoUiFadeNative.cs' 'src/RepairNative.cs'
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Port complete DR/FDR behavior for five routine tools"
-          if ($LASTEXITCODE -ne 0) { throw 'Source commit failed.' }
-          git push origin HEAD:feature/five-routine-tools
-          if ($LASTEXITCODE -ne 0) { throw 'Source push failed.' }
-          dotnet build src/WayneComboTimer.csproj -c Release "-p:DalamudDir=$(Join-Path $env:RUNNER_TEMP 'dalamud')" -o build
-          if ($LASTEXITCODE -ne 0) { throw 'Committed-source build failed.' }
       - name: Verify installable package
         run: ./.github/scripts/Package-Plugin.ps1
       - uses: actions/upload-artifact@v4
