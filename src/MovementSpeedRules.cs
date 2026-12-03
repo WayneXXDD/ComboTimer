@@ -8,11 +8,13 @@ public sealed class MovementSpeedSettings
     public bool NotifyChat { get; set; } = true;
     public float DefaultMultiplier { get; set; } = 1f;
     public float CombatMultiplier { get; set; } = 1f;
+    public float DutyMultiplier { get; set; } = 1f;
 
     public void Normalize()
     {
         DefaultMultiplier = MovementSpeedRules.Normalize(DefaultMultiplier);
         CombatMultiplier = MovementSpeedRules.Normalize(CombatMultiplier);
+        DutyMultiplier = MovementSpeedRules.Normalize(DutyMultiplier);
     }
 }
 
@@ -31,6 +33,16 @@ internal static class MovementSpeedRules
     }
 }
 
+internal enum MovementSpeedProfile { Default, Combat, Duty, Temporary }
+
+internal static class MovementSpeedContext
+{
+    // Real PvP matches, duty binding flags and the current content-finder ID are independent signals.
+    // The Wolves' Den does not qualify merely because the client reports a PvP area.
+    internal static bool IsDuty(bool pvpMatch, bool boundByDuty, bool hasContent)
+        => pvpMatch || boundByDuty || hasContent;
+}
+
 internal sealed class MovementSpeedSession
 {
     internal float? Temporary { get; private set; }
@@ -40,8 +52,19 @@ internal sealed class MovementSpeedSession
         Temporary = value;
     }
     internal void Clear() => Temporary = null;
-    internal float Select(MovementSpeedSettings settings, bool inCombat)
-        => Temporary ?? MovementSpeedRules.Normalize(inCombat ? settings.CombatMultiplier : settings.DefaultMultiplier);
+    internal MovementSpeedProfile Profile(bool inCombat, bool inDuty)
+        => Temporary.HasValue ? MovementSpeedProfile.Temporary
+            : inDuty ? MovementSpeedProfile.Duty
+            : inCombat ? MovementSpeedProfile.Combat : MovementSpeedProfile.Default;
+
+    internal float Select(MovementSpeedSettings settings, bool inCombat, bool inDuty = false)
+        => MovementSpeedRules.Normalize(Profile(inCombat, inDuty) switch
+        {
+            MovementSpeedProfile.Temporary => Temporary ?? 1f,
+            MovementSpeedProfile.Duty => settings.DutyMultiplier,
+            MovementSpeedProfile.Combat => settings.CombatMultiplier,
+            _ => settings.DefaultMultiplier,
+        });
 }
 
 internal enum SpeedCommandKind { Help, On, Off, Toggle, Auto, Status, Temporary, Invalid }
