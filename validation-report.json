@@ -1,9 +1,9 @@
 {
   "Name": "Nexus HUD",
-  "Version": "1.6.0.0",
-  "SourceCommit": "ecfb63ede6951f7d4bd213c3e1b369fa36100b95",
-  "ZipSHA256": "B304A290B93F44E305464EBB3B1057522848020DD5076AB7F7C7909942127DBF",
-  "DllSHA256": "DD142AEFC8BBFB5ABD12FB09C393237A4A6EADD37F8FFA666980AC372040A61B",
+  "Version": "1.6.0.1",
+  "SourceCommit": "6e11faf3fe198cfbf43564ce48986be2b1da9947",
+  "ZipSHA256": "9DF24CDDC1F6658D0199F45EC0C3E5E02F8432FC37F1553073C7D3FBDEC7F124",
+  "DllSHA256": "95892C30239FEC5BF0AA7D8E1715F946D12BF955A1C7E1114890B70515A6E32D",
   "OriginalComboRulesUnchanged": true,
   "ConflictGuardUnchanged": true,
   "ExistingWarningProgressDefaultsUnchanged": true,
@@ -18,6 +18,7 @@
   "MovementSpeedProfilesAndCommandsChecked": true,
   "MovementSpeedNativeDelegateMatchesFdr": true,
   "MovementSpeedTemporaryOverrideClearsOnTerritoryChange": true,
+  "MovementSpeedChatFeedbackChecksPassed": true,
   "InGameTested": false,
   "GameFpsMeasured": false
 }
