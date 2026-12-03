@@ -19,35 +19,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          ref: feature/duty-speed-profile
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - name: Prepare reviewed duty-profile sources
-        shell: python
-        run: |
-          import base64, hashlib, json, urllib.request
-          from pathlib import Path
-          sha = "8b0be082efc53f75a0009f42b4ac8bd933310a36"
-          request = urllib.request.Request(f"https://api.github.com/repos/WayneXXDD/ComboTimer/git/blobs/{sha}", headers={"Accept":"application/vnd.github+json", "User-Agent":"NexusHUD-Builder"})
-          with urllib.request.urlopen(request) as response:
-              blob = json.load(response)
-          payload = base64.b64decode(blob["content"])
-          digest = hashlib.sha1(b"blob " + str(len(payload)).encode() + b"\0" + payload).hexdigest()
-          if digest != sha:
-              raise RuntimeError("Source payload integrity check failed.")
-          files = json.loads(payload)
-          allowed = ["src/MovementSpeedRules.cs","src/MovementSpeedController.cs","src/MovementSpeedUi.cs","movement-tests/Program.cs","src/WayneComboTimer.csproj",".github/scripts/Package-Plugin.ps1","WayneComboTimer.json","docs/MOVEMENT-SPEED.md"]
-          if set(files) != set(allowed):
-              raise RuntimeError("Unexpected source path.")
-          root = Path.cwd().resolve()
-          for name, content in files.items():
-              target = (root / name).resolve()
-              if not target.is_relative_to(root):
-                  raise RuntimeError("Path escapes repository.")
-              target.parent.mkdir(parents=True, exist_ok=True)
-              target.write_text(content, encoding="utf-8", newline="\n")
-          print(f"Prepared {len(files)} duty-profile source files.")
       - name: Inspect Global combo data
         run: |
           $revision = '5d45773d35a859bf2ea25c20616554cb508bc5ae'
@@ -96,15 +70,6 @@ jobs:
           $dir = Join-Path $env:RUNNER_TEMP 'dalamud'
           dotnet run --project ui-native-tests/UiNodeChecks.csproj -c Release "-p:DalamudDir=$dir"
           if ($LASTEXITCODE -ne 0) { throw 'Native UI route lifetime checks failed.' }
-      - name: Commit verified duty-profile sources
-        run: |
-          git add -- 'src/MovementSpeedRules.cs' 'src/MovementSpeedController.cs' 'src/MovementSpeedUi.cs' 'movement-tests/Program.cs' 'src/WayneComboTimer.csproj' '.github/scripts/Package-Plugin.ps1' 'WayneComboTimer.json' 'docs/MOVEMENT-SPEED.md'
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Add duty-priority Movement Speed profile while preserving existing settings"
-          if ($LASTEXITCODE -ne 0) { throw 'Source commit failed.' }
-          git push origin HEAD:feature/duty-speed-profile
-          if ($LASTEXITCODE -ne 0) { throw 'Source push failed.' }
-          dotnet build src/WayneComboTimer.csproj -c Release "-p:DalamudDir=$(Join-Path $env:RUNNER_TEMP 'dalamud')" -o build
-          if ($LASTEXITCODE -ne 0) { throw 'Committed-source build failed.' }
       - name: Verify installable package
         run: ./.github/scripts/Package-Plugin.ps1
       - uses: actions/upload-artifact@v4
