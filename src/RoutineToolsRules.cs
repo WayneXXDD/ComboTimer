@@ -126,18 +126,6 @@ internal static class RepairPlan
         => before.Slot == now.Slot && before.ItemId == now.ItemId && before.Flags == now.Flags;
 }
 
-internal sealed class RoutineCooldown
-{
-    private long next;
-    internal bool Take(long now, int interval)
-    {
-        if (now < next) return false;
-        next = now + Math.Max(interval, 1);
-        return true;
-    }
-    internal void Reset() => next = 0;
-}
-
 internal sealed class PageSizeOwnership
 {
     private short? original;
@@ -145,7 +133,7 @@ internal sealed class PageSizeOwnership
     internal bool TryApply(short current, int requested, out short result)
     {
         result = current;
-        if (current is < 1 or > 100 || requested is < 1 or > 100) return false;
+        if (current is < 0 or > 100 || requested is < 1 or > 100) return false;
         original ??= current;
         result = applied = (short)requested;
         return true;

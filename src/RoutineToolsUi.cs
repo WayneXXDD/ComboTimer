@@ -30,7 +30,7 @@ internal sealed class RoutineToolsUi(RoutineToolsSettings settings, RoutineTools
                 if (ImGui.InputInt("每頁招募數量", ref count, 1, 10))
                 { settings.PartyFinder.PageSize = Math.Clamp(count, 1, 100); changed(); }
                 ImGui.TextWrapped("支援 1 至 100。開啟招募板後重新整理一次，修改數量後也請重新整理。");
-                ImGui.TextWrapped("若目前遊戲介面結構不符，會保留原生數量並顯示狀態，不寫入未知介面。");
+                ImGui.TextWrapped("沿用原版招募顯示函式及數量欄位。掛鉤無法辨識時會停用此功能並顯示原因。");
                 ImGui.TextWrapped("停用時會還原仍由 Nexus 控制的單頁數量；重新整理或重開招募板可更新顯示。");
                 if (!string.IsNullOrEmpty(settings.PartyFinder.ImportMessage)) ImGui.TextWrapped(settings.PartyFinder.ImportMessage);
                 break;

@@ -76,8 +76,7 @@ internal sealed unsafe class RoutineToolsController : IDisposable
                 "已啟用，使用完整對話、字幕與排程跳過流程。",
             2 => controlHeld && settings.Cutscene.PauseWithControl ? "按住 Ctrl，暫停自動跳過場。" :
                 RoutineRules.CutsceneZone(settings.Cutscene,CurrentTerritory) ? "當前區域允許自動跳過場。" : "當前區域已排除自動跳過場。",
-            3 => pf?.Rejected==true ? "招募欄位與預期不符，已保留遊戲原本數量。" :
-                pf?.Recognized==true ? "已套用單頁招募數量；修改後重新整理招募板。" : "等待招募板開啟或重新整理。",
+            3 => pf?.Recognized==true ? "已套用單頁招募數量；修改後重新整理招募板。" : "等待招募板開啟或重新整理。",
             _ => "已啟用，使用完整黑／白淡入淡出攔截；實際載入仍由遊戲處理。",
         });
     internal void SetEnabled(int feature,bool enabled)
@@ -229,7 +228,7 @@ internal sealed unsafe class RoutineToolsController : IDisposable
         Safe(3,()=>
         {
             if(type==AddonEvent.PreFinalize) pf.Restore(addon);
-            else if(type==AddonEvent.PreSetup) pf.Forget();
+            else if(type==AddonEvent.PreSetup) { pf.Forget(); pf.Publish(addon,settings.PartyFinder.PageSize,Active(3)); }
             else pf.Publish(addon,settings.PartyFinder.PageSize,Active(3));
         });
     }

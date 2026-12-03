@@ -16,15 +16,14 @@ internal sealed unsafe class PartyFinderPageHook : IDisposable
     private readonly PageSizeOwnership ownership = new();
     private nint addonAddress, root;
     private ushort addonId;
-    private int requested = 100, allowed, recognized, rejected;
+    private int requested = 100, allowed, recognized;
     internal bool Recognized => Volatile.Read(ref recognized) != 0;
-    internal bool Rejected => Volatile.Read(ref rejected) != 0;
-
+    
     internal PartyFinderPageHook(IGameInteropProvider interop, ISigScanner scanner)
     {
         if (sizeof(AddonLookingForGroupBase) < PageSizeOffset + sizeof(short))
             throw new InvalidOperationException("The PF layout cannot contain the expected page-size field.");
-        nint address = scanner.ScanText(Signature);
+        nint address = new RoutineNativeSupport(scanner).Function(Signature);
         if (address == 0) throw new InvalidOperationException("PF display function was not resolved.");
         hook = interop.HookFromAddress<DisplayAmount>(address, Detour);
         try { hook.Enable(); }
@@ -35,31 +34,34 @@ internal sealed unsafe class PartyFinderPageHook : IDisposable
     internal void Publish(AtkUnitBase* addon, int size, bool active)
     {
         Suspend();
-        if (addon == null || !addon->IsReady || addon->RootNode == null)
-        { Forget(); return; }
+        Volatile.Write(ref requested, Math.Clamp(size, 1, 100));
+        if (addon == null)
+        { Forget(); Volatile.Write(ref allowed, active ? 1 : 0); return; }
         if ((nint)addon != addonAddress || addon->Id != addonId || (nint)addon->RootNode != root)
         {
-            ownership.Clear(); Volatile.Write(ref recognized, 0); Volatile.Write(ref rejected, 0);
+            ownership.Clear(); Volatile.Write(ref recognized, 0);
             addonAddress = (nint)addon; addonId = addon->Id; root = (nint)addon->RootNode;
         }
-        Volatile.Write(ref requested, Math.Clamp(size, 1, 100));
         Volatile.Write(ref allowed, active ? 1 : 0);
     }
 
     private byte Detour(nint address, int argument)
     {
-        // No service calls, allocation, string creation, or saved-pointer dereference in the callback.
-        // The pointer supplied by the game must match a currently published live PF addon generation.
-        if (Volatile.Read(ref allowed) != 0 && address != 0 && address == addonAddress)
+        // The exact source function supplies its own live receiver. Do not restrict writes to a
+        // GUI lookup/ready flag: the source also runs during initial setup and on shared PF paths.
+        if (Volatile.Read(ref allowed) != 0 && address != 0)
         {
-            var addon = (AtkUnitBase*)address;
-            if (addon->Id == addonId && (nint)addon->RootNode == root)
+            var field = (short*)(address + PageSizeOffset);
+            short value = (short)Volatile.Read(ref requested);
+            // Only retain restoration ownership for a separately identified live addon generation.
+            if (address == addonAddress)
             {
-                var field = (short*)(address + PageSizeOffset);
-                if (ownership.TryApply(*field, Volatile.Read(ref requested), out short value))
-                { *field = value; Volatile.Write(ref recognized, 1); Volatile.Write(ref rejected, 0); }
-                else Volatile.Write(ref rejected, 1);
+                var addon = (AtkUnitBase*)address;
+                if (addon->Id == addonId && (nint)addon->RootNode == root)
+                    ownership.TryApply(*field,value,out _);
             }
+            *field = value;
+            Volatile.Write(ref recognized,1);
         }
         // Never touch addon memory after Original: it may close or rebuild the window.
         return hook.Original(address, argument);
@@ -79,7 +81,7 @@ internal sealed unsafe class PartyFinderPageHook : IDisposable
     internal void Forget()
     {
         Suspend(); addonAddress = root = 0; addonId = 0; ownership.Clear();
-        Volatile.Write(ref recognized, 0); Volatile.Write(ref rejected, 0);
+        Volatile.Write(ref recognized, 0);
     }
     public void Dispose()
     {

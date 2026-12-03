@@ -64,12 +64,14 @@ Check(!RepairPlan.SameEquipment(Gear(0),Gear(1)) &&
     RepairPlan.SameEquipment(Gear(0),Gear(0,1500)),
     "Task revalidation must catch slot, item and quality changes while accepting durability acknowledgments.");
 
+var initialPage=new PageSizeOwnership();
+Check(initialPage.TryApply(0,100,out _) && initialPage.Restore(100)==0,"Initial PF setup must preserve its uninitialized original field.");
 var page = new PageSizeOwnership();
 Check(page.TryApply(50,100,out var changed) && changed == 100, "Known page values should accept supported size.");
 Check(page.TryApply(100,75,out changed) && changed == 75 && page.Restore(75) == 50,
     "Several edits must restore the original native page size.");
 Check(page.Restore(30) == 30, "A value changed externally must survive restoration.");
-foreach (short invalid in new short[] { -1,0,101,short.MaxValue })
+foreach (short invalid in new short[] { -1,101,short.MaxValue })
     Check(!new PageSizeOwnership().TryApply(invalid,100,out _), "Unexpected layout values must fail closed.");
 foreach (int invalid in new[] {-1,0,101,int.MaxValue})
     Check(!new PageSizeOwnership().TryApply(50,invalid,out _), "Invalid desired page sizes must not write.");
