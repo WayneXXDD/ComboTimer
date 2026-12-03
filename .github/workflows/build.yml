@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, improve/a-c1-c2, fix/enemy-hp-and-window-collapse, feature/next-combo-icons, chore/rename-nexus-hud, feature/draggable-combo-frames, fix/native-highlight-and-independent-drag, fix/contextual-combo-continuations, fix/one-step-ahead-combo-preview, fix/restore-current-combo-hints, feature/shared-combo-frame, feature/direct-hud-drag, feature/placement-lock-and-xy, fix/visible-placement-lock, feature/movement-speed-profiles, feature/speed-chat-feedback, feature/auto-refocus, feature/ui-enhancements]
-    paths: ['src/**', 'tests/**', 'scale-tests/**', 'movement-tests/**', 'automation-tests/**', 'ui-tests/**', 'assets/**', 'WayneComboTimer.json', 'LICENSE', 'README.md', 'THIRD-PARTY-NOTICES.txt', '.github/**']
+    paths: ['src/**', 'tests/**', 'scale-tests/**', 'movement-tests/**', 'automation-tests/**', 'ui-tests/**', 'ui-native-tests/**', 'assets/**', 'WayneComboTimer.json', 'LICENSE', 'README.md', 'THIRD-PARTY-NOTICES.txt', '.github/**']
 permissions:
   contents: write
 concurrency:
@@ -28,7 +28,7 @@ jobs:
         run: |
           import base64, hashlib, json, urllib.request
           from pathlib import Path
-          sha = "a8b0cb1c55fcec22c9f101c00fd60bd6a966e57f"
+          sha = "3593220a91cf1dddcbb42bf84127e2933dfcb515"
           request = urllib.request.Request(f"https://api.github.com/repos/WayneXXDD/ComboTimer/git/blobs/{sha}", headers={"Accept":"application/vnd.github+json", "User-Agent":"NexusHUD-Builder"})
           with urllib.request.urlopen(request) as response:
               blob = json.load(response)
@@ -37,7 +37,7 @@ jobs:
           if digest != sha:
               raise RuntimeError("Source payload integrity check failed.")
           files = json.loads(payload)
-          allowed = ["src/UiEnhancementRules.cs","src/UiNodeLease.cs","src/UiEnhancementController.cs","src/UiEnhancementUi.cs","src/Configuration.cs","src/FeatureCategories.cs","src/Plugin.cs","src/SettingsUi.cs","movement-tests/Program.cs","src/WayneComboTimer.csproj","WayneComboTimer.json",".github/scripts/Package-Plugin.ps1","docs/UI-ENHANCEMENTS.md","ui-tests/UiEnhancementChecks.csproj","ui-tests/Program.cs"]
+          allowed = ["src/UiEnhancementRules.cs","src/UiNodeLease.cs","src/UiEnhancementController.cs","src/UiEnhancementUi.cs","src/Configuration.cs","src/FeatureCategories.cs","src/Plugin.cs","src/SettingsUi.cs","movement-tests/Program.cs","src/WayneComboTimer.csproj","WayneComboTimer.json",".github/scripts/Package-Plugin.ps1","docs/UI-ENHANCEMENTS.md","ui-tests/UiEnhancementChecks.csproj","ui-tests/Program.cs","ui-native-tests/UiNodeChecks.csproj","ui-native-tests/Program.cs"]
           if set(files) != set(allowed):
               raise RuntimeError("Unexpected source path.")
           root = Path.cwd().resolve()
@@ -91,9 +91,14 @@ jobs:
           if ([Reflection.AssemblyName]::GetAssemblyName((Join-Path $dir 'Dalamud.dll')).Version.Major -ne 15) { throw 'Expected Dalamud API 15.' }
           dotnet build src/WayneComboTimer.csproj -c Release "-p:DalamudDir=$dir" -o build
           if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
+      - name: Verify native UI node routes without a game
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'dalamud'
+          dotnet run --project ui-native-tests/UiNodeChecks.csproj -c Release "-p:DalamudDir=$dir"
+          if ($LASTEXITCODE -ne 0) { throw 'Native UI route lifetime checks failed.' }
       - name: Commit verified UI enhancement sources
         run: |
-          git add -- 'src/UiEnhancementRules.cs' 'src/UiNodeLease.cs' 'src/UiEnhancementController.cs' 'src/UiEnhancementUi.cs' 'src/Configuration.cs' 'src/FeatureCategories.cs' 'src/Plugin.cs' 'src/SettingsUi.cs' 'movement-tests/Program.cs' 'src/WayneComboTimer.csproj' 'WayneComboTimer.json' '.github/scripts/Package-Plugin.ps1' 'docs/UI-ENHANCEMENTS.md' 'ui-tests/UiEnhancementChecks.csproj' 'ui-tests/Program.cs'
+          git add -- 'ui-native-tests/UiNodeChecks.csproj' 'ui-native-tests/Program.cs' 'src/UiEnhancementRules.cs' 'src/UiNodeLease.cs' 'src/UiEnhancementController.cs' 'src/UiEnhancementUi.cs' 'src/Configuration.cs' 'src/FeatureCategories.cs' 'src/Plugin.cs' 'src/SettingsUi.cs' 'movement-tests/Program.cs' 'src/WayneComboTimer.csproj' 'WayneComboTimer.json' '.github/scripts/Package-Plugin.ps1' 'docs/UI-ENHANCEMENTS.md' 'ui-tests/UiEnhancementChecks.csproj' 'ui-tests/Program.cs'
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Add opt-in dye preview and IME modules with owned geometry restoration"
           if ($LASTEXITCODE -ne 0) { throw 'Source commit failed.' }
           git push origin HEAD:feature/ui-enhancements
