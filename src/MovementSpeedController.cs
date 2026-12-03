@@ -1,0 +1,245 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Threading;
+using Dalamud.Game.ClientState.Conditions;
+using Dalamud.Hooking;
+using Dalamud.Plugin;
+using Dalamud.Plugin.Services;
+
+namespace WayneComboTimer;
+
+internal sealed class MovementSpeedNativeHook : IMovementSpeedHook
+{
+    // Recovered from the user's FDR AutoSpeedMultiplier string table, offset 17190.
+    internal const string Signature =
+        "40 57 48 83 EC ?? 48 8B F9 48 8B 49 ?? 48 8B 01 FF 90 ?? ?? ?? ?? 48 85 C0 75";
+    private delegate float CalculateSpeed(nint argument);
+    private readonly Hook<CalculateSpeed> hook;
+    private readonly Func<float, float> transform;
+
+    internal MovementSpeedNativeHook(IGameInteropProvider interop, ISigScanner scanner,
+        Func<float, float> transform)
+    {
+        this.transform = transform;
+        nint address = scanner.ScanText(Signature);
+        hook = interop.HookFromAddress<CalculateSpeed>(address, Detour);
+    }
+
+    private float Detour(nint argument)
+    {
+        float original = hook.Original(argument);
+        return transform(original);
+    }
+    public void Enable() => hook.Enable();
+    public void Disable() => hook.Disable();
+    public void Dispose() => hook.Dispose();
+}
+
+internal sealed class MovementSpeedController : IDisposable
+{
+    private readonly IDalamudPluginInterface pi;
+    private readonly IClientState client;
+    private readonly IObjectTable objects;
+    private readonly ICondition conditions;
+    private readonly IPluginLog log;
+    private readonly MovementSpeedSettings settings;
+    private readonly Action changed;
+    private readonly Action<string> print;
+    private readonly Func<bool?> probeDr;
+    private readonly MovementSpeedCore core;
+    private readonly MovementSpeedSession session = new();
+    private MovementSpeedSource source;
+    private bool disposed, wasReady, inCombat;
+    private volatile bool sourceRequested = true;
+    private int resetRequested, retryRequested;
+    private long lastSourceCheck, lastUpdateError;
+    private string? updateError;
+    private Exception? lastReportedError;
+    internal float SelectedMultiplier { get; private set; } = 1f;
+    internal bool Enabled => settings.Enabled;
+    internal bool Blocked => source != MovementSpeedSource.Clear;
+    internal bool HasTemporary => session.Temporary.HasValue;
+    internal bool Faulted => core.State == MovementSpeedState.Faulted || updateError is not null;
+    internal string Mode => HasTemporary ? "臨時指定" : inCombat ? "戰鬥中" : "預設";
+    internal string? BlockReason => source switch
+    {
+        MovementSpeedSource.Active => "DR / FDR 的 Movement Speed 已啟用，Nexus 對應功能已自動關閉。",
+        MovementSpeedSource.Unknown => "無法確認 DR / FDR 的移速模組狀態，Nexus 移速暫停。請先確認來源模組已關閉。",
+        MovementSpeedSource.Ambiguous => "同時載入多個 DR / FDR，無法分辨共用的移速狀態，Nexus 移速暫停。",
+        _ => null,
+    };
+
+    internal string Status => BlockReason ?? updateError ?? (core.State switch
+    {
+        MovementSpeedState.Disabled => "移速功能已關閉，使用遊戲原本的速度。",
+        MovementSpeedState.Identity => "目前為 1.00 倍，使用遊戲原本的速度計算。",
+        MovementSpeedState.WaitingForPlayer => "等待角色載入，之後會依設定繼續套用。",
+        MovementSpeedState.Active => "移速倍率已套用。",
+        MovementSpeedState.Faulted => "移速掛鉤啟用或清理失敗，已停止套用。可按重試，詳細原因已寫入紀錄。",
+        MovementSpeedState.Disposed => "移速功能已卸載。",
+        _ => "移速功能暫停。",
+    });
+
+    internal MovementSpeedController(IDalamudPluginInterface pi, IClientState client,
+        IObjectTable objects, ICondition conditions, IGameInteropProvider interop, ISigScanner scanner,
+        IPluginLog log, MovementSpeedSettings settings, Action changed, Action<string> print)
+    {
+        this.pi = pi; this.client = client; this.objects = objects; this.conditions = conditions;
+        this.log = log; this.settings = settings; this.changed = changed; this.print = print;
+        var gate = pi.GetIpcSubscriber<string, bool?>("DailyRoutines.IsModuleEnabled");
+        probeDr = () => gate.InvokeFunc("AutoSpeedMultiplier");
+        core = new(transform => new MovementSpeedNativeHook(interop, scanner, transform));
+        client.TerritoryChanged += OnTerritoryChanged;
+        pi.ActivePluginsChanged += OnPluginsChanged;
+    }
+
+    private void OnTerritoryChanged(uint _)
+    {
+        Interlocked.Exchange(ref resetRequested, 1);
+        sourceRequested = true;
+        core.Suspend();
+    }
+
+    private void OnPluginsChanged(IActivePluginsChangedEventArgs _)
+    {
+        sourceRequested = true;
+        core.Suspend();
+    }
+
+    private void RefreshSources(bool force = false)
+    {
+        if (!force && !sourceRequested && lastSourceCheck != 0 &&
+            Stopwatch.GetElapsedTime(lastSourceCheck).TotalMilliseconds < 500) return;
+        sourceRequested = false;
+        lastSourceCheck = Stopwatch.GetTimestamp();
+        int loaded = 0;
+        foreach (var plugin in pi.InstalledPlugins)
+            if (plugin.IsLoaded && MovementSpeedConflicts.IsSource(plugin.InternalName)) loaded++;
+        bool? active = null;
+        bool success = false;
+        if (loaded == 1)
+        {
+            try { active = probeDr(); success = true; }
+            catch { /* A provider may be between initialization and unloading. */ }
+        }
+        source = MovementSpeedConflicts.Resolve(loaded, active, success);
+    }
+
+    // Called on the framework thread; native callbacks only read Core's published scalars.
+    internal void Update()
+    {
+        if (disposed) return;
+        try { UpdateCore(); }
+        catch (Exception error)
+        {
+            core.Suspend();
+            core.Update(false, 1, false, true);
+            session.Clear();
+            updateError = "移速更新失敗，功能已關閉；其他 Nexus 功能繼續運作。";
+            if (settings.Enabled) { settings.Enabled = false; changed(); }
+            if (lastUpdateError == 0 || Stopwatch.GetElapsedTime(lastUpdateError).TotalSeconds >= 10)
+            { lastUpdateError = Stopwatch.GetTimestamp(); log.Error(error, "Movement Speed update failed and was disabled."); }
+        }
+    }
+
+    private void UpdateCore()
+    {
+        if (Interlocked.Exchange(ref resetRequested, 0) != 0) session.Clear();
+        RefreshSources();
+        if (source == MovementSpeedSource.Active && settings.Enabled)
+        {
+            settings.Enabled = false;
+            session.Clear();
+            changed();
+            log.Warning("Movement Speed disabled because the DR/FDR source module is enabled.");
+        }
+        bool ready = client.IsLoggedIn && objects.LocalPlayer is not null;
+        if (!ready && wasReady) session.Clear();
+        wasReady = ready;
+        inCombat = conditions[ConditionFlag.InCombat];
+        SelectedMultiplier = session.Select(settings, inCombat);
+        if (Interlocked.Exchange(ref retryRequested, 0) != 0)
+        { updateError = null; core.Update(false, 1, ready, false); }
+        core.Update(settings.Enabled, SelectedMultiplier, ready, Blocked);
+        if (core.LastError is { } error && !ReferenceEquals(lastReportedError, error))
+        {
+            lastReportedError = error;
+            log.Error(error, "Movement Speed suspended; native speed is passed through.");
+        }
+    }
+
+    internal bool SetEnabled(bool enabled)
+    {
+        if (disposed) return false;
+        if (enabled)
+        {
+            RefreshSources(true);
+            if (Blocked) { core.Suspend(); return false; }
+            if (Faulted) RequestRetry();
+        }
+        else
+        {
+            session.Clear();
+            core.Suspend();
+        }
+        if (settings.Enabled != enabled) { settings.Enabled = enabled; changed(); }
+        return true;
+    }
+
+    internal void RequestRetry() => Interlocked.Exchange(ref retryRequested, 1);
+    internal void ClearTemporary() => session.Clear();
+
+    internal void HandleCommand(string arguments)
+    {
+        if (disposed) return;
+        var command = MovementSpeedCommands.Parse(arguments);
+        switch (command.Kind)
+        {
+            case SpeedCommandKind.Help:
+                print("/ctspeed <倍率> : 臨時切換；跨區清除。1 = 遊戲原本速度。");
+                print("/ctspeed auto : 回到預設 / 戰鬥判斷；on / off / toggle : 開關；status : 狀態。");
+                return;
+            case SpeedCommandKind.Invalid:
+                print("倍率請輸入 0.01 至 10.00 的數字。0 或 auto 回到自動判斷。");
+                return;
+            case SpeedCommandKind.Status:
+                Update(); PrintStatus(); return;
+            case SpeedCommandKind.Off:
+                SetEnabled(false); break;
+            case SpeedCommandKind.Toggle:
+                if (!SetEnabled(!settings.Enabled)) { print(BlockReason!); return; }
+                break;
+            case SpeedCommandKind.On:
+                if (!SetEnabled(true)) { print(BlockReason!); return; }
+                break;
+            case SpeedCommandKind.Auto:
+                if (!SetEnabled(true)) { print(BlockReason!); return; }
+                session.Clear();
+                break;
+            case SpeedCommandKind.Temporary:
+                if (!SetEnabled(true)) { print(BlockReason!); return; }
+                session.SetTemporary(command.Value);
+                break;
+        }
+        Update();
+        PrintStatus();
+    }
+
+    private void PrintStatus()
+    {
+        string factor = SelectedMultiplier.ToString("F2", CultureInfo.InvariantCulture);
+        print($"{Mode}: {factor}x. {Status}");
+    }
+
+    public void Dispose()
+    {
+        if (disposed) return;
+        disposed = true;
+        client.TerritoryChanged -= OnTerritoryChanged;
+        pi.ActivePluginsChanged -= OnPluginsChanged;
+        session.Clear();
+        core.Dispose();
+        if (core.LastError is { } error && !ReferenceEquals(lastReportedError, error))
+            log.Warning(error, "Could not fully clean up Movement Speed.");
+    }
+}

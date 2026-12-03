@@ -17,6 +17,7 @@ internal sealed class SettingsUi : IDisposable
     private readonly Action changed;
     private readonly Func<int, string?> runtimeStatus;
     private readonly ObjectScaleUi objectScale;
+    private readonly MovementSpeedUi movementSpeed;
     private readonly IFontHandle? font;
     private readonly bool[] importSelection = new bool[7];
     private ImportPreview? importPreview;
@@ -34,10 +35,11 @@ internal sealed class SettingsUi : IDisposable
     internal string PingStatus { get; set; } = "正在取得測量位址...";
 
     internal SettingsUi(IDalamudPluginInterface pi, Configuration config, IPluginLog log,
-        Func<int, string?> conflictReason, Action changed, Func<int, string?> runtimeStatus, ObjectScaleUi objectScale)
+        Func<int, string?> conflictReason, Action changed, Func<int, string?> runtimeStatus,
+        ObjectScaleUi objectScale, MovementSpeedUi movementSpeed)
     {
         this.pi = pi; c = config; this.log = log; this.conflictReason = conflictReason; this.changed = changed; this.runtimeStatus = runtimeStatus;
-        this.objectScale = objectScale;
+        this.objectScale = objectScale; this.movementSpeed = movementSpeed;
         var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "msjh.ttc");
         if (File.Exists(path))
         {
@@ -94,35 +96,13 @@ internal sealed class SettingsUi : IDisposable
             {
             ImGui.TextUnformatted("功能");
             ImGui.Separator();
-            for (int i = 0; i < Names.Length; i++)
+            foreach (var category in FeatureCategories.All)
             {
-                ImGui.PushID(i);
-                var conflict = conflictReason(i);
-                var enabled = c.Modules[i] && conflict is null;
-                ImGui.BeginDisabled(conflict is not null);
-                if (ImGui.Checkbox("##enabled", ref enabled))
-                {
-                    c.Modules[i] = enabled;
-                    if (i == 0 && !enabled) EditComboIcons = EditComboCountdown = false;
-                    if (i == 2) c.EnemyDebuffs.Enabled = enabled;
-                    if (i == 5) c.Fps.Enable = enabled;
-                    changed();
-                }
-                ImGui.EndDisabled();
-                if (conflict is not null && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                    ImGui.SetTooltip(conflict);
-                ImGui.SameLine();
-                if (ImGui.Selectable(Names[i], selected == i)) selected = i;
-                ImGui.PopID();
+                if (!ImGui.CollapsingHeader(category.Name, ImGuiTreeNodeFlags.DefaultOpen)) continue;
+                if (category.Features.Count == 0) ImGui.TextDisabled("尚未加入功能");
+                foreach (int feature in category.Features) DrawFeatureEntry(feature);
                 ImGui.Spacing();
             }
-            bool scaleEnabled = objectScale.Enabled;
-            ImGui.BeginDisabled(objectScale.Blocked);
-            if (ImGui.Checkbox("##object-scale-enabled", ref scaleEnabled)) objectScale.SetEnabled(scaleEnabled);
-            ImGui.EndDisabled();
-            ImGui.SameLine();
-            if (ImGui.Selectable("Object Scale", selected == 7)) selected = 7;
-            ImGui.Spacing();
             if (selected < Names.Length && ImGui.Button("匯入原設定"))
             {
                 Array.Clear(importSelection);
@@ -135,7 +115,7 @@ internal sealed class SettingsUi : IDisposable
             ImGui.BeginChild("settings", new Vector2(0, 0), false);
             try
             {
-            ImGui.TextUnformatted(selected == 7 ? "Object Scale" : Names[selected]);
+            ImGui.TextUnformatted(FeatureName(selected));
             ImGui.Separator();
             var selectedConflict = selected < Names.Length ? conflictReason(selected) : null;
             if (selectedConflict is not null)
@@ -157,6 +137,7 @@ internal sealed class SettingsUi : IDisposable
                 case 5: Fps(); break;
                 case 6: Ping(); break;
                 case 7: objectScale.Draw(); break;
+                case 8: movementSpeed.Draw(); break;
             }
             ImGui.Spacing();
             ImGui.Separator();
@@ -168,6 +149,43 @@ internal sealed class SettingsUi : IDisposable
         DrawImportDialog();
         }
         finally { ImGui.End(); }
+    }
+
+    private static string FeatureName(int feature)
+        => feature == 7 ? "Object Scale" : feature == 8 ? "Movement Speed" : Names[feature];
+
+    private void DrawFeatureEntry(int feature)
+    {
+        ImGui.PushID(feature);
+        try
+        {
+            string? conflict = feature < Names.Length ? conflictReason(feature)
+                : feature == 7 ? (objectScale.Blocked ? "DR 的 Object Scale 已啟用或狀態無法確認。" : null)
+                : movementSpeed.BlockReason;
+            bool enabled = feature < Names.Length ? c.Modules[feature]
+                : feature == 7 ? objectScale.Enabled : movementSpeed.Enabled;
+            ImGui.BeginDisabled(conflict is not null && !enabled);
+            if (ImGui.Checkbox("##enabled", ref enabled))
+            {
+                if (feature == 7) objectScale.SetEnabled(enabled);
+                else if (feature == 8) movementSpeed.SetEnabled(enabled);
+                else
+                {
+                    c.Modules[feature] = enabled;
+                    if (feature == 0 && !enabled) EditComboIcons = EditComboCountdown = false;
+                    if (feature == 2) c.EnemyDebuffs.Enabled = enabled;
+                    if (feature == 5) c.Fps.Enable = enabled;
+                    changed();
+                }
+            }
+            ImGui.EndDisabled();
+            if (conflict is not null && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+                ImGui.SetTooltip(conflict);
+            ImGui.SameLine();
+            if (ImGui.Selectable(FeatureName(feature), selected == feature)) selected = feature;
+            ImGui.Spacing();
+        }
+        finally { ImGui.PopID(); }
     }
 
     private void DrawImportDialog()

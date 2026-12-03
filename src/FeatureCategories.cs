@@ -1,0 +1,15 @@
+namespace WayneComboTimer;
+
+internal sealed record FeatureCategory(string Name, IReadOnlyList<int> Features);
+
+internal static class FeatureCategories
+{
+    // IDs 0..6 retain the original Modules array; 7 and 8 have separate settings objects.
+    internal static IReadOnlyList<FeatureCategory> All { get; } =
+    [
+        new("Combat", [0, 7, 8]),
+        new("UI", [1, 2, 4, 3]),
+        new("System", [5, 6]),
+        new("Automation", []),
+    ];
+}

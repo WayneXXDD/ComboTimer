@@ -2,12 +2,12 @@
   "Author": "WayneXXDD",
   "Name": "Nexus HUD",
   "InternalName": "WayneComboTimer",
-  "AssemblyVersion": "1.5.2.1",
+  "AssemblyVersion": "1.6.0.0",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "IsTestingExclusive": false,
-  "Punchline": "Combo countdown, enemy information, distance, FPS and ping in one plugin.",
-  "Description": "Eight independently switchable features: combo timer, enemy-list HP and statuses, target distance, personal target-status enlargement, FPS, ping and object scaling. Existing settings are preserved. Open /ct for settings.",
+  "Punchline": "Combat and UI tools with automatic movement speed profiles.",
+  "Description": "Nine independently switchable features, grouped into Combat, UI, System and Automation. Movement Speed supports default and combat multipliers and /ctspeed macros. Existing HUD settings are preserved. Open /ct for settings.",
   "RepoUrl": "https://github.com/WayneXXDD/ComboTimer",
   "Tags": [
     "UI",
@@ -15,10 +15,11 @@
     "Viper",
     "distance",
     "FPS",
-    "ping"
+    "ping",
+    "movement"
   ],
   "DownloadLinkInstall": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
   "DownloadLinkUpdate": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
   "IconUrl": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/main/assets/icon.png",
-  "Changelog": "EnemyListHP displays 100% without a decimal suffix; other percentages retain the configured precision. Object Scale now displays the current target name, Data ID, Object ID, Model Chara ID and Model Skeleton ID, with the Traditional Chinese label updated to 當前目標. Existing HUD positions, sizes, colors, rules and settings are preserved."
+  "Changelog": "Grouped settings into Combat, UI, System and Automation. Added Movement Speed with default/combat multipliers, /ctspeed macros and DR/FDR conflict protection. Temporary speed overrides clear on territory change or logout. Movement Speed defaults to disabled at 1.00x; existing HUD settings are preserved."
 }

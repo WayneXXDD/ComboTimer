@@ -39,6 +39,8 @@ public sealed unsafe class Plugin : IDalamudPlugin
     private readonly StatisticsDisplay statistics;
     private readonly SettingsUi settings;
     private readonly ObjectScaleController objectScale;
+    private readonly MovementSpeedController movementSpeed;
+    private readonly bool speedCommandRegistered;
     private readonly Action placementChanged;
     private readonly bool[] originalLoaded = new bool[7];
     private readonly SourceConflictGuard sourceGuard;
@@ -50,7 +52,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
 
     public Plugin(IDalamudPluginInterface pi, IDataManager data, IObjectTable objects, IClientState client,
         ICondition conditions, IGameGui gameGui, IAddonLifecycle lifecycle, IFramework framework,
-        ICommandManager commands, IPluginLog log, ITargetManager targets, IDtrBar dtr, ITextureProvider textures, IGameInteropProvider interop)
+        ICommandManager commands, IPluginLog log, ITargetManager targets, IDtrBar dtr, ITextureProvider textures, IGameInteropProvider interop, ISigScanner scanner, IChatGui chat)
     {
         this.pi = pi; this.objects = objects; this.client = client; this.conditions = conditions;
         gui = gameGui; this.lifecycle = lifecycle; this.framework = framework; this.commands = commands;
@@ -74,8 +76,11 @@ public sealed unsafe class Plugin : IDalamudPlugin
         catch (Exception error) { log.Warning(error, "DR size-rule import could not complete; existing settings remain available."); }
         sourceGuard = new(configRoot is null ? null : Path.Combine(configRoot, "SimpleTweaksPlugin.json"));
         objectScale = new(pi, objects, targets, framework, client, conditions, interop, log);
+        movementSpeed = new(pi, client, objects, conditions, interop, scanner, log,
+            config.MovementSpeed, MarkChanged, message => chat.Print("[Nexus HUD] " + message));
         settings = new(pi, config, log, ConflictReason, MarkChanged, ModuleStatus,
-            new ObjectScaleUi(config.ObjectScale, objectScale, MarkChanged, drDirectory));
+            new ObjectScaleUi(config.ObjectScale, objectScale, MarkChanged, drDirectory),
+            new MovementSpeedUi(config.MovementSpeed, movementSpeed, MarkChanged));
         placementChanged = MarkChanged;
         statistics = new(dtr, pi, settings.Open, MarkChanged);
         CheckSources();
@@ -88,6 +93,20 @@ public sealed unsafe class Plugin : IDalamudPlugin
         pi.UiBuilder.OpenMainUi += OpenSettings;
         commands.AddHandler("/ct", new CommandInfo((_, _) => OpenSettings())
             { HelpMessage = "開啟 Nexus HUD 設定。" });
+        speedCommandRegistered = commands.AddHandler("/ctspeed", new CommandInfo(OnSpeedCommand)
+            { HelpMessage = "Nexus 移速: /ctspeed <倍率|auto|on|off|toggle|status>。臨時倍率跨區清除。" });
+        if (!speedCommandRegistered) log.Warning("The /ctspeed command is already registered; Movement Speed remains available in settings.");
+    }
+
+    private void OnSpeedCommand(string command, string arguments)
+    {
+        try
+        {
+            var pending = framework.RunOnFrameworkThread(() => movementSpeed.HandleCommand(arguments));
+            _ = pending.ContinueWith(task => log.Error(task.Exception, "Movement Speed command failed."),
+                CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+        }
+        catch (Exception error) { Report(error); }
     }
 
     private void MarkChanged() => dirty = true;
@@ -143,6 +162,8 @@ public sealed unsafe class Plugin : IDalamudPlugin
 
     private void OnFramework(IFramework _)
     {
+        try { movementSpeed.Update(); }
+        catch (Exception error) { Report(error); }
         try
         {
             objectScale.Update(config.ObjectScale);
@@ -352,6 +373,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
     public void Dispose()
     {
         commands.RemoveHandler("/ct");
+        if (speedCommandRegistered) commands.RemoveHandler("/ctspeed");
         pi.UiBuilder.OpenConfigUi -= OpenSettings;
         pi.UiBuilder.OpenMainUi -= OpenSettings;
         pi.UiBuilder.Draw -= Draw;
@@ -370,6 +392,8 @@ public sealed unsafe class Plugin : IDalamudPlugin
                 }
                 try { objectScale.Dispose(); }
                 catch (Exception e) { log.Warning(e, "Could not fully clean up Object Scale."); }
+                try { movementSpeed.Dispose(); }
+                catch (Exception e) { log.Warning(e, "Could not fully clean up Movement Speed."); }
                 statistics.Dispose();
             }).GetAwaiter().GetResult();
         }
