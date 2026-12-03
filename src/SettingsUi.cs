@@ -19,6 +19,7 @@ internal sealed class SettingsUi : IDisposable
     private readonly ObjectScaleUi objectScale;
     private readonly MovementSpeedUi movementSpeed;
     private readonly AutoRefocusUi autoRefocus;
+    private readonly UiEnhancementUi uiEnhancements;
     private readonly IFontHandle? font;
     private readonly bool[] importSelection = new bool[7];
     private ImportPreview? importPreview;
@@ -37,10 +38,11 @@ internal sealed class SettingsUi : IDisposable
 
     internal SettingsUi(IDalamudPluginInterface pi, Configuration config, IPluginLog log,
         Func<int, string?> conflictReason, Action changed, Func<int, string?> runtimeStatus,
-        ObjectScaleUi objectScale, MovementSpeedUi movementSpeed, AutoRefocusUi autoRefocus)
+        ObjectScaleUi objectScale, MovementSpeedUi movementSpeed, AutoRefocusUi autoRefocus,
+        UiEnhancementUi uiEnhancements)
     {
         this.pi = pi; c = config; this.log = log; this.conflictReason = conflictReason; this.changed = changed; this.runtimeStatus = runtimeStatus;
-        this.objectScale = objectScale; this.movementSpeed = movementSpeed; this.autoRefocus = autoRefocus;
+        this.objectScale = objectScale; this.movementSpeed = movementSpeed; this.autoRefocus = autoRefocus; this.uiEnhancements = uiEnhancements;
         var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "msjh.ttc");
         if (File.Exists(path))
         {
@@ -57,7 +59,7 @@ internal sealed class SettingsUi : IDisposable
         }
     }
 
-    internal void Open(int page = 0) { selected = Math.Clamp(page, 0, 9); open = true; }
+    internal void Open(int page = 0) { selected = Math.Clamp(page, 0, 11); open = true; }
 
     internal void Draw()
     {
@@ -140,6 +142,8 @@ internal sealed class SettingsUi : IDisposable
                 case 7: objectScale.Draw(); break;
                 case 8: movementSpeed.Draw(); break;
                 case 9: autoRefocus.Draw(); break;
+                case 10: uiEnhancements.Draw(0); break;
+                case 11: uiEnhancements.Draw(1); break;
             }
             ImGui.Spacing();
             ImGui.Separator();
@@ -155,7 +159,8 @@ internal sealed class SettingsUi : IDisposable
 
     private static string FeatureName(int feature)
         => feature == 7 ? "Object Scale" : feature == 8 ? "Movement Speed"
-            : feature == 9 ? "Auto Refocus" : Names[feature];
+            : feature == 9 ? "Auto Refocus" : feature == 10 ? "Larger Dye Preview"
+            : feature == 11 ? "Larger IME" : Names[feature];
 
     private void DrawFeatureEntry(int feature)
     {
@@ -164,15 +169,18 @@ internal sealed class SettingsUi : IDisposable
         {
             string? conflict = feature < Names.Length ? conflictReason(feature)
                 : feature == 7 ? (objectScale.Blocked ? "DR 的 Object Scale 已啟用或狀態無法確認。" : null)
-                : feature == 8 ? movementSpeed.BlockReason : autoRefocus.BlockReason;
+                : feature == 8 ? movementSpeed.BlockReason : feature == 9 ? autoRefocus.BlockReason
+                : uiEnhancements.BlockReason(feature - 10);
             bool enabled = feature < Names.Length ? c.Modules[feature]
-                : feature == 7 ? objectScale.Enabled : feature == 8 ? movementSpeed.Enabled : autoRefocus.Enabled;
+                : feature == 7 ? objectScale.Enabled : feature == 8 ? movementSpeed.Enabled : feature == 9 ? autoRefocus.Enabled
+                : uiEnhancements.Enabled(feature - 10);
             ImGui.BeginDisabled(conflict is not null && !enabled);
             if (ImGui.Checkbox("##enabled", ref enabled))
             {
                 if (feature == 7) objectScale.SetEnabled(enabled);
                 else if (feature == 8) movementSpeed.SetEnabled(enabled);
                 else if (feature == 9) autoRefocus.SetEnabled(enabled);
+                else if (feature is 10 or 11) uiEnhancements.SetEnabled(feature - 10, enabled);
                 else
                 {
                     c.Modules[feature] = enabled;

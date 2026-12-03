@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><TargetFramework>net10.0-windows</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks><PlatformTarget>x64</PlatformTarget>
+    <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="FFXIVClientStructs;InteropGenerator.Runtime">
+      <HintPath>$(DalamudDir)/%(Identity).dll</HintPath><Private>true</Private>
+    </Reference>
+    <Compile Include="../src/UiNodeLease.cs" Link="UiNodeLease.cs" />
+    <Compile Include="../src/UiEnhancementRules.cs" Link="UiEnhancementRules.cs" />
+  </ItemGroup>
+</Project>

@@ -41,6 +41,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
     private readonly ObjectScaleController objectScale;
     private readonly MovementSpeedController movementSpeed;
     private readonly AutoRefocusController autoRefocus;
+    private readonly UiEnhancementController uiEnhancements;
     private readonly bool speedCommandRegistered;
     private readonly Action placementChanged;
     private readonly bool[] originalLoaded = new bool[7];
@@ -80,10 +81,13 @@ public sealed unsafe class Plugin : IDalamudPlugin
         movementSpeed = new(pi, client, objects, conditions, interop, scanner, log,
             config.MovementSpeed, MarkChanged, message => chat.Print("[Nexus HUD] " + message));
         autoRefocus = new(pi, client, objects, targets, conditions, interop, log, config.AutoRefocus, MarkChanged);
+        if (ImeConfigImport.ReadOnce(config.Ime, configRoot)) MarkChanged();
+        uiEnhancements = new(pi, lifecycle, gui, log, config.DyePreview, config.Ime, MarkChanged);
         settings = new(pi, config, log, ConflictReason, MarkChanged, ModuleStatus,
             new ObjectScaleUi(config.ObjectScale, objectScale, MarkChanged, drDirectory),
             new MovementSpeedUi(config.MovementSpeed, movementSpeed, MarkChanged),
-            new AutoRefocusUi(autoRefocus));
+            new AutoRefocusUi(autoRefocus),
+            new UiEnhancementUi(uiEnhancements, config.Ime, MarkChanged));
         placementChanged = MarkChanged;
         statistics = new(dtr, pi, settings.Open, MarkChanged);
         CheckSources();
@@ -168,6 +172,8 @@ public sealed unsafe class Plugin : IDalamudPlugin
         try { movementSpeed.Update(); }
         catch (Exception error) { Report(error); }
         try { autoRefocus.Update(); }
+        catch (Exception error) { Report(error); }
+        try { uiEnhancements.Update(); }
         catch (Exception error) { Report(error); }
         try
         {
@@ -401,6 +407,8 @@ public sealed unsafe class Plugin : IDalamudPlugin
                 catch (Exception e) { log.Warning(e, "Could not fully clean up Movement Speed."); }
                 try { autoRefocus.Dispose(); }
                 catch (Exception e) { log.Warning(e, "Could not fully clean up Auto Refocus."); }
+                try { uiEnhancements.Dispose(); }
+                catch (Exception e) { log.Warning(e, "Could not fully clean up UI enhancements."); }
                 statistics.Dispose();
             }).GetAwaiter().GetResult();
         }
