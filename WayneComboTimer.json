@@ -2,7 +2,7 @@
   "Author": "WayneXXDD",
   "Name": "Nexus HUD",
   "InternalName": "WayneComboTimer",
-  "AssemblyVersion": "1.6.2.0",
+  "AssemblyVersion": "1.6.3.0",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "IsTestingExclusive": false,
@@ -21,5 +21,5 @@
   "DownloadLinkInstall": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
   "DownloadLinkUpdate": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
   "IconUrl": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/main/assets/icon.png",
-  "Changelog": "Added Larger Dye Preview and Larger IME under UI. Both default to off and restore owned geometry on disable/unload. IME uses the active game text input without a custom native hook, with a configurable scale and one-time DR/FDR scale import. Source conflict protection is included. Existing feature settings are preserved."
+  "Changelog": "Movement Speed now has Default, Combat and Duty profiles. Priority: temporary macro > duty > combat > default. Duties and PvP matches use the duty multiplier for the entire instance, including combat. The new duty profile starts at 1.00; existing profiles, switches and chat feedback are retained. Temporary macros still clear on territory change. Speed calculation and native hook remain unchanged."
 }

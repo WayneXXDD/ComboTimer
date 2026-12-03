@@ -20,6 +20,7 @@ internal sealed class MovementSpeedUi(
         ImGui.Spacing();
         float normal = settings.DefaultMultiplier;
         float combat = settings.CombatMultiplier;
+        float duty = settings.DutyMultiplier;
         ImGui.SetNextItemWidth(180);
         if (ImGui.InputFloat("預設倍率", ref normal, .01f, .1f, "%.2f"))
         {
@@ -32,13 +33,20 @@ internal sealed class MovementSpeedUi(
             settings.CombatMultiplier = MovementSpeedRules.Normalize(combat);
             changed();
         }
-        if (ImGui.Button("兩種倍率回到 1.00"))
+        ImGui.SetNextItemWidth(180);
+        if (ImGui.InputFloat("任務內倍率 (副本 / PvP)", ref duty, .01f, .1f, "%.2f"))
         {
-            settings.DefaultMultiplier = settings.CombatMultiplier = 1f;
+            settings.DutyMultiplier = MovementSpeedRules.Normalize(duty);
             changed();
         }
-        ImGui.TextWrapped("1.00 保留遊戲原本的速度計算。未進入戰鬥使用預設倍率，進入戰鬥使用戰鬥中倍率。");
-        ImGui.TextWrapped("臨時指令優先於兩種設定；切換區域、登出或重載插件會清除臨時倍率。");
+        if (ImGui.Button("三種倍率回到 1.00"))
+        {
+            settings.DefaultMultiplier = settings.CombatMultiplier = settings.DutyMultiplier = 1f;
+            changed();
+        }
+        ImGui.TextWrapped("1.00 保留遊戲原本的速度計算。副本或 PvP 對戰內全程使用任務內倍率，包含戰鬥中。");
+        ImGui.TextWrapped("任務外：進入戰鬥用戰鬥中倍率，其他時間用預設倍率。狼獄停船場不會只因是 PvP 區域就套用任務內倍率。");
+        ImGui.TextWrapped("臨時指令優先於三種設定；切換區域、登出或重載插件會清除臨時倍率。");
         ImGui.Separator();
         ImGui.TextUnformatted("目前模式: " + controller.Mode);
         ImGui.TextUnformatted("選定倍率: " + controller.SelectedMultiplier.ToString("F2", CultureInfo.InvariantCulture) + "x");
@@ -51,7 +59,7 @@ internal sealed class MovementSpeedUi(
         ImGui.TextUnformatted("巨集指令");
         Command("/ctspeed 1", "臨時使用遊戲原本速度");
         Command("/ctspeed 1.10", "臨時使用 1.10 倍率");
-        Command("/ctspeed auto", "回到預設 / 戰鬥自動判斷");
+        Command("/ctspeed auto", "回到預設 / 戰鬥 / 任務內自動判斷");
         Command("/ctspeed toggle", "切換功能開關");
         Command("/ctspeed off", "關閉並清除臨時倍率");
         Command("/ctspeed status", "顯示目前狀態");

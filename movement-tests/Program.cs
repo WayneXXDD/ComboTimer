@@ -220,6 +220,61 @@ try
 }
 finally { System.Globalization.CultureInfo.CurrentCulture = feedbackCulture; }
 
+
+// Duty profile: temporary > duty > combat > default, with migration from two-profile settings.
+var migrated = JsonSerializer.Deserialize<MovementSpeedSettings>(
+    "{\"Enabled\":true,\"NotifyChat\":false,\"DefaultMultiplier\":1.15,\"CombatMultiplier\":1.05}")!;
+Check(migrated.Enabled && !migrated.NotifyChat && Near(migrated.DefaultMultiplier, 1.15f) &&
+    Near(migrated.CombatMultiplier, 1.05f) && migrated.DutyMultiplier == 1f,
+    "A previous configuration must retain both profiles and its switch; the new duty profile starts at native speed.");
+var three = new MovementSpeedSettings { Enabled = true, DefaultMultiplier = 1.2f,
+    CombatMultiplier = 1.1f, DutyMultiplier = .9f };
+var threeSession = new MovementSpeedSession();
+foreach (var scenario in new (bool Combat, bool Duty, MovementSpeedProfile Profile, float Value)[]
+{
+    (false,false,MovementSpeedProfile.Default,1.2f),
+    (true,false,MovementSpeedProfile.Combat,1.1f),
+    (false,true,MovementSpeedProfile.Duty,.9f),
+    (true,true,MovementSpeedProfile.Duty,.9f),
+})
+{
+    Check(threeSession.Profile(scenario.Combat, scenario.Duty) == scenario.Profile &&
+        Near(threeSession.Select(three, scenario.Combat, scenario.Duty), scenario.Value),
+        "Context and status mode must select the same priority.");
+    threeSession.SetTemporary(1.35f);
+    Check(threeSession.Profile(scenario.Combat, scenario.Duty) == MovementSpeedProfile.Temporary &&
+        Near(threeSession.Select(three, scenario.Combat, scenario.Duty), 1.35f),
+        "A macro must override all three automatic profiles.");
+    threeSession.Clear();
+    Check(Near(threeSession.Select(three, scenario.Combat, scenario.Duty), scenario.Value),
+        "Clearing a macro must restore the current context, including a duty in combat.");
+}
+threeSession.SetTemporary(1f);
+Check(threeSession.Select(three,true,true) == 1f, "A native-speed macro must still override the duty profile.");
+threeSession.Clear();
+Check(Near(threeSession.Select(three,true,true), .9f) &&
+    Near(threeSession.Select(three,true,false), 1.1f) &&
+    Near(threeSession.Select(three,false,false), 1.2f),
+    "Leaving a duty must immediately return to combat/default selection.");
+Check(Near(three.DefaultMultiplier, 1.2f) && Near(three.CombatMultiplier, 1.1f) &&
+    Near(three.DutyMultiplier, .9f), "Context changes and macros must not rewrite saved profiles.");
+foreach (float bad in new[] { float.NaN, float.PositiveInfinity, 0f, -1f })
+{
+    var brokenDuty = new MovementSpeedSettings { DutyMultiplier = bad };
+    brokenDuty.Normalize();
+    Check(brokenDuty.DutyMultiplier == 1, "A malformed duty multiplier must recover to native speed.");
+}
+foreach (bool pvp in new[] { false, true })
+foreach (bool bound in new[] { false, true })
+foreach (bool content in new[] { false, true })
+    Check(MovementSpeedContext.IsDuty(pvp,bound,content) == (pvp || bound || content),
+        "PvP matches, duty flags or current instance content must each identify duty context.");
+Check(!MovementSpeedContext.IsDuty(false,false,false),
+    "Open-world combat and a PvP lobby alone must not count as an active duty.");
+var savedThree = JsonSerializer.Deserialize<MovementSpeedSettings>(JsonSerializer.Serialize(three))!;
+Check(Near(savedThree.DutyMultiplier,.9f) && Near(savedThree.DefaultMultiplier,1.2f) &&
+    Near(savedThree.CombatMultiplier,1.1f), "All three independent multipliers must survive reload.");
+
 Console.WriteLine($"PASS: {checks} movement speed profile, macro, lifecycle, category and feedback checks.");
 Console.WriteLine("The delegate matches statically inspected FDR source. API 15 compilation checks managed references; native runtime validation still requires the game.");
 

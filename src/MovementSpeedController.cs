@@ -5,6 +5,7 @@ using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Hooking;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
+using FFXIVClientStructs.FFXIV.Client.Game;
 
 namespace WayneComboTimer;
 
@@ -52,7 +53,7 @@ internal sealed class MovementSpeedController : IDisposable
     private bool territoryFeedback;
     private long lastFeedbackError;
     private MovementSpeedSource source;
-    private bool disposed, wasReady, inCombat;
+    private bool disposed, wasReady, inCombat, inDuty;
     private volatile bool sourceRequested = true;
     private int resetRequested, retryRequested;
     private long lastSourceCheck, lastUpdateError;
@@ -64,7 +65,13 @@ internal sealed class MovementSpeedController : IDisposable
     internal bool Blocked => source != MovementSpeedSource.Clear;
     internal bool HasTemporary => session.Temporary.HasValue;
     internal bool Faulted => core.State == MovementSpeedState.Faulted || updateError is not null;
-    internal string Mode => HasTemporary ? "臨時指定" : inCombat ? "戰鬥中" : "預設";
+    internal string Mode => session.Profile(inCombat, inDuty) switch
+    {
+        MovementSpeedProfile.Temporary => "臨時指定",
+        MovementSpeedProfile.Duty => "任務內",
+        MovementSpeedProfile.Combat => "戰鬥中",
+        _ => "預設",
+    };
     internal string? BlockReason => source switch
     {
         MovementSpeedSource.Active => "DR / FDR 的 Movement Speed 已啟用，Nexus 對應功能已自動關閉。",
@@ -148,7 +155,7 @@ internal sealed class MovementSpeedController : IDisposable
         ReportSpeedChange(suppressNotification);
     }
 
-    private void UpdateCore()
+    private unsafe void UpdateCore()
     {
         if (Interlocked.Exchange(ref resetRequested, 0) != 0)
         { session.Clear(); territoryFeedback = true; }
@@ -160,11 +167,19 @@ internal sealed class MovementSpeedController : IDisposable
             changed();
             log.Warning("Movement Speed disabled because the DR/FDR source module is enabled.");
         }
-        bool ready = client.IsLoggedIn && objects.LocalPlayer is not null;
-        if (!ready && wasReady) session.Clear();
+        bool ready = client.IsLoggedIn && objects.LocalPlayer is not null &&
+            !conditions[ConditionFlag.BetweenAreas] && !conditions[ConditionFlag.BetweenAreas51];
+        var main = ready ? GameMain.Instance() : null;
+        ready = ready && main != null && main->TerritoryLoadState == 2;
+        // Loading pauses application, but only logout/territory changes clear a temporary macro.
+        // A brief between-areas flag without a territory event must not discard the macro.
+        if (!client.IsLoggedIn) session.Clear();
         wasReady = ready;
         inCombat = conditions[ConditionFlag.InCombat];
-        SelectedMultiplier = session.Select(settings, inCombat);
+        inDuty = ready && MovementSpeedContext.IsDuty(client.IsPvPExcludingDen,
+            conditions[ConditionFlag.BoundByDuty] || conditions[ConditionFlag.BoundByDuty56] ||
+            conditions[ConditionFlag.BoundByDuty95], main->CurrentContentFinderConditionId != 0);
+        SelectedMultiplier = session.Select(settings, inCombat, inDuty);
         if (Interlocked.Exchange(ref retryRequested, 0) != 0)
         { updateError = null; core.Update(false, 1, ready, false); }
         core.Update(settings.Enabled, SelectedMultiplier, ready, Blocked);
@@ -229,7 +244,7 @@ internal sealed class MovementSpeedController : IDisposable
         {
             case SpeedCommandKind.Help:
                 print("/ctspeed <倍率> : 臨時切換；跨區清除。1 = 遊戲原本速度。");
-                print("/ctspeed auto : 回到預設 / 戰鬥判斷；on / off / toggle : 開關；status : 狀態。");
+                print("/ctspeed auto : 回到預設 / 戰鬥 / 任務內判斷；on / off / toggle : 開關；status : 狀態。");
                 return;
             case SpeedCommandKind.Invalid:
                 print("倍率請輸入 0.01 至 10.00 的數字。0 或 auto 回到自動判斷。");
