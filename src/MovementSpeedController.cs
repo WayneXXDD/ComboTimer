@@ -48,6 +48,9 @@ internal sealed class MovementSpeedController : IDisposable
     private readonly Func<bool?> probeDr;
     private readonly MovementSpeedCore core;
     private readonly MovementSpeedSession session = new();
+    private readonly MovementSpeedFeedback feedback = new();
+    private bool territoryFeedback;
+    private long lastFeedbackError;
     private MovementSpeedSource source;
     private bool disposed, wasReady, inCombat;
     private volatile bool sourceRequested = true;
@@ -56,6 +59,7 @@ internal sealed class MovementSpeedController : IDisposable
     private string? updateError;
     private Exception? lastReportedError;
     internal float SelectedMultiplier { get; private set; } = 1f;
+    internal float EffectiveMultiplier => MovementSpeedFeedback.Effective(core.State, SelectedMultiplier);
     internal bool Enabled => settings.Enabled;
     internal bool Blocked => source != MovementSpeedSource.Clear;
     internal bool HasTemporary => session.Temporary.HasValue;
@@ -126,7 +130,7 @@ internal sealed class MovementSpeedController : IDisposable
     }
 
     // Called on the framework thread; native callbacks only read Core's published scalars.
-    internal void Update()
+    internal void Update(bool suppressNotification = false)
     {
         if (disposed) return;
         try { UpdateCore(); }
@@ -139,12 +143,15 @@ internal sealed class MovementSpeedController : IDisposable
             if (settings.Enabled) { settings.Enabled = false; changed(); }
             if (lastUpdateError == 0 || Stopwatch.GetElapsedTime(lastUpdateError).TotalSeconds >= 10)
             { lastUpdateError = Stopwatch.GetTimestamp(); log.Error(error, "Movement Speed update failed and was disabled."); }
+            return;
         }
+        ReportSpeedChange(suppressNotification);
     }
 
     private void UpdateCore()
     {
-        if (Interlocked.Exchange(ref resetRequested, 0) != 0) session.Clear();
+        if (Interlocked.Exchange(ref resetRequested, 0) != 0)
+        { session.Clear(); territoryFeedback = true; }
         RefreshSources();
         if (source == MovementSpeedSource.Active && settings.Enabled)
         {
@@ -165,6 +172,31 @@ internal sealed class MovementSpeedController : IDisposable
         {
             lastReportedError = error;
             log.Error(error, "Movement Speed suspended; native speed is passed through.");
+        }
+    }
+
+    private void ReportSpeedChange(bool suppress)
+    {
+        var change = feedback.Observe(wasReady, EffectiveMultiplier, settings.NotifyChat, suppress);
+        string reason = core.State switch
+        {
+            MovementSpeedState.Faulted => "掛鉤異常，已暫停",
+            MovementSpeedState.Conflict => "來源衝突或狀態未確認，已暫停",
+            MovementSpeedState.Disabled when source == MovementSpeedSource.Active => "DR / FDR 已啟用，已關閉",
+            MovementSpeedState.Disabled => "已關閉",
+            _ => territoryFeedback ? "切換區域，恢復自動" : Mode,
+        };
+        if (wasReady) territoryFeedback = false;
+        if (change is not { } value) return;
+        try { print(MovementSpeedFeedback.Message(value, reason)); }
+        catch (Exception error)
+        {
+            // Chat delivery must not disable a working speed module or retry every frame.
+            if (lastFeedbackError == 0 || Stopwatch.GetElapsedTime(lastFeedbackError).TotalSeconds >= 10)
+            {
+                lastFeedbackError = Stopwatch.GetTimestamp();
+                log.Warning(error, "Could not print the Movement Speed change notification.");
+            }
         }
     }
 
@@ -203,7 +235,7 @@ internal sealed class MovementSpeedController : IDisposable
                 print("倍率請輸入 0.01 至 10.00 的數字。0 或 auto 回到自動判斷。");
                 return;
             case SpeedCommandKind.Status:
-                Update(); PrintStatus(); return;
+                Update(suppressNotification: true); PrintStatus(); return;
             case SpeedCommandKind.Off:
                 SetEnabled(false); break;
             case SpeedCommandKind.Toggle:
@@ -221,13 +253,14 @@ internal sealed class MovementSpeedController : IDisposable
                 session.SetTemporary(command.Value);
                 break;
         }
-        Update();
+        // Explicit commands already print one status line; advance the feedback baseline quietly.
+        Update(suppressNotification: true);
         PrintStatus();
     }
 
     private void PrintStatus()
     {
-        string factor = SelectedMultiplier.ToString("F2", CultureInfo.InvariantCulture);
+        string factor = MovementSpeedFeedback.Factor(EffectiveMultiplier);
         print($"{Mode}: {factor}x. {Status}");
     }
 

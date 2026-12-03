@@ -178,7 +178,49 @@ Check(categories[3].Features.Count == 0, "Automation must remain an empty reserv
 Check(categories.SelectMany(c => c.Features).Order().SequenceEqual(Enumerable.Range(0, 9)),
     "Every feature must appear exactly once with original stable IDs.");
 
-Console.WriteLine($"PASS: {checks} movement speed profile, macro, lifecycle and category checks.");
+
+var oldSettings = JsonSerializer.Deserialize<MovementSpeedSettings>(
+    "{\"Enabled\":true,\"DefaultMultiplier\":1.05,\"CombatMultiplier\":1.12}")!;
+Check(oldSettings.NotifyChat && oldSettings.Enabled && Near(oldSettings.DefaultMultiplier, 1.05f),
+    "An existing configuration must gain notifications without changing saved speed profiles.");
+var mutedSettings = JsonSerializer.Deserialize<MovementSpeedSettings>(
+    JsonSerializer.Serialize(new MovementSpeedSettings { NotifyChat = false }))!;
+Check(!mutedSettings.NotifyChat, "The user's chat notification choice must survive reload.");
+
+var feedback = new MovementSpeedFeedback();
+Check(feedback.Observe(true, 1, true, false) is null, "Initial native speed must not print a message.");
+Check(feedback.Observe(true, 1.1f, true, false) == new MovementSpeedChange(1, 1.1f),
+    "An applied multiplier change must report the previous and new values.");
+Check(feedback.Observe(true, 1.1f, true, false) is null, "Identical profile values must not repeat a message.");
+Check(feedback.Observe(false, 1, true, false) is null, "Loading screens must not report intermediate native speed.");
+Check(feedback.Observe(false, 1, true, false) is null, "Repeated loading frames must remain quiet.");
+Check(feedback.Observe(true, 1.05f, true, false) == new MovementSpeedChange(1.1f, 1.05f),
+    "A territory reset must report the final resumed profile once.");
+Check(feedback.Observe(true, 1.05f, true, false) is null, "Territory resume must not repeat the notice.");
+Check(feedback.Observe(true, 1.12f, false, false) is null, "Muted notifications must remain quiet.");
+Check(feedback.Observe(true, 1.12f, true, false) is null, "Re-enabling chat must not replay suppressed changes.");
+Check(feedback.Observe(true, 1.5f, true, true) is null, "Explicit commands must not produce a second feedback line.");
+Check(feedback.Observe(true, 1.5f, true, false) is null, "Command feedback must update the automatic baseline.");
+Check(feedback.Observe(true, 1, true, false) == new MovementSpeedChange(1.5f, 1),
+    "Turning the feature off must report return to native speed once.");
+foreach (var state in Enum.GetValues<MovementSpeedState>())
+    Check(MovementSpeedFeedback.Effective(state, 1.12f) ==
+        (state == MovementSpeedState.Active ? 1.12f : 1),
+        "Inactive, conflicted or failed speed must never be reported as applied.");
+Check(MovementSpeedFeedback.Message(new(1, 1.1f), "combat") ==
+    "移速: 1.00x -> 1.10x (combat)", "Messages must show clear old/new multipliers.");
+Check(MovementSpeedFeedback.Factor(1.001f) == "1.001", "Valid macro precision must not be hidden by a two-decimal display.");
+Check(MovementSpeedFeedback.Message(new(1, float.BitIncrement(1f)), "macro").Contains("1.00000012"),
+    "Tiny valid changes must not render as identical values.");
+var feedbackCulture = System.Globalization.CultureInfo.CurrentCulture;
+try
+{
+    System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
+    Check(MovementSpeedFeedback.Factor(1.1f) == "1.10", "Chat multipliers must use invariant decimals.");
+}
+finally { System.Globalization.CultureInfo.CurrentCulture = feedbackCulture; }
+
+Console.WriteLine($"PASS: {checks} movement speed profile, macro, lifecycle, category and feedback checks.");
 Console.WriteLine("The delegate matches statically inspected FDR source. API 15 compilation checks managed references; native runtime validation still requires the game.");
 
 internal sealed class FakeHook(Func<float, float> transform) : IMovementSpeedHook

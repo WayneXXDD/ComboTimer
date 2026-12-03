@@ -9,6 +9,7 @@
   <ItemGroup>
     <Compile Include="../src/MovementSpeedRules.cs" Link="MovementSpeedRules.cs" />
     <Compile Include="../src/MovementSpeedCore.cs" Link="MovementSpeedCore.cs" />
+    <Compile Include="../src/MovementSpeedFeedback.cs" Link="MovementSpeedFeedback.cs" />
     <Compile Include="../src/FeatureCategories.cs" Link="FeatureCategories.cs" />
   </ItemGroup>
 </Project>
