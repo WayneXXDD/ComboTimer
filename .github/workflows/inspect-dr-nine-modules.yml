@@ -79,7 +79,7 @@ jobs:
                       properties=t.Properties.Select(p=>new {name=p.Name,type=p.PropertyType.FullName}).ToArray()
                   }).ToArray() });
                   var configSeeds = configs.Where(t => t.Fields.Any(f => Regex.IsMatch(f.Name,
-                      @"Speed|RepairThreshold|AllowNPCRepair|PageSize|FontScale|Scale$", RegexOptions.IgnoreCase)))
+                      @"Speed|Multiplier|NormalConfig|DutyConfig|RepairThreshold|AllowNPCRepair|PageSize|FontScale|Scale$", RegexOptions.IgnoreCase)))
                       .Select(t => t.DeclaringType ?? t).ToArray();
                   var selected = types.Where(t => prefixes.Any(p=>t.FullName.Contains(p, StringComparison.OrdinalIgnoreCase)) ||
                       configSeeds.Contains(t) || configSeeds.Any(p=>t.FullName.StartsWith(p.FullName + "/"))).Take(160).ToArray();
