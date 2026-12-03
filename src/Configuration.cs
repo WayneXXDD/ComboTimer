@@ -21,6 +21,7 @@ public sealed class Configuration : IPluginConfiguration
     public FpsSettings Fps { get; set; } = new();
     public ObjectScaleSettings ObjectScale { get; set; } = new();
     public MovementSpeedSettings MovementSpeed { get; set; } = new();
+    public AutoRefocusSettings AutoRefocus { get; set; } = new();
     public PingSettings Ping { get; set; } = new();
     public NextComboSettings NextCombo { get; set; } = new();
     public ComboVisualSettings ComboVisual { get; set; } = new();
@@ -82,6 +83,7 @@ public sealed class Configuration : IPluginConfiguration
         Modules = NormalizeModules(Modules);
         ObjectScale ??= new(); ObjectScale.Normalize();
         MovementSpeed ??= new(); MovementSpeed.Normalize();
+        AutoRefocus ??= new();
         EnemyHp ??= new(); EnemyDebuffs ??= new(); PersonalDebuffs ??= new();
         Distance ??= new(); Fps ??= new(); Ping ??= new(); ComboVisual ??= new(); NextCombo ??= new();
         ComboHintLayout.InitializePlacement(new Vector2(-45f + OffsetX, 15f + OffsetY), NextCombo);

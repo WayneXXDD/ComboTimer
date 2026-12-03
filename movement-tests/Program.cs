@@ -174,8 +174,8 @@ Check(categories.Count == 4 && categories[0].Name == "Combat" && categories[1].N
 Check(categories[0].Features.SequenceEqual(new[] { 0, 7, 8 }), "Combat must contain Combo, Object Scale and Movement Speed.");
 Check(categories[1].Features.SequenceEqual(new[] { 1, 2, 4, 3 }), "Distance must belong to UI.");
 Check(categories[2].Features.SequenceEqual(new[] { 5, 6 }), "FPS and Ping must belong to System.");
-Check(categories[3].Features.Count == 0, "Automation must remain an empty reserved group.");
-Check(categories.SelectMany(c => c.Features).Order().SequenceEqual(Enumerable.Range(0, 9)),
+Check(categories[3].Features.SequenceEqual(new[] { 9 }), "Automation must contain Auto Refocus with its new stable ID.");
+Check(categories.SelectMany(c => c.Features).Order().SequenceEqual(Enumerable.Range(0, 10)),
     "Every feature must appear exactly once with original stable IDs.");
 
 
