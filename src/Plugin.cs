@@ -43,6 +43,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
     private readonly AutoRefocusController autoRefocus;
     private readonly UiEnhancementController uiEnhancements;
     private readonly RoutineToolsController routines;
+    private readonly SecretController secret;
     private readonly bool speedCommandRegistered;
     private readonly Action placementChanged;
     private readonly bool[] originalLoaded = new bool[7];
@@ -86,12 +87,14 @@ public sealed unsafe class Plugin : IDalamudPlugin
         uiEnhancements = new(pi, lifecycle, gui, log, config.DyePreview, config.Ime, MarkChanged);
         routines = new(pi, data, client, objects, conditions, keys, gui, lifecycle, agentLifecycle, dutyState, interop, scanner,
             log, chat, toast, config.RoutineTools, MarkChanged, configRoot);
+        secret = new(pi, data, client, objects, conditions, interop, scanner, log, config.Secret, MarkChanged);
         settings = new(pi, config, log, ConflictReason, MarkChanged, ModuleStatus,
             new ObjectScaleUi(config.ObjectScale, objectScale, MarkChanged, drDirectory),
             new MovementSpeedUi(config.MovementSpeed, movementSpeed, MarkChanged),
             new AutoRefocusUi(autoRefocus),
             new UiEnhancementUi(uiEnhancements, config.Ime, MarkChanged),
-            new RoutineToolsUi(config.RoutineTools, routines, data, MarkChanged));
+            new RoutineToolsUi(config.RoutineTools, routines, data, MarkChanged),
+            new SecretUi(config.Secret, secret, MarkChanged));
         placementChanged = MarkChanged;
         statistics = new(dtr, pi, settings.Open, MarkChanged);
         CheckSources();
@@ -178,6 +181,8 @@ public sealed unsafe class Plugin : IDalamudPlugin
         try { autoRefocus.Update(); }
         catch (Exception error) { Report(error); }
         try { uiEnhancements.Update(); }
+        catch (Exception error) { Report(error); }
+        try { secret.Update(); }
         catch (Exception error) { Report(error); }
         try { routines.Update(); }
         catch (Exception error) { Report(error); }
@@ -415,6 +420,8 @@ public sealed unsafe class Plugin : IDalamudPlugin
                 catch (Exception e) { log.Warning(e, "Could not fully clean up Auto Refocus."); }
                 try { uiEnhancements.Dispose(); }
                 catch (Exception e) { log.Warning(e, "Could not fully clean up UI enhancements."); }
+                try { secret.Dispose(); }
+                catch (Exception e) { log.Warning(e, "Could not fully clean up Secret modules."); }
                 try { routines.Dispose(); }
                 catch (Exception e) { log.Warning(e, "Could not fully clean up routine tools."); }
                 statistics.Dispose();

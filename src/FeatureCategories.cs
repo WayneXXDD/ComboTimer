@@ -11,5 +11,6 @@ internal static class FeatureCategories
         new("UI", [1, 2, 4, 3, 10, 11, 15, 16]),
         new("System", [5, 6]),
         new("Automation", [9, 12, 13, 14]),
+        new("Secret", [17, 18, 19, 20, 21]),
     ];
 }

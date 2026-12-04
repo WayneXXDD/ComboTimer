@@ -2,8 +2,8 @@ name: Build and publish Nexus HUD
 on:
   workflow_dispatch:
   push:
-    branches: [main, improve/a-c1-c2, fix/enemy-hp-and-window-collapse, feature/next-combo-icons, chore/rename-nexus-hud, feature/draggable-combo-frames, fix/native-highlight-and-independent-drag, fix/contextual-combo-continuations, fix/one-step-ahead-combo-preview, fix/restore-current-combo-hints, feature/shared-combo-frame, feature/direct-hud-drag, feature/placement-lock-and-xy, fix/visible-placement-lock, feature/movement-speed-profiles, feature/speed-chat-feedback, feature/auto-refocus, feature/ui-enhancements, feature/duty-speed-profile, feature/five-routine-tools]
-    paths: ['src/**', 'tests/**', 'scale-tests/**', 'movement-tests/**', 'automation-tests/**', 'ui-tests/**', 'ui-native-tests/**', 'routines-tests/**', 'assets/**', 'WayneComboTimer.json', 'LICENSE', 'README.md', 'THIRD-PARTY-NOTICES.txt', '.github/**']
+    branches: [main, improve/a-c1-c2, fix/enemy-hp-and-window-collapse, feature/next-combo-icons, chore/rename-nexus-hud, feature/draggable-combo-frames, fix/native-highlight-and-independent-drag, fix/contextual-combo-continuations, fix/one-step-ahead-combo-preview, fix/restore-current-combo-hints, feature/shared-combo-frame, feature/direct-hud-drag, feature/placement-lock-and-xy, fix/visible-placement-lock, feature/movement-speed-profiles, feature/speed-chat-feedback, feature/auto-refocus, feature/ui-enhancements, feature/duty-speed-profile, feature/five-routine-tools, feature/secret-modules]
+    paths: ['src/**', 'tests/**', 'scale-tests/**', 'movement-tests/**', 'automation-tests/**', 'ui-tests/**', 'ui-native-tests/**', 'routines-tests/**', 'secret-tests/**', 'assets/**', 'WayneComboTimer.json', 'LICENSE', 'README.md', 'THIRD-PARTY-NOTICES.txt', '.github/**']
 permissions:
   contents: write
 concurrency:
@@ -56,6 +56,10 @@ jobs:
         run: |
           dotnet run --project routines-tests/RoutineChecks.csproj -c Release
           if ($LASTEXITCODE -ne 0) { throw 'Routine tool checks failed.' }
+      - name: Verify Secret settings, resources, packets and restoration
+        run: |
+          dotnet run --project secret-tests/SecretChecks.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { throw 'Secret checks failed.' }
       - name: Verify Object Scale rules, restoration and overhead height
         run: |
           dotnet run --project scale-tests/ObjectScaleChecks.csproj -c Release
@@ -78,7 +82,7 @@ jobs:
         run: ./.github/scripts/Package-Plugin.ps1
       - uses: actions/upload-artifact@v4
         with:
-          name: NexusHUD-1.6.4.0
+          name: NexusHUD-1.7.0.0
           path: artifacts/*
           if-no-files-found: error
       - name: Publish verified package

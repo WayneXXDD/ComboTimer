@@ -169,13 +169,13 @@ Check(MovementSpeedConflicts.Resolve(1, null, true) == MovementSpeedSource.Unkno
 Check(MovementSpeedConflicts.Resolve(1, false, false) == MovementSpeedSource.Unknown, "Failed queries must fail closed.");
 Check(MovementSpeedConflicts.Resolve(2, false, true) == MovementSpeedSource.Ambiguous, "Shared provider from two loaded sources must not be trusted.");
 var categories = FeatureCategories.All;
-Check(categories.Count == 4 && categories[0].Name == "Combat" && categories[1].Name == "UI" &&
+Check(categories.Count == 5 && categories[0].Name == "Combat" && categories[1].Name == "UI" &&
     categories[2].Name == "System" && categories[3].Name == "Automation", "User category order must be preserved.");
 Check(categories[0].Features.SequenceEqual(new[] { 0, 7, 8 }), "Combat must contain Combo, Object Scale and Movement Speed.");
 Check(categories[1].Features.SequenceEqual(new[] { 1, 2, 4, 3, 10, 11, 15, 16 }), "Existing UI order and new stable UI feature IDs must be preserved.");
 Check(categories[2].Features.SequenceEqual(new[] { 5, 6 }), "FPS and Ping must belong to System.");
 Check(categories[3].Features.SequenceEqual(new[] { 9, 12, 13, 14 }), "Automation must preserve Auto Refocus and append the new stable routine IDs.");
-Check(categories.SelectMany(c => c.Features).Order().SequenceEqual(Enumerable.Range(0, 17)),
+Check(categories.SelectMany(c => c.Features).Order().SequenceEqual(Enumerable.Range(0, 22)),
     "Every feature must appear exactly once with original stable IDs.");
 
 

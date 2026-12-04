@@ -2,12 +2,12 @@
   "Author": "WayneXXDD",
   "Name": "Nexus HUD",
   "InternalName": "WayneComboTimer",
-  "AssemblyVersion": "1.6.4.0",
+  "AssemblyVersion": "1.7.0.0",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "IsTestingExclusive": false,
   "Punchline": "Combat, UI and automation tools with independent switches.",
-  "Description": "Seventeen independently switchable tools grouped into Combat, UI, System and Automation. Includes DR/FDR-derived full auto repair, dialogue skip, cutscene skip, party-finder page sizing and fade suppression. Existing HUD and movement settings are retained. Open /ct for settings.",
+  "Description": "Twenty-two independently switchable tools grouped into Combat, UI, System, Automation and Secret. Includes five opt-in Secret modules. Existing HUD, movement and routine settings are retained. Open /ct for settings.",
   "RepoUrl": "https://github.com/WayneXXDD/ComboTimer",
   "Tags": [
     "UI",
@@ -21,5 +21,5 @@
   "DownloadLinkInstall": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
   "DownloadLinkUpdate": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
   "IconUrl": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/main/assets/icon.png",
-  "Changelog": "Added five opt-in DR/FDR-derived modules with complete source behavior: Auto Repair (bulk/individual self-repair, NPC event services and refresh), Auto Talk Skip (six native paths including subtitles/schedulers), Auto Cutscene Skip (seven native/Lua paths, PointMenu and reversible skip restriction patch), PF Page Size and No UI Fade (five native paths). Imports existing repair, cutscene zone and page-size settings once. Includes conflict detection, transactional hook cleanup and restoration. Existing four modules and HUD settings are unchanged."
+  "Changelog": "Added Secret: Walkable Casting, Fishing Animation (optional pause near players), Instant Sprint, Instant Return and No Clip Mode. Added six requested Chinese labels; existing settings retained."
 }
