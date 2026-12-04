@@ -3,7 +3,7 @@
     "Author": "WayneXXDD",
     "Name": "Nexus HUD",
     "InternalName": "WayneComboTimer",
-    "AssemblyVersion": "1.7.1.0",
+    "AssemblyVersion": "1.7.1.1",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
     "IsTestingExclusive": false,
@@ -22,6 +22,6 @@
     "DownloadLinkInstall": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "DownloadLinkUpdate": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "IconUrl": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/main/assets/icon.png",
-    "Changelog": "Added Instant Teleport（即刻傳送）to Secret. Instant Return and Instant Teleport each have an independent nearby-player pause option, enabled by default. Existing settings are retained. Added cancellation, timeout and actor/territory checks for teleport cleanup."
+    "Changelog": "Moved Instant Teleport directly below Instant Return in the Secret menu. Existing feature settings and behavior are retained."
   }
 ]
