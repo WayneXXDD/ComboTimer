@@ -87,7 +87,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
         uiEnhancements = new(pi, lifecycle, gui, log, config.DyePreview, config.Ime, MarkChanged);
         routines = new(pi, data, client, objects, conditions, keys, gui, lifecycle, agentLifecycle, dutyState, interop, scanner,
             log, chat, toast, config.RoutineTools, MarkChanged, configRoot);
-        secret = new(pi, data, client, objects, conditions, interop, scanner, log, config.Secret, MarkChanged);
+        secret = new(data, client, objects, conditions, interop, scanner, log, config.Secret, MarkChanged);
         settings = new(pi, config, log, ConflictReason, MarkChanged, ModuleStatus,
             new ObjectScaleUi(config.ObjectScale, objectScale, MarkChanged, drDirectory),
             new MovementSpeedUi(config.MovementSpeed, movementSpeed, MarkChanged),

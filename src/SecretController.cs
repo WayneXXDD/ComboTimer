@@ -1,7 +1,5 @@
-using System.Diagnostics;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.SubKinds;
-using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using Lumina.Excel.Sheets;
 using Action = System.Action;
@@ -10,7 +8,6 @@ namespace WayneComboTimer;
 
 internal sealed class SecretController : IDisposable
 {
-    private readonly IDalamudPluginInterface pi;
     private readonly IDataManager data;
     private readonly IClientState client;
     private readonly IObjectTable objects;
@@ -20,46 +17,31 @@ internal sealed class SecretController : IDisposable
     private readonly IPluginLog log;
     private readonly SecretSettings settings;
     private readonly Action changed;
-    private readonly Func<string,bool?> query;
-    private readonly DrModuleState[] source = Enumerable.Repeat(DrModuleState.Unknown,5).ToArray();
     private readonly ISecretNative?[] natives = new ISecretNative?[5];
     private readonly string?[] faults = new string?[5];
     private readonly Exception?[] pending = new Exception?[5];
     private RoutineNativeSupport? memory;
-    private volatile bool sourceRequested = true;
-    private long sourceTime, playersAt;
+    private long playersAt;
     private bool playersAround, disposed;
-    internal SecretController(IDalamudPluginInterface pi, IDataManager data, IClientState client, IObjectTable objects,
+    internal SecretController(IDataManager data, IClientState client, IObjectTable objects,
         ICondition conditions, IGameInteropProvider interop, ISigScanner scanner, IPluginLog log,
         SecretSettings settings, Action changed)
     {
-        this.pi=pi; this.data=data; this.client=client; this.objects=objects; this.conditions=conditions;
+        this.data=data; this.client=client; this.objects=objects; this.conditions=conditions;
         this.interop=interop; this.scanner=scanner; this.log=log; this.settings=settings; this.changed=changed;
-        var gate = pi.GetIpcSubscriber<string,bool?>("DailyRoutines.IsModuleEnabled");
-        query = name => gate.InvokeFunc(name);
-        pi.ActivePluginsChanged += PluginsChanged;
         client.TerritoryChanged += TerritoryChanged;
     }
     internal bool Enabled(int feature) => settings.Enabled(feature);
-    internal string? BlockReason(int feature) => source[feature] switch
-    {
-        DrModuleState.Active => "DR / FDR 的同名模組已啟用，Nexus 對應功能已自動關閉。",
-        DrModuleState.Unknown => "無法確認 DR / FDR 的同名模組狀態，暫停此功能。",
-        DrModuleState.Ambiguous => "同時載入多個 DR / FDR，無法確認同名模組狀態。",
-        _ => null,
-    };
-    internal string Status(int feature) => faults[feature] ?? BlockReason(feature) ??
+    internal string Status(int feature) => faults[feature] ??
         (!Enabled(feature) ? "此功能已關閉。" : feature == 1 && conditions[ConditionFlag.Fishing] &&
             settings.Fishing.PauseWhenPlayersAround && playersAround ? "附近有其他玩家，暫停取消釣魚動畫。" :
             natives[feature]?.Active == true ? "已啟用。" : "等待角色可操作或功能觸發。");
     internal void SetEnabled(int feature, bool value)
     {
-        if (disposed || value && BlockReason(feature) is not null) return;
+        if (disposed) return;
         settings.SetEnabled(feature,value); faults[feature]=null; pending[feature]=null;
-        TryRelease(feature); sourceRequested=true; changed();
+        TryRelease(feature); changed();
     }
-    private void PluginsChanged(IActivePluginsChangedEventArgs _)
-    { sourceRequested=true; PauseAll(); }
     private void TerritoryChanged(uint _)
     { playersAt=0; PauseAll(); }
     private void PauseAll()
@@ -68,21 +50,6 @@ internal sealed class SecretController : IDisposable
     }
     private bool Ready => client.IsLoggedIn && objects.LocalPlayer is not null &&
         !conditions[ConditionFlag.BetweenAreas] && !conditions[ConditionFlag.BetweenAreas51];
-    private void CheckSources()
-    {
-        if (!sourceRequested && sourceTime!=0 && Stopwatch.GetElapsedTime(sourceTime).TotalMilliseconds<500) return;
-        sourceTime=Stopwatch.GetTimestamp();
-        int loaded=pi.InstalledPlugins.Count(p=>p.IsLoaded && DrModuleRules.IsSource(p.InternalName));
-        for (int i=0;i<5;i++)
-        {
-            bool? active=null; bool success=false;
-            if (loaded==1) try { active=query(SecretRules.SourceModules[i]); success=true; } catch { }
-            source[i]=DrModuleRules.Resolve(loaded,active,success);
-            if (source[i]==DrModuleState.Active && settings.Enabled(i))
-            { settings.SetEnabled(i,false); changed(); }
-        }
-        sourceRequested=false;
-    }
     private void UpdatePlayers(long now)
     {
         if (playersAt!=0 && now-playersAt<1000) return;
@@ -108,7 +75,6 @@ internal sealed class SecretController : IDisposable
     internal void Update()
     {
         if (disposed) return;
-        CheckSources();
         long now=Environment.TickCount64;
         UpdatePlayers(now);
         for (int i=0;i<5;i++)
@@ -116,7 +82,7 @@ internal sealed class SecretController : IDisposable
             int feature=i;
             var error=Interlocked.Exchange(ref pending[i],null);
             if (error is not null) Fail(i,error);
-            if (!settings.Enabled(i) || source[i]!=DrModuleState.Clear || faults[i] is not null)
+            if (!settings.Enabled(i) || faults[i] is not null)
             { TryRelease(i); continue; }
             try
             {
@@ -161,7 +127,7 @@ internal sealed class SecretController : IDisposable
     {
         if (disposed) return;
         disposed=true; PauseAll();
-        pi.ActivePluginsChanged-=PluginsChanged; client.TerritoryChanged-=TerritoryChanged;
+        client.TerritoryChanged-=TerritoryChanged;
         for (int i=0;i<5;i++) TryRelease(i);
     }
 }
