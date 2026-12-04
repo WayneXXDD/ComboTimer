@@ -27,7 +27,7 @@ jobs:
           Invoke-WebRequest 'https://github.com/Dalamud-DailyRoutines/DailyRoutines/releases/download/2.3.0.0/latest.zip' -OutFile $zip
           Expand-Archive -LiteralPath $zip -DestinationPath $root
           $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json' }
-          $blob = Invoke-RestMethod -Headers $headers 'https://api.github.com/repos/WayneXXDD/ComboTimer/git/blobs/e6a9938442def6a0a6a72dc6c3f1ce007358056a'
+          $blob = Invoke-RestMethod -Headers $headers 'https://api.github.com/repos/WayneXXDD/ComboTimer/git/blobs/f2f3a39d71fa3adb9ff1a7fd366bfc9389ac651f'
           $payload = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(($blob.content -replace '\s',''))) | ConvertFrom-Json
           foreach ($file in $payload.files.PSObject.Properties) {
             [IO.File]::WriteAllText((Join-Path $probe $file.Name),[string]$file.Value,[Text.UTF8Encoding]::new($false))
