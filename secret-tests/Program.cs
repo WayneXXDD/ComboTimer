@@ -53,7 +53,9 @@ Check(FeatureLabels.For(11,"Larger IME")=="Larger IME（輸入法放大）","Req
 Check(FeatureLabels.For(16,"No UI Fade")=="No UI Fade（移除黒屏）","Requested fade wording changed.");
 Check(FeatureLabels.For(17,"Walkable Casting")=="Walkable Casting（移除詠唱減速）","Requested casting wording changed.");
 Check(FeatureLabels.For(21,"No Clip Mode")=="No Clip Mode（無視碰撞）","Requested collision wording changed.");
-Check(FeatureLabels.For(18,"Fishing Animation")=="Fishing Animation","Do not translate additional modules.");
+Check(FeatureLabels.For(18,"Fishing Animation")=="Fishing Animation（釣魚動畫）","Requested fishing wording changed.");
+Check(FeatureLabels.For(19,"Instant Sprint")=="Instant Sprint（即刻衝刺）","Requested sprint wording changed.");
+Check(FeatureLabels.For(20,"Instant Return")=="Instant Return（即刻返回）","Requested return wording changed.");
 var order=new List<string>();
 var life=new RoutineHookLifetime();
 life.Add(new Probe("first",order)); life.Add(new Probe("second",order,true));

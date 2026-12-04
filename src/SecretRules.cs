@@ -3,8 +3,6 @@ namespace WayneComboTimer;
 internal static class SecretRules
 {
     internal static readonly string[] Names = ["Walkable Casting", "Fishing Animation", "Instant Sprint", "Instant Return", "No Clip Mode"];
-    internal static readonly string[] SourceModules = ["AutoRemoveWalkableCastingActionSpeedPenalty",
-        "AutoCancelFSHAnimation", "InstantSprint", "InstantReturn", "NoClipMode"];
     internal static bool Sprint(int type, uint id) => type == 5 && id == 4 || type == 1 && id == 3;
     internal static uint SprintAction(int territoryUse, int gatheringJobIndex, uint normal)
         => territoryUse == 49 ? 31314u : territoryUse == 60 && gatheringJobIndex >= 0 ? 43357u : normal;

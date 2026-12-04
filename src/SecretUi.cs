@@ -5,7 +5,7 @@ namespace WayneComboTimer;
 internal sealed class SecretUi(SecretSettings settings, SecretController controller, Action changed)
 {
     internal bool Enabled(int feature) => controller.Enabled(feature);
-    internal string? BlockReason(int feature) => controller.BlockReason(feature);
+    internal string? BlockReason(int feature) => null;
     internal void SetEnabled(int feature, bool enabled) => controller.SetEnabled(feature,enabled);
     internal void Draw(int feature)
     {
