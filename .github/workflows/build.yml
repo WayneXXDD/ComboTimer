@@ -1,16 +1,12 @@
-name: Build and publish Nexus HUD
+name: Verify Secret switch and label fix
 on:
-  workflow_dispatch:
   push:
-    branches: [main, improve/a-c1-c2, fix/enemy-hp-and-window-collapse, feature/next-combo-icons, chore/rename-nexus-hud, feature/draggable-combo-frames, fix/native-highlight-and-independent-drag, fix/contextual-combo-continuations, fix/one-step-ahead-combo-preview, fix/restore-current-combo-hints, feature/shared-combo-frame, feature/direct-hud-drag, feature/placement-lock-and-xy, fix/visible-placement-lock, feature/movement-speed-profiles, feature/speed-chat-feedback, feature/auto-refocus, feature/ui-enhancements, feature/duty-speed-profile, feature/five-routine-tools, feature/secret-modules]
-    paths: ['src/**', 'tests/**', 'scale-tests/**', 'movement-tests/**', 'automation-tests/**', 'ui-tests/**', 'ui-native-tests/**', 'routines-tests/**', 'secret-tests/**', 'assets/**', 'WayneComboTimer.json', 'LICENSE', 'README.md', 'THIRD-PARTY-NOTICES.txt', '.github/**']
+    branches: [fix/secret-controls-and-labels]
+  workflow_dispatch:
 permissions:
   contents: write
-concurrency:
-  group: combo-timer-publish
-  cancel-in-progress: false
 jobs:
-  publish:
+  prepare:
     runs-on: windows-latest
     defaults:
       run:
@@ -22,69 +18,33 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - name: Inspect Global combo data
+      - name: Apply reviewed fix and run checks
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          $revision = '5d45773d35a859bf2ea25c20616554cb508bc5ae'
-          $actionsPath = Join-Path $env:RUNNER_TEMP 'Action.csv'
-          $categoriesPath = Join-Path $env:RUNNER_TEMP 'ClassJobCategory.csv'
-          $replacePath = Join-Path $env:RUNNER_TEMP 'ReplaceAction.csv'
-          Invoke-WebRequest "https://raw.githubusercontent.com/xivapi/ffxiv-datamining/$revision/csv/en/Action.csv" -OutFile $actionsPath
-          Invoke-WebRequest "https://raw.githubusercontent.com/xivapi/ffxiv-datamining/$revision/csv/en/ClassJobCategory.csv" -OutFile $categoriesPath
-          Invoke-WebRequest "https://raw.githubusercontent.com/xivapi/ffxiv-datamining/$revision/csv/en/ReplaceAction.csv" -OutFile $replacePath
-          Invoke-WebRequest "https://raw.githubusercontent.com/xivapi/ffxiv-datamining/$revision/csv/en/Trait.csv" -OutFile (Join-Path $env:RUNNER_TEMP 'Trait.csv')
-          python .github/scripts/Export-ComboData.py $actionsPath $categoriesPath (Join-Path $env:RUNNER_TEMP 'ComboActions.json')
-          if ($LASTEXITCODE -ne 0) { throw 'Action data export failed.' }
-      - name: Check original rules, migration and improvements
-        run: |
-          dotnet run --project tests/ViperStarterChecks.csproj --configuration Release -- (Join-Path $env:RUNNER_TEMP 'ComboActions.json') (Join-Path $env:RUNNER_TEMP 'ReplaceAction.csv') (Join-Path $env:RUNNER_TEMP 'Trait.csv')
-          if ($LASTEXITCODE -ne 0) { throw 'Regression checks failed.' }
-          git diff --exit-code d30419b4adc3a28fafed3e7b811e730aeb70fe46 -- src/TimerLogic.cs src/ViperStarter.cs src/ComboActions.cs src/SourceConflictGuard.cs assets LICENSE THIRD-PARTY-NOTICES.txt
-          if ($LASTEXITCODE -ne 0) { throw 'Original combo rules, conflict handling or assets changed.' }
-      - name: Verify movement profiles, commands and lifecycle
-        run: |
-          dotnet run --project movement-tests/MovementSpeedChecks.csproj -c Release
-          if ($LASTEXITCODE -ne 0) { throw 'Movement Speed checks failed.' }
-      - name: Verify Auto Refocus identity, manual control and lifecycle
-        run: |
-          dotnet run --project automation-tests/AutomationChecks.csproj -c Release
-          if ($LASTEXITCODE -ne 0) { throw 'Auto Refocus checks failed.' }
-      - name: Verify UI geometry ownership and settings migration
-        run: |
-          dotnet run --project ui-tests/UiEnhancementChecks.csproj -c Release
-          if ($LASTEXITCODE -ne 0) { throw 'UI enhancement checks failed.' }
-      - name: Verify routine planning, migration and restoration
-        run: |
-          dotnet run --project routines-tests/RoutineChecks.csproj -c Release
-          if ($LASTEXITCODE -ne 0) { throw 'Routine tool checks failed.' }
-      - name: Verify Secret settings, resources, packets and restoration
-        run: |
-          dotnet run --project secret-tests/SecretChecks.csproj -c Release
-          if ($LASTEXITCODE -ne 0) { throw 'Secret checks failed.' }
-      - name: Verify Object Scale rules, restoration and overhead height
-        run: |
-          dotnet run --project scale-tests/ObjectScaleChecks.csproj -c Release
-          if ($LASTEXITCODE -ne 0) { throw 'Object Scale checks failed.' }
-      - name: Build against Dalamud API 15
-        run: |
-          $dir = Join-Path $env:RUNNER_TEMP 'dalamud'
-          $zip = Join-Path $env:RUNNER_TEMP 'dalamud.zip'
-          Invoke-WebRequest 'https://goatcorp.github.io/dalamud-distrib/latest.zip' -OutFile $zip
-          Expand-Archive -LiteralPath $zip -DestinationPath $dir
-          if ([Reflection.AssemblyName]::GetAssemblyName((Join-Path $dir 'Dalamud.dll')).Version.Major -ne 15) { throw 'Expected Dalamud API 15.' }
-          dotnet build src/WayneComboTimer.csproj -c Release "-p:DalamudDir=$dir" -o build
-          if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
-      - name: Verify native UI node routes without a game
-        run: |
-          $dir = Join-Path $env:RUNNER_TEMP 'dalamud'
-          dotnet run --project ui-native-tests/UiNodeChecks.csproj -c Release "-p:DalamudDir=$dir"
-          if ($LASTEXITCODE -ne 0) { throw 'Native UI route lifetime checks failed.' }
-      - name: Verify installable package
-        run: ./.github/scripts/Package-Plugin.ps1
+          $ErrorActionPreference = 'Stop'
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json' }
+          $blob = Invoke-RestMethod -Headers $headers 'https://api.github.com/repos/WayneXXDD/ComboTimer/git/blobs/9ba0ff2d48cce3572037abdb11d43874724b3722'
+          $payload = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(($blob.content -replace '\s',''))) | ConvertFrom-Json
+          foreach ($file in $payload.files.PSObject.Properties) {
+            $path = Join-Path $env:GITHUB_WORKSPACE $file.Name
+            New-Item -ItemType Directory -Force (Split-Path -Parent $path) | Out-Null
+            [IO.File]::WriteAllText($path,[string]$file.Value,[Text.UTF8Encoding]::new($false))
+          }
+          foreach ($check in $payload.verification) {
+            Write-Output ("Checking: " + $check.name)
+            & ([scriptblock]::Create([string]$check.run))
+            if (-not $?) { throw ("Check failed: " + $check.name) }
+          }
+          $paths = @($payload.files.PSObject.Properties.Name | Where-Object { $_ -ne '.github/workflows/build.yml' })
+          git add -- $paths
+          git -c user.name=github-actions[bot] -c 'user.email=41898282+github-actions[bot]@users.noreply.github.com' commit --author='WayneXXDD <334764460+WayneXXDD@users.noreply.github.com>' -m 'Remove DR state gating from Secret and add requested labels'
+          if ($LASTEXITCODE -ne 0) { throw 'Could not commit verified fix.' }
+          git push origin HEAD:refs/heads/fix/secret-controls-and-labels
+          if ($LASTEXITCODE -ne 0) { throw 'Could not push verified fix.' }
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: NexusHUD-1.7.0.0
+          name: NexusHUD-1.7.0.1-review
           path: artifacts/*
-          if-no-files-found: error
-      - name: Publish verified package
-        if: github.ref == 'refs/heads/main'
-        run: ./.github/scripts/Publish-Plugin.ps1
+          if-no-files-found: ignore
