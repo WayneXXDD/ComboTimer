@@ -3,7 +3,7 @@
     "Author": "WayneXXDD",
     "Name": "Nexus HUD",
     "InternalName": "WayneComboTimer",
-    "AssemblyVersion": "1.7.0.0",
+    "AssemblyVersion": "1.7.0.1",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
     "IsTestingExclusive": false,
@@ -22,6 +22,6 @@
     "DownloadLinkInstall": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "DownloadLinkUpdate": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "IconUrl": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/main/assets/icon.png",
-    "Changelog": "Added Secret: Walkable Casting, Fishing Animation (optional pause near players), Instant Sprint, Instant Return and No Clip Mode. Added six requested Chinese labels; existing settings retained."
+    "Changelog": "Secret switches no longer query or depend on DR/FDR module state. Added the requested Chinese labels: Fishing Animation（釣魚動畫）, Instant Sprint（即刻衝刺）, Instant Return（即刻返回）. Existing settings and native safeguards are retained."
   }
 ]
