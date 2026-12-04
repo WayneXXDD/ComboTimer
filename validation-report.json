@@ -1,9 +1,9 @@
 {
   "Name": "Nexus HUD",
-  "Version": "1.7.0.1",
-  "SourceCommit": "a322f5a2211d7405084b4d7fff6b91b1ccd85e4c",
-  "ZipSHA256": "2CB6CD3664685DEC558713315BDCE4E2DF19ECCB63D3559EAD1C5566EB5DFD50",
-  "DllSHA256": "EC15B1948FA68C3BC189F4A1AB1BB7DD4253D6357ABD8C6B68BAEC74B875FF30",
+  "Version": "1.7.1.0",
+  "SourceCommit": "32dc23ac2766980c411dbfb9828de0a2ad072939",
+  "ZipSHA256": "DDD4D30266E36B26583D62D98FB5457C3EB939B4C31114476955556A7A48A842",
+  "DllSHA256": "6FCCE6E092589B8E9691CABA9FA069EA6A0B88C75F2770D510810A45577A3FCB",
   "OriginalComboRulesUnchanged": true,
   "ConflictGuardUnchanged": true,
   "ExistingWarningProgressDefaultsUnchanged": true,
@@ -32,7 +32,10 @@
   "SecretHookLifetimeChecksPassed": true,
   "SecretNativeDelegatesCompiled": true,
   "FishingAnimationResourceCount": 96,
-  "RequestedChineseLabelCount": 9,
+  "RequestedChineseLabelCount": 10,
+  "OptionalSecretModuleCount": 6,
+  "IndependentReturnAndTeleportNearbyOptionsChecked": true,
+  "TeleportPacketAndCancellationChecksPassed": true,
   "InGameTested": false,
   "GameFpsMeasured": false
 }
