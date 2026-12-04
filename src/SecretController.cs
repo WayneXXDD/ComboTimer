@@ -17,9 +17,9 @@ internal sealed class SecretController : IDisposable
     private readonly IPluginLog log;
     private readonly SecretSettings settings;
     private readonly Action changed;
-    private readonly ISecretNative?[] natives = new ISecretNative?[5];
-    private readonly string?[] faults = new string?[5];
-    private readonly Exception?[] pending = new Exception?[5];
+    private readonly ISecretNative?[] natives = new ISecretNative?[SecretRules.Count];
+    private readonly string?[] faults = new string?[SecretRules.Count];
+    private readonly Exception?[] pending = new Exception?[SecretRules.Count];
     private RoutineNativeSupport? memory;
     private long playersAt;
     private bool playersAround, disposed;
@@ -35,13 +35,16 @@ internal sealed class SecretController : IDisposable
     internal string Status(int feature) => faults[feature] ??
         (!Enabled(feature) ? "此功能已關閉。" : feature == 1 && conditions[ConditionFlag.Fishing] &&
             settings.Fishing.PauseWhenPlayersAround && playersAround ? "附近有其他玩家，暫停取消釣魚動畫。" :
+            feature == 3 && settings.ReturnPauseWhenPlayersAround && playersAround ? "附近有其他玩家，使用原本的返回流程。" :
+            feature == 5 && settings.Teleport.PauseWhenPlayersAround && playersAround ? "附近有其他玩家，使用原本的傳送流程。" :
             natives[feature]?.Active == true ? "已啟用。" : "等待角色可操作或功能觸發。");
     internal void SetEnabled(int feature, bool value)
     {
         if (disposed) return;
         settings.SetEnabled(feature,value); faults[feature]=null; pending[feature]=null;
-        TryRelease(feature); changed();
+        TryRelease(feature); RefreshPlayers(); changed();
     }
+    internal void RefreshPlayers() => playersAt=0;
     private void TerritoryChanged(uint _)
     { playersAt=0; PauseAll(); }
     private void PauseAll()
@@ -54,7 +57,7 @@ internal sealed class SecretController : IDisposable
     {
         if (playersAt!=0 && now-playersAt<1000) return;
         playersAt=now; playersAround=false;
-        if (!Ready || !(settings.InstantReturn || settings.Fishing.Enabled && settings.Fishing.PauseWhenPlayersAround)) return;
+        if (!Ready || !(settings.InstantReturn && settings.ReturnPauseWhenPlayersAround || settings.Fishing.Enabled && settings.Fishing.PauseWhenPlayersAround || settings.Teleport.Enabled)) return;
         var local=objects.LocalPlayer;
         foreach (var obj in objects)
             if (obj is IPlayerCharacter player && player.EntityId!=local!.EntityId &&
@@ -71,13 +74,20 @@ internal sealed class SecretController : IDisposable
             SecretRules.SprintAction((int)(territory?.TerritoryIntendedUse.RowId ?? 0),job?.DohDolJobIndex ?? -1,normal);
     }
     private bool ReturnAllowed() => Ready && !client.IsPvP &&
-        !conditions[(ConditionFlag)55] && !conditions[(ConditionFlag)59] && !playersAround;
+        !conditions[(ConditionFlag)55] && !conditions[(ConditionFlag)59] &&
+        SecretRules.NearbyAllowed(settings.ReturnPauseWhenPlayersAround,playersAround);
+    private bool TeleportAllowed() => Ready && SecretRules.NearbyAllowed(settings.Teleport.PauseWhenPlayersAround,playersAround);
+    private TeleportPlayer? TeleportPlayerSnapshot()
+    {
+        var player=objects.LocalPlayer;
+        return !Ready || player is null ? null : new(player.GameObjectId,player.EntityId,client.TerritoryType,player.Position,player.Rotation);
+    }
     internal void Update()
     {
         if (disposed) return;
         long now=Environment.TickCount64;
         UpdatePlayers(now);
-        for (int i=0;i<5;i++)
+        for (int i=0;i<SecretRules.Count;i++)
         {
             int feature=i;
             var error=Interlocked.Exchange(ref pending[i],null);
@@ -95,6 +105,7 @@ internal sealed class SecretController : IDisposable
                     2 => new InstantSprintNative(memory,interop,SprintAction,e=>QueueFailure(feature,e)),
                     3 => new InstantReturnNative(memory,interop,ReturnAllowed,()=>client.TerritoryType,e=>QueueFailure(feature,e)),
                     4 => new NoClipNative(memory,interop,e=>QueueFailure(feature,e)),
+                    5 => new InstantTeleportNative(memory,interop,TeleportAllowed,TeleportPlayerSnapshot,()=>playersAround,e=>QueueFailure(feature,e)),
                     _ => throw new ArgumentOutOfRangeException(nameof(feature)),
                 };
                 natives[i]!.Active=i!=1 || SecretRules.Fishing(true,conditions[ConditionFlag.Fishing],
@@ -128,6 +139,6 @@ internal sealed class SecretController : IDisposable
         if (disposed) return;
         disposed=true; PauseAll();
         client.TerritoryChanged-=TerritoryChanged;
-        for (int i=0;i<5;i++) TryRelease(i);
+        for (int i=0;i<SecretRules.Count;i++) TryRelease(i);
     }
 }

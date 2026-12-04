@@ -2,7 +2,10 @@ namespace WayneComboTimer;
 
 internal static class SecretRules
 {
-    internal static readonly string[] Names = ["Walkable Casting", "Fishing Animation", "Instant Sprint", "Instant Return", "No Clip Mode"];
+    internal const int Count = 6;
+    internal static bool NearbyAllowed(bool pauseWhenPlayersAround, bool playersAround)
+        => !pauseWhenPlayersAround || !playersAround;
+    internal static readonly string[] Names = ["Walkable Casting", "Fishing Animation", "Instant Sprint", "Instant Return", "No Clip Mode", "Instant Teleport"];
     internal static bool Sprint(int type, uint id) => type == 5 && id == 4 || type == 1 && id == 3;
     internal static uint SprintAction(int territoryUse, int gatheringJobIndex, uint normal)
         => territoryUse == 49 ? 31314u : territoryUse == 60 && gatheringJobIndex >= 0 ? 43357u : normal;

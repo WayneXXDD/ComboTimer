@@ -14,6 +14,7 @@ internal static class FeatureLabels
         19 => "Instant Sprint（即刻衝刺）",
         20 => "Instant Return（即刻返回）",
         21 => "No Clip Mode（無視碰撞）",
+        22 => "Instant Teleport（即刻傳送）",
         _ => english,
     };
 }

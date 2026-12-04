@@ -61,7 +61,7 @@ internal sealed class SettingsUi : IDisposable
         }
     }
 
-    internal void Open(int page = 0) { selected = Math.Clamp(page, 0, 21); open = true; }
+    internal void Open(int page = 0) { selected = Math.Clamp(page, 0, 22); open = true; }
 
     internal void Draw()
     {
@@ -147,7 +147,7 @@ internal sealed class SettingsUi : IDisposable
                 case 10: uiEnhancements.Draw(0); break;
                 case 11: uiEnhancements.Draw(1); break;
                 case >= 12 and <= 16: routines.Draw(selected - 12); break;
-                case >= 17 and <= 21: secret.Draw(selected - 17); break;
+                case >= 17 and <= 22: secret.Draw(selected - 17); break;
             }
             ImGui.Spacing();
             ImGui.Separator();
@@ -168,7 +168,7 @@ internal sealed class SettingsUi : IDisposable
             7 => "Object Scale", 8 => "Movement Speed", 9 => "Auto Refocus",
             10 => "Larger Dye Preview", 11 => "Larger IME",
             >= 12 and <= 16 => RoutineRules.Names[feature - 12],
-            >= 17 and <= 21 => SecretRules.Names[feature - 17],
+            >= 17 and <= 22 => SecretRules.Names[feature - 17],
             _ => Names[feature],
         };
         return FeatureLabels.For(feature,english);
