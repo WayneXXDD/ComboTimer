@@ -36,7 +36,7 @@ jobs:
             & ([scriptblock]::Create([string]$check.run))
             if (-not $?) { throw ("Check failed: " + $check.name) }
           }
-          $paths = @($payload.files.PSObject.Properties.Name)
+          $paths = @($payload.files.PSObject.Properties.Name | Where-Object { $_ -ne '.github/workflows/build.yml' })
           git add -- $paths
           git -c user.name=github-actions[bot] -c 'user.email=41898282+github-actions[bot]@users.noreply.github.com' commit --author='WayneXXDD <334764460+WayneXXDD@users.noreply.github.com>' -m 'Add five Secret modules and six requested Chinese labels'
           if ($LASTEXITCODE -ne 0) { throw 'Could not commit verified sources.' }
