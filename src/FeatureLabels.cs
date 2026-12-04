@@ -1,0 +1,16 @@
+namespace WayneComboTimer;
+
+internal static class FeatureLabels
+{
+    // Display labels only: persisted feature IDs and original module identities stay stable.
+    internal static string For(int feature, string english) => feature switch
+    {
+        7 => "Object Scale（模組縮放）",
+        9 => "Auto Refocus（重新焦點）",
+        11 => "Larger IME（輸入法放大）",
+        16 => "No UI Fade（移除黒屏）",
+        17 => "Walkable Casting（移除詠唱減速）",
+        21 => "No Clip Mode（無視碰撞）",
+        _ => english,
+    };
+}

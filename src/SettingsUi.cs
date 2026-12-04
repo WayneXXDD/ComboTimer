@@ -21,6 +21,7 @@ internal sealed class SettingsUi : IDisposable
     private readonly AutoRefocusUi autoRefocus;
     private readonly UiEnhancementUi uiEnhancements;
     private readonly RoutineToolsUi routines;
+    private readonly SecretUi secret;
     private readonly IFontHandle? font;
     private readonly bool[] importSelection = new bool[7];
     private ImportPreview? importPreview;
@@ -40,10 +41,10 @@ internal sealed class SettingsUi : IDisposable
     internal SettingsUi(IDalamudPluginInterface pi, Configuration config, IPluginLog log,
         Func<int, string?> conflictReason, Action changed, Func<int, string?> runtimeStatus,
         ObjectScaleUi objectScale, MovementSpeedUi movementSpeed, AutoRefocusUi autoRefocus,
-        UiEnhancementUi uiEnhancements, RoutineToolsUi routines)
+        UiEnhancementUi uiEnhancements, RoutineToolsUi routines, SecretUi secret)
     {
         this.pi = pi; c = config; this.log = log; this.conflictReason = conflictReason; this.changed = changed; this.runtimeStatus = runtimeStatus;
-        this.objectScale = objectScale; this.movementSpeed = movementSpeed; this.autoRefocus = autoRefocus; this.uiEnhancements = uiEnhancements; this.routines = routines;
+        this.objectScale = objectScale; this.movementSpeed = movementSpeed; this.autoRefocus = autoRefocus; this.uiEnhancements = uiEnhancements; this.routines = routines; this.secret = secret;
         var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "msjh.ttc");
         if (File.Exists(path))
         {
@@ -60,7 +61,7 @@ internal sealed class SettingsUi : IDisposable
         }
     }
 
-    internal void Open(int page = 0) { selected = Math.Clamp(page, 0, 16); open = true; }
+    internal void Open(int page = 0) { selected = Math.Clamp(page, 0, 21); open = true; }
 
     internal void Draw()
     {
@@ -95,7 +96,7 @@ internal sealed class SettingsUi : IDisposable
         {
             var size = SettingsWindowLayout.CaptureExpanded(collapsedThisFrame, ImGui.GetWindowSize(), c.WindowSize);
             if (size != c.WindowSize) { c.WindowSize = size; changed(); }
-            ImGui.BeginChild("modules", new Vector2(225 * scale, 0), true);
+            ImGui.BeginChild("modules", new Vector2(290 * scale, 0), true);
             try
             {
             ImGui.TextUnformatted("功能");
@@ -146,6 +147,7 @@ internal sealed class SettingsUi : IDisposable
                 case 10: uiEnhancements.Draw(0); break;
                 case 11: uiEnhancements.Draw(1); break;
                 case >= 12 and <= 16: routines.Draw(selected - 12); break;
+                case >= 17 and <= 21: secret.Draw(selected - 17); break;
             }
             ImGui.Spacing();
             ImGui.Separator();
@@ -160,9 +162,17 @@ internal sealed class SettingsUi : IDisposable
     }
 
     private static string FeatureName(int feature)
-        => feature == 7 ? "Object Scale" : feature == 8 ? "Movement Speed"
-            : feature == 9 ? "Auto Refocus" : feature == 10 ? "Larger Dye Preview"
-            : feature == 11 ? "Larger IME" : feature >= 12 ? RoutineRules.Names[feature - 12] : Names[feature];
+    {
+        string english = feature switch
+        {
+            7 => "Object Scale", 8 => "Movement Speed", 9 => "Auto Refocus",
+            10 => "Larger Dye Preview", 11 => "Larger IME",
+            >= 12 and <= 16 => RoutineRules.Names[feature - 12],
+            >= 17 and <= 21 => SecretRules.Names[feature - 17],
+            _ => Names[feature],
+        };
+        return FeatureLabels.For(feature,english);
+    }
 
     private void DrawFeatureEntry(int feature)
     {
@@ -172,10 +182,12 @@ internal sealed class SettingsUi : IDisposable
             string? conflict = feature < Names.Length ? conflictReason(feature)
                 : feature == 7 ? (objectScale.Blocked ? "DR 的 Object Scale 已啟用或狀態無法確認。" : null)
                 : feature == 8 ? movementSpeed.BlockReason : feature == 9 ? autoRefocus.BlockReason
-                : feature < 12 ? uiEnhancements.BlockReason(feature - 10) : routines.BlockReason(feature - 12);
+                : feature < 12 ? uiEnhancements.BlockReason(feature - 10)
+                : feature < 17 ? routines.BlockReason(feature - 12) : secret.BlockReason(feature - 17);
             bool enabled = feature < Names.Length ? c.Modules[feature]
                 : feature == 7 ? objectScale.Enabled : feature == 8 ? movementSpeed.Enabled : feature == 9 ? autoRefocus.Enabled
-                : feature < 12 ? uiEnhancements.Enabled(feature - 10) : routines.Enabled(feature - 12);
+                : feature < 12 ? uiEnhancements.Enabled(feature - 10)
+                : feature < 17 ? routines.Enabled(feature - 12) : secret.Enabled(feature - 17);
             ImGui.BeginDisabled(conflict is not null && !enabled);
             if (ImGui.Checkbox("##enabled", ref enabled))
             {
@@ -183,6 +195,7 @@ internal sealed class SettingsUi : IDisposable
                 else if (feature == 8) movementSpeed.SetEnabled(enabled);
                 else if (feature == 9) autoRefocus.SetEnabled(enabled);
                 else if (feature is 10 or 11) uiEnhancements.SetEnabled(feature - 10, enabled);
+                else if (feature >= 17) secret.SetEnabled(feature - 17, enabled);
                 else if (feature >= 12) routines.SetEnabled(feature - 12, enabled);
                 else
                 {
@@ -197,7 +210,14 @@ internal sealed class SettingsUi : IDisposable
             if (conflict is not null && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
                 ImGui.SetTooltip(conflict);
             ImGui.SameLine();
-            if (ImGui.Selectable(FeatureName(feature), selected == feature)) selected = feature;
+            var label=FeatureName(feature);
+            var position=ImGui.GetCursorScreenPos();
+            float width=Math.Max(80,ImGui.GetContentRegionAvail().X);
+            float height=Math.Max(ImGui.GetTextLineHeight(),ImGui.CalcTextSize(label,false,width).Y);
+            if (ImGui.Selectable("##feature",selected==feature,ImGuiSelectableFlags.None,new Vector2(width,height))) selected=feature;
+            var next=ImGui.GetCursorScreenPos();
+            ImGui.SetCursorScreenPos(position); ImGui.PushTextWrapPos(ImGui.GetCursorPosX()+width);
+            ImGui.TextUnformatted(label); ImGui.PopTextWrapPos(); ImGui.SetCursorScreenPos(next);
             ImGui.Spacing();
         }
         finally { ImGui.PopID(); }

@@ -156,7 +156,7 @@ Check(malformed.Repair.RepairThreshold == 20 && malformed.Repair.ImportComplete,
     "A malformed source file must leave defaults and must not break plugin initialization.");
 // The CI runner discards these small isolated directories; no user configuration is touched.
 
-Check(FeatureCategories.All.SelectMany(c=>c.Features).Order().SequenceEqual(Enumerable.Range(0,17)),
+Check(FeatureCategories.All.SelectMany(c=>c.Features).Order().SequenceEqual(Enumerable.Range(0,22)),
     "All stable feature IDs must appear exactly once.");
 Check(FeatureCategories.All[0].Features.SequenceEqual(new[]{0,7,8}) &&
     FeatureCategories.All[2].Features.SequenceEqual(new[]{5,6}),
