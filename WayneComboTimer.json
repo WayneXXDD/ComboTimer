@@ -2,12 +2,12 @@
   "Author": "WayneXXDD",
   "Name": "Nexus HUD",
   "InternalName": "WayneComboTimer",
-  "AssemblyVersion": "1.7.0.1",
+  "AssemblyVersion": "1.7.1.0",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "IsTestingExclusive": false,
   "Punchline": "Combat, UI and automation tools with independent switches.",
-  "Description": "Twenty-two independently switchable tools grouped into Combat, UI, System, Automation and Secret. Includes five opt-in Secret modules. Existing HUD, movement and routine settings are retained. Open /ct for settings.",
+  "Description": "Twenty-three independently switchable tools grouped into Combat, UI, System, Automation and Secret. Includes six opt-in Secret modules. Existing HUD, movement and routine settings are retained. Open /ct for settings.",
   "RepoUrl": "https://github.com/WayneXXDD/ComboTimer",
   "Tags": [
     "UI",
@@ -21,5 +21,5 @@
   "DownloadLinkInstall": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
   "DownloadLinkUpdate": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
   "IconUrl": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/main/assets/icon.png",
-  "Changelog": "Secret switches no longer query or depend on DR/FDR module state. Added the requested Chinese labels: Fishing Animation（釣魚動畫）, Instant Sprint（即刻衝刺）, Instant Return（即刻返回）. Existing settings and native safeguards are retained."
+  "Changelog": "Added Instant Teleport（即刻傳送）to Secret. Instant Return and Instant Teleport each have an independent nearby-player pause option, enabled by default. Existing settings are retained. Added cancellation, timeout and actor/territory checks for teleport cleanup."
 }
