@@ -24,7 +24,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json' }
-          $blob = Invoke-RestMethod -Headers $headers 'https://api.github.com/repos/WayneXXDD/ComboTimer/git/blobs/2b23a3e45b1cc77cc23d3921fe46c2867ba7f27b'
+          $blob = Invoke-RestMethod -Headers $headers 'https://api.github.com/repos/WayneXXDD/ComboTimer/git/blobs/2eb736cf0af06b1f931bd6b937edaaa799a3070b'
           $payload = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(($blob.content -replace '\s',''))) | ConvertFrom-Json
           foreach ($file in $payload.files.PSObject.Properties) {
             $path = Join-Path $env:GITHUB_WORKSPACE $file.Name
