@@ -59,13 +59,13 @@ var again=resets.Apply(baseline,new(){MaxDistance=80,Fov=1.2f});
 Check(resets.Restore(again)==baseline,"A game reset must not turn our applied limit into the new baseline.");
 var id=new CameraZoomIdentity(1,2,3);var replacement=new CameraZoomIdentity(1,4,3);
 var session=new CameraZoomSession();
-var owned=session.Apply(id,baseline,new(){MaxDistance=80,Fov=1.2f});
+var owned=session.Update(id,baseline,new(){MaxDistance=80,Fov=1.2f});
 Check(session.HasLease,"Camera lease not acquired.");
 Check(session.Restore(replacement,baseline)==baseline && !session.HasLease,"A replaced camera must never receive an old camera's restore.");
-session.Apply(id,baseline,new(){MaxDistance=80,Fov=1.2f});
-Check(session.Apply(replacement,baseline,new(){MaxDistance=50,Fov=1}) is {MaxDistance:50,Fov:1},"New camera did not acquire its own baseline.");
-Check(session.Restore(replacement,session.Apply(replacement,baseline,new(){MaxDistance=50,Fov=1}))==baseline,"Replacement camera restoration used an old baseline.");
-session.Apply(id,baseline,new());session.Forget();
+session.Update(id,baseline,new(){MaxDistance=80,Fov=1.2f});
+Check(session.Update(replacement,baseline,new(){MaxDistance=50,Fov=1}) is {MaxDistance:50,Fov:1},"New camera did not acquire its own baseline.");
+Check(session.Restore(replacement,session.Update(replacement,baseline,new(){MaxDistance=50,Fov=1}))==baseline,"Replacement camera restoration used an old baseline.");
+session.Update(id,baseline,new());session.Forget();
 Check(!session.HasLease && session.Restore(id,owned)==owned,"Handoff to another camera plugin must never write a restore.");
 bool Ready(bool logged=true,bool player=true,bool between=false,bool cutscene=false,bool gpose=false,int index=0,int mode=1,bool auto=false)
  => CameraZoomRules.NormalView(logged,player,between,cutscene,gpose,index,mode,auto);
@@ -84,4 +84,34 @@ foreach(var invalid in new[]{baseline with {MaxDistance=float.NaN},baseline with
  try { new CameraZoomLease().Apply(invalid,new());throw new Exception("Unsafe snapshot was accepted."); }
  catch(ArgumentException) { checks++; }
 }
-Console.WriteLine($"Camera Zoom checks passed: {checks}");
+// Regression: an extended world camera must never be clamped to 20 or have FOV reset
+// merely because the player loads a territory or switches to a special camera.
+foreach(var flags in new[]{(Zoom:true,Fov:true),(Zoom:true,Fov:false),(Zoom:false,Fov:true)})
+{
+ var profile=new CameraZoomSettings {MaxDistance=70,Fov=1.1f,ZoomEnabled=flags.Zoom,FovEnabled=flags.Fov};
+ var travel=new CameraZoomSession();
+ var travelling=travel.Update(id,baseline,profile);
+ if(flags.Zoom) travelling=travelling with {Distance=68,InterpDistance=67,SavedDistance=68};
+ var suspended=new[]{Ready(between:true),Ready(cutscene:true),Ready(gpose:true),Ready(mode:0),Ready(index:2),Ready(logged:false)};
+ for(int zone=0;zone<3;zone++)
+ {
+  foreach(bool normal in suspended)
+  {
+   Check(travel.Update(id,travelling,profile,normal)==travelling,"Suspension restored/clamped the camera while still enabled.");
+   Check(travel.HasLease,"Suspension discarded the baseline needed for disable/unload.");
+  }
+  Check(travel.Update(id,travelling,profile,Ready())==travelling,"Resume changed the user's current distance or FOV.");
+ }
+ var disabled=travel.Restore(id,travelling);
+ Check(disabled.MaxDistance==20 && disabled.Fov==.78f,"Disable after repeated loading must still restore the original bounds and FOV.");
+ Check(disabled.Distance==(flags.Zoom?20:6),"Disable after loading must clamp an extended distance only when zoom was owned.");
+}
+var changing=new CameraZoomSession();
+var moving=changing.Update(id,baseline,new(){MaxDistance=70,Fov=1.1f}) with {Distance=60,InterpDistance=60,SavedDistance=60};
+changing.Update(id,moving,new(),normal:false);
+moving=moving with {Distance=45,InterpDistance=44,SavedDistance=45};
+Check(changing.Update(id,moving,new(){MaxDistance=70,Fov=1.1f}).Distance==45,"Resume must not force an old cached zoom over a user/game change.");
+Check(changing.Update(replacement,baseline,new(),normal:false)==baseline,"A replacement camera must remain untouched while loading.");
+var newCamera=changing.Update(replacement,baseline,new(){MaxDistance=70,Fov=1.1f});
+Check(changing.Restore(replacement,newCamera)==baseline,"A camera replaced during loading must get its own baseline.");
+Console.WriteLine($"Camera Zoom checks passed: {checks}; includes repeated loading/special-camera hold and resume regressions.");

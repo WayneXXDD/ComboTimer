@@ -87,8 +87,11 @@ internal sealed class CameraZoomSession
     private CameraZoomIdentity owner;
     private CameraZoomLease? lease;
     internal bool HasLease => lease is not null;
-    internal CameraZoomState Apply(CameraZoomIdentity current,CameraZoomState state,CameraZoomSettings settings)
+    internal CameraZoomState Update(CameraZoomIdentity current,CameraZoomState state,CameraZoomSettings settings,bool normal=true)
     {
+        // Loading and special cameras must not restore or clamp the world camera. Keep the lease
+        // for disable/unload, and reacquire the current identity before applying on resume.
+        if (!normal) return state;
         if (lease is not null && current!=owner) Forget();
         if (lease is null) { lease=new(); owner=current; }
         return lease.Apply(state,settings);

@@ -22,7 +22,6 @@ internal sealed unsafe class CameraZoomController : IDisposable
     private readonly CameraZoomSession session=new();
     private long sourceAt,tickAt;
     private volatile bool sourcesRequested=true;
-    private int resetRequested;
     private bool disposed,applied;
     private string? fault;
     internal string? BlockReason { get; private set; }
@@ -45,11 +44,12 @@ internal sealed unsafe class CameraZoomController : IDisposable
     {
         if (disposed || value && BlockReason is not null) return;
         settings.Enabled=value; fault=null;
-        Interlocked.Exchange(ref resetRequested,1); Refresh(); changed();
+        Refresh(); changed();
     }
     internal void Refresh() { tickAt=0; sourcesRequested=true; }
     private void PluginsChanged(IActivePluginsChangedEventArgs _) => sourcesRequested=true;
-    private void TerritoryChanged(uint _) { Interlocked.Exchange(ref resetRequested,1); tickAt=0; }
+    // A territory transition is a pause, not a disable. Restoring here would pull the camera in.
+    private void TerritoryChanged(uint _) => tickAt=0;
     private void Forget() { session.Forget(); applied=false; }
     private void CheckSources(long now)
     {
@@ -115,7 +115,6 @@ internal sealed unsafe class CameraZoomController : IDisposable
         {
             long now=Environment.TickCount64;
             CheckSources(now);
-            if (Interlocked.Exchange(ref resetRequested,0)!=0) Restore();
             if (BlockReason is not null) return;
             if (!settings.Enabled || fault is not null || !settings.ZoomEnabled && !settings.FovEnabled) { Restore(); return; }
             if (tickAt!=0 && now-tickAt<100) return;
@@ -123,9 +122,8 @@ internal sealed unsafe class CameraZoomController : IDisposable
             settings.Normalize();
             if (!TryCamera(out var camera,out var identity,out var current,out bool normal))
             { applied=false; return; }
-            if (!normal) { Restore(); return; }
-            CameraZoomMemory.Write(camera,current,session.Apply(identity,current,settings));
-            applied=settings.ZoomEnabled || settings.FovEnabled;
+            CameraZoomMemory.Write(camera,current,session.Update(identity,current,settings,normal));
+            applied=normal;
         }
         catch (Exception error)
         {

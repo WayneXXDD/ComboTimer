@@ -37,7 +37,7 @@ internal sealed class CameraZoomUi(CameraZoomSettings settings,CameraZoomControl
         ImGui.Separator();
         ImGui.TextWrapped("使用遊戲原本的滾輪拉近或拉遠。此處只提高最大距離，不會自動把鏡頭拉到最遠。");
         ImGui.TextWrapped("關閉功能時，會復原仍由 Nexus 管理的設定；若已拉得超過原上限，會收回原上限內。");
-        ImGui.TextWrapped("一般第三人稱鏡頭生效；切區、過場、第一人稱與拍照模式暫停，回到一般鏡頭後再套用。");
+        ImGui.TextWrapped("切區時保留目前鏡頭設定；過場、第一人稱與拍照模式暫停寫入，回到一般鏡頭後繼續套用。");
         ImGui.TextWrapped("使用前請先關閉 FFXIVZoomHack。其他鏡頭工具若同時寫入相同設定，數值會互相覆蓋。");
     }
 }

@@ -33,6 +33,26 @@ unsafe
   CameraZoomMemory.Write(camera,far,restored);
   Check(camera->MaxDistance==20 && camera->Distance==20 && camera->InterpDistance==20 && camera->SavedDistance==20,"Zoom restore did not clamp all owned distance fields.");
   Check(camera->MinFoV==.69f && camera->MaxFoV==.78f && camera->FoV==.78f,"FOV restore failed.");
+  var journey=new CameraZoomSession();
+  var profile=new CameraZoomSettings {MaxDistance=70,Fov=1.1f};
+  var id=new CameraZoomIdentity(1,(nint)camera,2);
+  var start=CameraZoomMemory.Read(camera);
+  CameraZoomMemory.Write(camera,start,journey.Update(id,start,profile));
+  camera->Distance=65;camera->InterpDistance=64;camera->SavedDistance=65;
+  for(int zone=0;zone<3;zone++)
+  {
+   var heldBytes=bytes.ToArray();
+   var loading=CameraZoomMemory.Read(camera);
+   CameraZoomMemory.Write(camera,loading,journey.Update(id,loading,profile,normal:false));
+   Check(bytes.SequenceEqual(heldBytes),"Loading must not write any camera bytes or restore the default zoom.");
+   var resumed=CameraZoomMemory.Read(camera);
+   CameraZoomMemory.Write(camera,resumed,journey.Update(id,resumed,profile));
+   Check(bytes.SequenceEqual(heldBytes),"Resuming an unchanged camera must not zoom or alter FOV.");
+  }
+  var afterTravel=CameraZoomMemory.Read(camera);
+  CameraZoomMemory.Write(camera,afterTravel,journey.Restore(id,afterTravel));
+  Check(camera->MaxDistance==20 && camera->Distance==20 && camera->FoV==.78f,"Disable after loading failed to restore native camera fields.");
+  restored=CameraZoomMemory.Read(camera);
   var untouched=bytes.ToArray();
   try { CameraZoomMemory.Write(camera,restored,restored with {Fov=float.NaN});throw new Exception("Invalid native write accepted."); }
   catch(ArgumentException){checks++;}
