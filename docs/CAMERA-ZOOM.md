@@ -1,0 +1,20 @@
+# Camera Zoom
+
+Camera Zoom is UI feature 23. Existing feature IDs 0..22 and settings are preserved. The module defaults off. Zoom and FOV have independent switches.
+
+Reference comparison:
+- Supplied static FDR export: CustomizeSightDistance. It also hooks camera activation, distance limits/interpolation, changes vertical rotation and patches collision.
+- https://github.com/jayotterbein/FFXIV-Zoom-Hack/blob/master/FFXIVZoomHack/Form1.cs uses external-process writes to zoom/FOV fields.
+- https://github.com/aers/FFXIVClientStructs/blob/main/FFXIVClientStructs/FFXIV/Client/Game/Camera.cs exposes the current typed fields.
+
+This implementation only changes the normal world camera's maximum distance and FOV fields through the current SDK. It does not install camera hooks, patch instructions, change collision/vertical rotation, invoke another executable or depend on FDR binaries. Maximum distance is 20..100 (default 80); FOV is .1..2 radians (default .78), bounded away from zero and pi. Ordinary zoom controls remain available.
+
+The normal third-person view is eligible. Logged-out/loading states, cutscenes, GPose, first person, event auto-control and other active cameras suspend application. Current manager/camera identity and readable storage are checked each time. Cached addresses are identity tokens only; restoration reacquires the live camera. Changed/absent camera identities are never dereferenced through stored pointers.
+
+Owned limits and FOV values restore on disable, state transition, territory change or unload. Distances beyond a restored upper limit are clamped using current, interpolated and saved distance fields. Already-replaced values are preserved; partial ownership cannot create inverted bounds. Game resets can rebase a value before reapplication.
+
+Loaded Cammy/EasyZoomReborn/CameraPlugin and DR/FDR CustomizeSightDistance are checked separately from the original seven-module conflict guard. Known active owners disable this module and receive a handoff. Unknown DR/FDR state suspends this module. An external FFXIVZoomHack process is not enumerated or controlled; close it before enabling Nexus camera settings.
+
+All camera writes run in the framework update path or framework-thread disposal. Normal updates are limited to 10 per second, with no writes when values already match. There are no new commands and no automatic settings imports.
+
+Validation includes settings bounds, independent switches, partial ownership, foreign writes, camera replacement/handoff, loading/cutscene/GPose eligibility, SDK offsets and allocated-camera storage tests. Native field tests invoke no game functions. Build and tests do not establish in-game behavior or measured FPS.
