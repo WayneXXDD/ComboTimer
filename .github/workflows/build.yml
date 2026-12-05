@@ -1,12 +1,16 @@
-name: Verify camera territory-transition fix
+name: Build and publish Nexus HUD
 on:
   workflow_dispatch:
   push:
-    branches: [fix/camera-zone-pulse]
+    branches: [main, improve/a-c1-c2, fix/enemy-hp-and-window-collapse, feature/next-combo-icons, chore/rename-nexus-hud, feature/draggable-combo-frames, fix/native-highlight-and-independent-drag, fix/contextual-combo-continuations, fix/one-step-ahead-combo-preview, fix/restore-current-combo-hints, feature/shared-combo-frame, feature/direct-hud-drag, feature/placement-lock-and-xy, fix/visible-placement-lock, feature/movement-speed-profiles, feature/speed-chat-feedback, feature/auto-refocus, feature/ui-enhancements, feature/duty-speed-profile, feature/five-routine-tools, feature/secret-modules, fix/secret-controls-and-labels, feature/instant-teleport, fix/secret-menu-order, feature/camera-zoom, fix/camera-zone-pulse]
+    paths: ['src/**', 'tests/**', 'scale-tests/**', 'movement-tests/**', 'automation-tests/**', 'ui-tests/**', 'ui-native-tests/**', 'routines-tests/**', 'secret-tests/**', 'camera-tests/**', 'camera-native-tests/**', 'assets/**', 'WayneComboTimer.json', 'LICENSE', 'README.md', 'THIRD-PARTY-NOTICES.txt', '.github/**']
 permissions:
   contents: write
+concurrency:
+  group: combo-timer-publish
+  cancel-in-progress: false
 jobs:
-  verify:
+  publish:
     runs-on: windows-latest
     defaults:
       run:
@@ -18,42 +22,78 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - name: Prepare camera fix and run all verification
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Inspect Global combo data
         run: |
-          $ErrorActionPreference = 'Stop'
-          $json = gh api repos/WayneXXDD/ComboTimer/git/blobs/da31fad629ae1a6264742f5a0fd7f0ee4f7fb74a | ConvertFrom-Json
-          if ($LASTEXITCODE -ne 0) { throw 'Could not read reviewed source bundle.' }
-          $payload = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($json.content)) | ConvertFrom-Json
-          foreach ($file in $payload.files.PSObject.Properties) {
-            if ($file.Name -match '(^/|^[A-Za-z]:|(^|/)\.\.(/|$))') { throw 'Unexpected repository path.' }
-            $parent = Split-Path $file.Name -Parent
-            if ($parent) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
-            [IO.File]::WriteAllText((Join-Path (Get-Location) $file.Name), $file.Value, [Text.UTF8Encoding]::new($false))
-          }
-          $index = 0
-          foreach ($check in $payload.verification) {
-            Write-Host "Running $($check.name)"
-            $script = Join-Path $env:RUNNER_TEMP "camera-fix-check-$index.ps1"
-            [IO.File]::WriteAllText($script, "$" + "ErrorActionPreference = 'Stop'" + [Environment]::NewLine + $check.script, [Text.UTF8Encoding]::new($false))
-            & $script
-            if ($LASTEXITCODE -ne 0) { throw "Failed: $($check.name)" }
-            $index++
-          }
-          foreach ($file in $payload.files.PSObject.Properties) {
-            if ($file.Name -ne '.github/workflows/build.yml') { git add -- $file.Name }
-          }
-          $env:GIT_AUTHOR_NAME = 'WayneXXDD'
-          $env:GIT_AUTHOR_EMAIL = '334764460+WayneXXDD@users.noreply.github.com'
-          $env:GIT_COMMITTER_NAME = 'github-actions[bot]'
-          $env:GIT_COMMITTER_EMAIL = '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m 'Keep camera values across territory loading'
-          if ($LASTEXITCODE -ne 0) { throw 'Could not commit verified changes.' }
-          git push origin HEAD:fix/camera-zone-pulse
-          if ($LASTEXITCODE -ne 0) { throw 'Could not push verified changes.' }
+          $revision = '5d45773d35a859bf2ea25c20616554cb508bc5ae'
+          $actionsPath = Join-Path $env:RUNNER_TEMP 'Action.csv'
+          $categoriesPath = Join-Path $env:RUNNER_TEMP 'ClassJobCategory.csv'
+          $replacePath = Join-Path $env:RUNNER_TEMP 'ReplaceAction.csv'
+          Invoke-WebRequest "https://raw.githubusercontent.com/xivapi/ffxiv-datamining/$revision/csv/en/Action.csv" -OutFile $actionsPath
+          Invoke-WebRequest "https://raw.githubusercontent.com/xivapi/ffxiv-datamining/$revision/csv/en/ClassJobCategory.csv" -OutFile $categoriesPath
+          Invoke-WebRequest "https://raw.githubusercontent.com/xivapi/ffxiv-datamining/$revision/csv/en/ReplaceAction.csv" -OutFile $replacePath
+          Invoke-WebRequest "https://raw.githubusercontent.com/xivapi/ffxiv-datamining/$revision/csv/en/Trait.csv" -OutFile (Join-Path $env:RUNNER_TEMP 'Trait.csv')
+          python .github/scripts/Export-ComboData.py $actionsPath $categoriesPath (Join-Path $env:RUNNER_TEMP 'ComboActions.json')
+          if ($LASTEXITCODE -ne 0) { throw 'Action data export failed.' }
+      - name: Check original rules, migration and improvements
+        run: |
+          dotnet run --project tests/ViperStarterChecks.csproj --configuration Release -- (Join-Path $env:RUNNER_TEMP 'ComboActions.json') (Join-Path $env:RUNNER_TEMP 'ReplaceAction.csv') (Join-Path $env:RUNNER_TEMP 'Trait.csv')
+          if ($LASTEXITCODE -ne 0) { throw 'Regression checks failed.' }
+          git diff --exit-code d30419b4adc3a28fafed3e7b811e730aeb70fe46 -- src/TimerLogic.cs src/ViperStarter.cs src/ComboActions.cs src/SourceConflictGuard.cs assets LICENSE THIRD-PARTY-NOTICES.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Original combo rules, conflict handling or assets changed.' }
+      - name: Verify movement profiles, commands and lifecycle
+        run: |
+          dotnet run --project movement-tests/MovementSpeedChecks.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { throw 'Movement Speed checks failed.' }
+      - name: Verify Auto Refocus identity, manual control and lifecycle
+        run: |
+          dotnet run --project automation-tests/AutomationChecks.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { throw 'Auto Refocus checks failed.' }
+      - name: Verify UI geometry ownership and settings migration
+        run: |
+          dotnet run --project ui-tests/UiEnhancementChecks.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { throw 'UI enhancement checks failed.' }
+      - name: Verify routine planning, migration and restoration
+        run: |
+          dotnet run --project routines-tests/RoutineChecks.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { throw 'Routine tool checks failed.' }
+      - name: Verify Secret settings, resources, packets and restoration
+        run: |
+          dotnet run --project secret-tests/SecretChecks.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { throw 'Secret checks failed.' }
+      - name: Verify camera settings, ownership and state transitions
+        run: |
+          dotnet run --project camera-tests/CameraZoomChecks.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { throw 'Camera Zoom checks failed.' }
+      - name: Verify Object Scale rules, restoration and overhead height
+        run: |
+          dotnet run --project scale-tests/ObjectScaleChecks.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { throw 'Object Scale checks failed.' }
+      - name: Build against Dalamud API 15
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'dalamud'
+          $zip = Join-Path $env:RUNNER_TEMP 'dalamud.zip'
+          Invoke-WebRequest 'https://goatcorp.github.io/dalamud-distrib/latest.zip' -OutFile $zip
+          Expand-Archive -LiteralPath $zip -DestinationPath $dir
+          if ([Reflection.AssemblyName]::GetAssemblyName((Join-Path $dir 'Dalamud.dll')).Version.Major -ne 15) { throw 'Expected Dalamud API 15.' }
+          dotnet build src/WayneComboTimer.csproj -c Release "-p:DalamudDir=$dir" -o build
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
+      - name: Verify native UI node routes without a game
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'dalamud'
+          dotnet run --project ui-native-tests/UiNodeChecks.csproj -c Release "-p:DalamudDir=$dir"
+          if ($LASTEXITCODE -ne 0) { throw 'Native UI route lifetime checks failed.' }
+      - name: Verify camera SDK fields and restoration in allocated test storage
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'dalamud'
+          dotnet run --project camera-native-tests/CameraMemoryChecks.csproj -c Release "-p:DalamudDir=$dir"
+          if ($LASTEXITCODE -ne 0) { throw 'Camera SDK field checks failed.' }
+      - name: Verify installable package
+        run: ./.github/scripts/Package-Plugin.ps1
       - uses: actions/upload-artifact@v4
         with:
-          name: NexusHUD-1.7.2.1-preview
+          name: NexusHUD-1.7.2.1
           path: artifacts/*
           if-no-files-found: error
+      - name: Publish verified package
+        if: github.ref == 'refs/heads/main'
+        run: ./.github/scripts/Publish-Plugin.ps1
