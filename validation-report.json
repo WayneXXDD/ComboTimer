@@ -1,9 +1,9 @@
 {
   "Name": "Nexus HUD",
-  "Version": "1.7.1.1",
-  "SourceCommit": "e2f3cdf7b92a25c406d3454dd472fe4c12a34546",
-  "ZipSHA256": "A3B093FDAA359FCDDE180DFE14399C5EF5D0CBA2D31CC48D8B72B342BBCA4EDC",
-  "DllSHA256": "4B64DF65D770D4927FE68A4ECB0C0D4D852FD3BF1B7B9F9FDDC82A1B2B07E504",
+  "Version": "1.7.2.0",
+  "SourceCommit": "a7e49c1426cae0b3733cd62b9823600d475c3921",
+  "ZipSHA256": "00C38DE6A5106A6C402D027F78EEA2496A25D5082B2ACC299E87D773D1BD84E5",
+  "DllSHA256": "044F6101B3CFA61A2ED783C4A3F27D48FC0EE58E8A498B2461D4E6D66ECDD000",
   "OriginalComboRulesUnchanged": true,
   "ConflictGuardUnchanged": true,
   "ExistingWarningProgressDefaultsUnchanged": true,
@@ -36,6 +36,9 @@
   "OptionalSecretModuleCount": 6,
   "IndependentReturnAndTeleportNearbyOptionsChecked": true,
   "TeleportPacketAndCancellationChecksPassed": true,
+  "CameraZoomDisabledByDefault": true,
+  "CameraZoomRulesAndRestorationChecksPassed": true,
+  "CameraSdkFieldLayoutAndScratchMemoryChecksPassed": true,
   "InGameTested": false,
   "GameFpsMeasured": false
 }

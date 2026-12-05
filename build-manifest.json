@@ -3,12 +3,12 @@
     "Author": "WayneXXDD",
     "Name": "Nexus HUD",
     "InternalName": "WayneComboTimer",
-    "AssemblyVersion": "1.7.1.1",
+    "AssemblyVersion": "1.7.2.0",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
     "IsTestingExclusive": false,
     "Punchline": "Combat, UI and automation tools with independent switches.",
-    "Description": "Twenty-three independently switchable tools grouped into Combat, UI, System, Automation and Secret. Includes six opt-in Secret modules. Existing HUD, movement and routine settings are retained. Open /ct for settings.",
+    "Description": "Twenty-four independently switchable tools grouped into Combat, UI, System, Automation and Secret. Includes six opt-in Secret modules. Includes independently adjustable camera distance and FOV. Existing HUD, movement and routine settings are retained. Open /ct for settings.",
     "RepoUrl": "https://github.com/WayneXXDD/ComboTimer",
     "Tags": [
       "UI",
@@ -17,11 +17,12 @@
       "distance",
       "FPS",
       "ping",
-      "movement"
+      "movement",
+      "camera"
     ],
     "DownloadLinkInstall": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "DownloadLinkUpdate": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "IconUrl": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/main/assets/icon.png",
-    "Changelog": "Moved Instant Teleport directly below Instant Return in the Secret menu. Existing feature settings and behavior are retained."
+    "Changelog": "Added Camera Zoom under UI with independent maximum-distance and FOV controls. Includes camera-state suspension, owned-value restoration and camera-plugin conflict checks. New module defaults off; existing settings are retained."
   }
 ]
