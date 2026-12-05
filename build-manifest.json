@@ -3,7 +3,7 @@
     "Author": "WayneXXDD",
     "Name": "Nexus HUD",
     "InternalName": "WayneComboTimer",
-    "AssemblyVersion": "1.7.2.0",
+    "AssemblyVersion": "1.7.2.1",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
     "IsTestingExclusive": false,
@@ -23,6 +23,6 @@
     "DownloadLinkInstall": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "DownloadLinkUpdate": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "IconUrl": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/main/assets/icon.png",
-    "Changelog": "Added Camera Zoom under UI with independent maximum-distance and FOV controls. Includes camera-state suspension, owned-value restoration and camera-plugin conflict checks. New module defaults off; existing settings are retained."
+    "Changelog": "Fixed camera zoom/FOV jumping during territory loading. Temporary loading and special-camera states now hold existing values without restoring the default zoom. Disable/unload restoration and existing settings are retained."
   }
 ]
