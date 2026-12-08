@@ -44,10 +44,10 @@ jobs:
         run: |
           dotnet run --project movement-tests/MovementSpeedChecks.csproj -c Release
           if ($LASTEXITCODE -ne 0) { throw 'Movement Speed checks failed.' }
-      - name: Verify Auto Refocus identity, manual control and lifecycle
+      - name: Verify shared DR / FDR conflict resolution
         run: |
           dotnet run --project automation-tests/AutomationChecks.csproj -c Release
-          if ($LASTEXITCODE -ne 0) { throw 'Auto Refocus checks failed.' }
+          if ($LASTEXITCODE -ne 0) { throw 'DR / FDR conflict checks failed.' }
       - name: Verify UI geometry ownership and settings migration
         run: |
           dotnet run --project ui-tests/UiEnhancementChecks.csproj -c Release
@@ -91,7 +91,7 @@ jobs:
         run: ./.github/scripts/Package-Plugin.ps1
       - uses: actions/upload-artifact@v4
         with:
-          name: NexusHUD-1.7.2.2
+          name: NexusHUD-1.7.2.3
           path: artifacts/*
           if-no-files-found: error
       - name: Publish verified package
