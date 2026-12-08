@@ -70,8 +70,8 @@ var saved = JsonSerializer.Deserialize<ImeSettings>(JsonSerializer.Serialize(imp
 Check(saved.ImportComplete && saved.Scale == 2.5f && !saved.Enabled, "Saved import and switch must survive reload.");
 Check(FeatureCategories.All[1].Features.SequenceEqual(new[] {1,2,4,3,10,11,15,16,23}),
     "New UI features must be appended without changing existing IDs.");
-Check(FeatureCategories.All.SelectMany(c => c.Features).Order().SequenceEqual(Enumerable.Range(0,24)),
-    "Each feature must appear once.");
+Check(FeatureCategories.All.SelectMany(c => c.Features).Order().SequenceEqual(Enumerable.Range(0, 24).Where(id => id != 9)),
+    "Every existing feature must retain its ID, with only the retired Auto Refocus slot omitted.");
 
 Console.WriteLine($"PASS: {checks} UI ownership, geometry, migration and source-import checks.");
 internal sealed class Envelope
