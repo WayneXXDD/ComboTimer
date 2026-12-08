@@ -20,7 +20,10 @@ internal static class NativeHighlightChecks
         {
             var c = new ComboChainContext(native, active, last, recent, area, state, gun, mana, lemure, dance, kaeshi, danceIndex);
             int count = catalog.FillNext(c, job, level, output, adjust ?? identity, lit ?? allLit);
-            Check(output.Take(count).Order().SequenceEqual(wanted.Order()),
+            bool matches = job == 41
+                ? output.AsSpan(0, count).SequenceEqual(wanted)
+                : output.Take(count).Order().SequenceEqual(wanted.Order());
+            Check(matches,
                 $"Next chain: job={job}, native={native}, last={last}, level={level}, state={state}; expected [{string.Join(',', wanted)}], got [{string.Join(',', output.Take(count))}]");
             foreach (uint id in output.Take(count))
                 Check(catalog.TryGet(id, out var data) && data.Available(job, level), "Every result is learned by the current job");
@@ -95,24 +98,25 @@ internal static class NativeHighlightChecks
             Expect(41,start,[34608],ComboHighlightState.Flanksbane);
             Expect(41,start,[34609],ComboHighlightState.Hindstung);
             Expect(41,start,[34609],ComboHighlightState.Hindsbane);
-            Expect(41,start,[34608,34609]);
+            Expect(41,start,[34609,34608]);
             Expect(41,start,[34609],lit:id=>id==34609);
             Expect(41,start,[34608],level:19);
         }
         Expect(41,34608,[34610],ComboHighlightState.Flankstung);
-        Expect(41,34608,[34610,34611],ComboHighlightState.Hindsbane);
+        Expect(41,34608,[34611,34610],ComboHighlightState.Hindsbane);
         Expect(41,34609,[34612],ComboHighlightState.Hindstung);
-        Expect(41,34609,[34612,34613],ComboHighlightState.Flanksbane);
+        Expect(41,34609,[34613,34612],ComboHighlightState.Flanksbane);
         Expect(41,34610,[34607],ComboHighlightState.HonedReavers);
         Expect(41,34613,[34606],ComboHighlightState.HonedSteel);
         foreach(uint start in new uint[]{34614,34615})
         {
             Expect(41,start,[34616],ComboHighlightState.Grimhunters,area:true);
             Expect(41,start,[34617],ComboHighlightState.Grimskins,area:true);
-            Expect(41,start,[34616,34617],area:true);
+            Expect(41,start,[34617,34616],area:true);
         }
         Expect(41,34616,[34618],ComboHighlightState.Grimhunters,area:true);
         Expect(41,34617,[34619],ComboHighlightState.Grimskins,area:true);
+        Expect(41,34617,[34619,34618],area:true);
         Expect(41,34619,[34614],ComboHighlightState.HonedSteel,area:true);
         Expect(41,34606,[],ComboHighlightState.Reawakened|ComboHighlightState.HonedSteel);
 
