@@ -158,6 +158,11 @@ internal sealed partial class ComboHintCatalog
                 count = kept;
             }
         }
+
+        // Display the second Viper action family above the first when both are available.
+        if (count == 2)
+            (output[0], output[1]) = (output[1], output[0]);
+
         return count;
     }
 }
