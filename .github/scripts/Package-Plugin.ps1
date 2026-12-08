@@ -3,7 +3,7 @@ $m = Get-Content -Raw WayneComboTimer.json | ConvertFrom-Json
 $dllPath = Join-Path $PWD 'build/WayneComboTimer.dll'
 $dll = [Reflection.AssemblyName]::GetAssemblyName($dllPath)
 if ($m.Name -cne 'Nexus HUD' -or $m.InternalName -cne 'WayneComboTimer' -or $m.InternalName -cne $dll.Name -or
-    $dll.Version.ToString() -cne '1.7.2.2' -or $dll.Version.ToString() -cne $m.AssemblyVersion -or
+    $dll.Version.ToString() -cne '1.7.2.3' -or $dll.Version.ToString() -cne $m.AssemblyVersion -or
     [int]$m.DalamudApiLevel -ne 15) { throw 'Package identity mismatch.' }
 $expected = 'https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip'
 if ($m.DownloadLinkInstall -cne $expected -or $m.DownloadLinkUpdate -cne $expected) { throw 'Download URL mismatch.' }
@@ -44,8 +44,7 @@ $report = [ordered]@{
     MovementSpeedTemporaryOverrideClearsOnTerritoryChange = $true
     MovementSpeedChatFeedbackChecksPassed = $true
     MovementSpeedDutyPriorityChecksPassed = $true
-    AutoRefocusDefaultDisabled = $true
-    AutoRefocusManualControlAndLifecycleChecksPassed = $true
+    DrModuleConflictChecksPassed = $true
     NewRoutineModulesDefaultDisabled = $true
     RepairMaterialReservationChecksPassed = $true
     RoutineSourceImportAndZoneChecksPassed = $true
