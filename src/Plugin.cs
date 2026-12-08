@@ -40,7 +40,6 @@ public sealed unsafe class Plugin : IDalamudPlugin
     private readonly SettingsUi settings;
     private readonly ObjectScaleController objectScale;
     private readonly MovementSpeedController movementSpeed;
-    private readonly AutoRefocusController autoRefocus;
     private readonly UiEnhancementController uiEnhancements;
     private readonly RoutineToolsController routines;
     private readonly SecretController secret;
@@ -83,7 +82,6 @@ public sealed unsafe class Plugin : IDalamudPlugin
         objectScale = new(pi, objects, targets, framework, client, conditions, interop, log);
         movementSpeed = new(pi, client, objects, conditions, interop, scanner, log,
             config.MovementSpeed, MarkChanged, message => chat.Print("[Nexus HUD] " + message));
-        autoRefocus = new(pi, client, objects, targets, conditions, interop, log, config.AutoRefocus, MarkChanged);
         if (ImeConfigImport.ReadOnce(config.Ime, configRoot)) MarkChanged();
         uiEnhancements = new(pi, lifecycle, gui, log, config.DyePreview, config.Ime, MarkChanged);
         routines = new(pi, data, client, objects, conditions, keys, gui, lifecycle, agentLifecycle, dutyState, interop, scanner,
@@ -93,7 +91,6 @@ public sealed unsafe class Plugin : IDalamudPlugin
         settings = new(pi, config, log, ConflictReason, MarkChanged, ModuleStatus,
             new ObjectScaleUi(config.ObjectScale, objectScale, MarkChanged, drDirectory),
             new MovementSpeedUi(config.MovementSpeed, movementSpeed, MarkChanged),
-            new AutoRefocusUi(autoRefocus),
             new UiEnhancementUi(uiEnhancements, config.Ime, MarkChanged),
             new RoutineToolsUi(config.RoutineTools, routines, data, MarkChanged),
             new SecretUi(config.Secret, secret, MarkChanged),
@@ -180,8 +177,6 @@ public sealed unsafe class Plugin : IDalamudPlugin
     private void OnFramework(IFramework _)
     {
         try { movementSpeed.Update(); }
-        catch (Exception error) { Report(error); }
-        try { autoRefocus.Update(); }
         catch (Exception error) { Report(error); }
         try { uiEnhancements.Update(); }
         catch (Exception error) { Report(error); }
@@ -421,8 +416,6 @@ public sealed unsafe class Plugin : IDalamudPlugin
                 catch (Exception e) { log.Warning(e, "Could not fully clean up Object Scale."); }
                 try { movementSpeed.Dispose(); }
                 catch (Exception e) { log.Warning(e, "Could not fully clean up Movement Speed."); }
-                try { autoRefocus.Dispose(); }
-                catch (Exception e) { log.Warning(e, "Could not fully clean up Auto Refocus."); }
                 try { uiEnhancements.Dispose(); }
                 catch (Exception e) { log.Warning(e, "Could not fully clean up UI enhancements."); }
                 try { cameraZoom.Dispose(); }
