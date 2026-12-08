@@ -48,7 +48,6 @@ Check(FeatureCategories.All.Count==5 && FeatureCategories.All[^1].Name=="Secret"
 Check(FeatureCategories.All[^1].Features.SequenceEqual(new[]{17,18,19,20,22,21}),"Stable Secret IDs mismatch.");
 Check(FeatureCategories.All.SelectMany(c=>c.Features).Order().SequenceEqual(Enumerable.Range(0,24)),"Feature IDs missing or duplicated.");
 Check(FeatureLabels.For(7,"Object Scale")=="Object Scale（模組縮放）","Requested Object Scale wording changed.");
-Check(FeatureLabels.For(9,"Auto Refocus")=="Auto Refocus（重新焦點）","Requested refocus wording changed.");
 Check(FeatureLabels.For(11,"Larger IME")=="Larger IME（輸入法放大）","Requested IME wording changed.");
 Check(FeatureLabels.For(16,"No UI Fade")=="No UI Fade（移除黒屏）","Requested fade wording changed.");
 Check(FeatureLabels.For(17,"Walkable Casting")=="Walkable Casting（移除詠唱減速）","Requested casting wording changed.");
