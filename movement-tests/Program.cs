@@ -174,8 +174,8 @@ Check(categories.Count == 5 && categories[0].Name == "Combat" && categories[1].N
 Check(categories[0].Features.SequenceEqual(new[] { 0, 7, 8 }), "Combat must contain Combo, Object Scale and Movement Speed.");
 Check(categories[1].Features.SequenceEqual(new[] { 1, 2, 4, 3, 10, 11, 15, 16, 23 }), "Existing UI order and new stable UI feature IDs must be preserved.");
 Check(categories[2].Features.SequenceEqual(new[] { 5, 6 }), "FPS and Ping must belong to System.");
-Check(categories[3].Features.SequenceEqual(new[] { 9, 12, 13, 14 }), "Automation must preserve Auto Refocus and append the new stable routine IDs.");
-Check(categories.SelectMany(c => c.Features).Order().SequenceEqual(Enumerable.Range(0, 24)),
+Check(categories[3].Features.SequenceEqual(new[] { 12, 13, 14 }), "Automation routines must retain their existing IDs after Auto Refocus is removed.");
+Check(categories.SelectMany(c => c.Features).Order().SequenceEqual(Enumerable.Range(0, 24).Where(id => id != 9)),
     "Every feature must appear exactly once with original stable IDs.");
 
 

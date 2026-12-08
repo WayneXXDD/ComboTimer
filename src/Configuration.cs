@@ -21,7 +21,6 @@ public sealed class Configuration : IPluginConfiguration
     public FpsSettings Fps { get; set; } = new();
     public ObjectScaleSettings ObjectScale { get; set; } = new();
     public MovementSpeedSettings MovementSpeed { get; set; } = new();
-    public AutoRefocusSettings AutoRefocus { get; set; } = new();
     public DyePreviewSettings DyePreview { get; set; } = new();
     public ImeSettings Ime { get; set; } = new();
     public RoutineToolsSettings RoutineTools { get; set; } = new();
@@ -88,7 +87,6 @@ public sealed class Configuration : IPluginConfiguration
         Modules = NormalizeModules(Modules);
         ObjectScale ??= new(); ObjectScale.Normalize();
         MovementSpeed ??= new(); MovementSpeed.Normalize();
-        AutoRefocus ??= new();
         DyePreview ??= new(); Ime ??= new(); Ime.Normalize();
         RoutineTools ??= new(); RoutineTools.Normalize();
         Secret ??= new(); Secret.Normalize();

@@ -5,7 +5,6 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../src/AutoRefocusRules.cs" Link="AutoRefocusRules.cs" />
-    <Compile Include="../src/AutoRefocusRuntime.cs" Link="AutoRefocusRuntime.cs" />
+    <Compile Include="../src/DrModuleRules.cs" Link="DrModuleRules.cs" />
   </ItemGroup>
 </Project>
