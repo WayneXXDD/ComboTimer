@@ -27,7 +27,7 @@ internal sealed unsafe class CameraZoomController : IDisposable
     internal string? BlockReason { get; private set; }
     internal bool Enabled => settings.Enabled;
     internal string Status => fault ?? BlockReason ?? (!settings.Enabled ? "此功能已關閉。" :
-        !settings.ZoomEnabled && !settings.FovEnabled ? "鏡頭距離與 FOV 都未勾選。" :
+        !settings.HasAdjustment ? "鏡頭距離與 FOV 都未勾選。" :
         applied ? "已套用鏡頭設定。" : "等待一般第三人稱鏡頭；過場、第一人稱及拍照模式暫停。");
 
     internal CameraZoomController(IDalamudPluginInterface pi,IClientState client,IObjectTable objects,
@@ -116,7 +116,7 @@ internal sealed unsafe class CameraZoomController : IDisposable
             long now=Environment.TickCount64;
             CheckSources(now);
             if (BlockReason is not null) return;
-            if (!settings.Enabled || fault is not null || !settings.ZoomEnabled && !settings.FovEnabled) { Restore(); return; }
+            if (!settings.Enabled || fault is not null || !settings.HasAdjustment) { Restore(); return; }
             if (tickAt!=0 && now-tickAt<100) return;
             tickAt=now;
             settings.Normalize();

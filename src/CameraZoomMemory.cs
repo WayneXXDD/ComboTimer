@@ -14,8 +14,10 @@ internal static unsafe class CameraZoomMemory
     {
         if (camera==null) throw new ArgumentNullException(nameof(camera));
         if (!after.Valid) throw new ArgumentException("Invalid camera update.");
-        // Only the fields owned by this module are written. Distance changes only clamp an upper bound.
-        if (before.MaxDistance!=after.MaxDistance) camera->MaxDistance=after.MaxDistance;
+        // Expand the upper limit first and reduce it last so the pair remains ordered.
+        if (after.MaxDistance > before.MaxDistance) camera->MaxDistance = after.MaxDistance;
+        if (after.MinDistance != before.MinDistance) camera->MinDistance = after.MinDistance;
+        if (after.MaxDistance < before.MaxDistance) camera->MaxDistance = after.MaxDistance;
         if (before.Distance!=after.Distance) camera->Distance=after.Distance;
         if (before.InterpDistance!=after.InterpDistance) camera->InterpDistance=after.InterpDistance;
         if (before.SavedDistance!=after.SavedDistance) camera->SavedDistance=after.SavedDistance;

@@ -5,11 +5,16 @@ public sealed class CameraZoomSettings
     public bool Enabled { get; set; }
     public bool ZoomEnabled { get; set; } = true;
     public float MaxDistance { get; set; } = 80;
+    public bool MinDistanceEnabled { get; set; }
+    public float MinDistance { get; set; } = 1.5f;
     public bool FovEnabled { get; set; } = true;
     public float Fov { get; set; } = .78f;
+    internal bool HasAdjustment => ZoomEnabled || MinDistanceEnabled || FovEnabled;
+
     public void Normalize()
     {
         MaxDistance = float.IsFinite(MaxDistance) ? Math.Clamp(MaxDistance,20,100) : 80;
+        MinDistance = float.IsFinite(MinDistance) ? Math.Clamp(MinDistance, 0, 100) : 1.5f;
         Fov = float.IsFinite(Fov) ? Math.Clamp(Fov,.1f,2) : .78f;
     }
 }
@@ -23,7 +28,8 @@ internal readonly record struct CameraZoomState(float MinDistance, float MaxDist
 }
 internal sealed class CameraZoomLease
 {
-    private readonly ValueLease distance = new(), minFov = new(), maxFov = new(), fov = new();
+    private readonly ValueLease minimumDistance = new(), maximumDistance = new();
+    private readonly ValueLease minFov = new(), maxFov = new(), fov = new();
     private sealed class ValueLease
     {
         private float original,last;
@@ -44,18 +50,48 @@ internal sealed class CameraZoomLease
         }
     }
     internal CameraZoomState Apply(CameraZoomState current,CameraZoomSettings settings)
-        => Plan(current,settings.ZoomEnabled,settings.MaxDistance,settings.FovEnabled,settings.Fov);
-    internal CameraZoomState Restore(CameraZoomState current) => Plan(current,false,0,false,0);
-    private CameraZoomState Plan(CameraZoomState current,bool zoom,float maximum,bool useFov,float requestedFov)
+        => Plan(current, settings.MinDistanceEnabled, settings.MinDistance, settings.ZoomEnabled,
+            settings.MaxDistance, settings.FovEnabled, settings.Fov);
+
+    internal CameraZoomState Restore(CameraZoomState current) => Plan(current, false, 0, false, 0, false, 0);
+
+    private CameraZoomState Plan(CameraZoomState current, bool useMinimum, float requestedMinimum,
+        bool zoom, float maximum, bool useFov, float requestedFov)
     {
         if (!current.Valid) throw new ArgumentException("Invalid camera values.");
-        if (zoom && (!float.IsFinite(maximum) || maximum<20 || maximum>100) ||
+        if (useMinimum && (!float.IsFinite(requestedMinimum) || requestedMinimum < 0 || requestedMinimum > 100) ||
+            zoom && (!float.IsFinite(maximum) || maximum<20 || maximum>100) ||
             useFov && (!float.IsFinite(requestedFov) || requestedFov<.1f || requestedFov>2))
             throw new ArgumentException("Unsupported camera setting.");
-        bool restoredDistance=false, restoredFov=false;
-        float max=zoom?distance.Apply(current.MaxDistance,Math.Max(current.MinDistance,maximum)):
-            distance.Restore(current.MaxDistance,out restoredDistance);
-        if (max<current.MinDistance) { max=current.MaxDistance; restoredDistance=false; }
+        bool restoredMinimum = false, restoredMaximum = false, restoredFov = false;
+        float min = useMinimum ? current.MinDistance : minimumDistance.Restore(current.MinDistance, out restoredMinimum);
+        float max = zoom
+            ? maximumDistance.Apply(current.MaxDistance, useMinimum ? maximum : Math.Max(min, maximum))
+            : maximumDistance.Restore(current.MaxDistance, out restoredMaximum);
+
+        if (useMinimum)
+        {
+            min = minimumDistance.Apply(current.MinDistance, Math.Min(requestedMinimum, max));
+        }
+        else if (min > max)
+        {
+            // Respect another owner's current limit if restoring our original value would cross it.
+            min = current.MinDistance;
+            restoredMinimum = false;
+            if (min > max)
+            {
+                max = current.MaxDistance;
+                restoredMaximum = false;
+            }
+        }
+
+        float ClampDistance(float value)
+        {
+            if (useMinimum || restoredMinimum)
+                value = Math.Max(value, min);
+            return zoom || restoredMaximum ? Math.Min(value, max) : value;
+        }
+
         float minF=useFov?minFov.Apply(current.MinFov,requestedFov,-1):minFov.Restore(current.MinFov,out _);
         float maxF=useFov?maxFov.Apply(current.MaxFov,requestedFov,1):maxFov.Restore(current.MaxFov,out _);
         float value=useFov?fov.Apply(current.Fov,requestedFov):fov.Restore(current.Fov,out restoredFov);
@@ -63,10 +99,11 @@ internal sealed class CameraZoomLease
         if (restoredFov && minF<=maxF) value=Math.Clamp(value,minF,maxF);
         return current with
         {
-            MaxDistance=max,
-            Distance=zoom||restoredDistance?Math.Min(current.Distance,max):current.Distance,
-            InterpDistance=zoom||restoredDistance?Math.Min(current.InterpDistance,max):current.InterpDistance,
-            SavedDistance=zoom||restoredDistance?Math.Min(current.SavedDistance,max):current.SavedDistance,
+            MinDistance = min,
+            MaxDistance = max,
+            Distance = ClampDistance(current.Distance),
+            InterpDistance = ClampDistance(current.InterpDistance),
+            SavedDistance = ClampDistance(current.SavedDistance),
             MinFov=minF,MaxFov=maxF,Fov=value,
         };
     }

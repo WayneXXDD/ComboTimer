@@ -8,6 +8,7 @@ unsafe
  int checks=0;
  void Check(bool value,string message) {checks++;if(!value)throw new Exception(message);}
  Check(Marshal.OffsetOf<Camera>(nameof(Camera.Distance)).ToInt32()==0x124,"Current zoom field differs from reviewed Global SDK.");
+ Check(Marshal.OffsetOf<Camera>(nameof(Camera.MinDistance)).ToInt32()==0x128,"Min zoom field differs from reviewed Global SDK.");
  Check(Marshal.OffsetOf<Camera>(nameof(Camera.MaxDistance)).ToInt32()==0x12c,"Max zoom field differs from reviewed Global SDK.");
  Check(Marshal.OffsetOf<Camera>(nameof(Camera.FoV)).ToInt32()==0x130,"FOV field differs from reviewed Global SDK.");
  Check(Marshal.OffsetOf<Camera>(nameof(Camera.MinFoV)).ToInt32()==0x134 && Marshal.OffsetOf<Camera>(nameof(Camera.MaxFoV)).ToInt32()==0x138,"FOV bound offsets changed.");
@@ -33,6 +34,32 @@ unsafe
   CameraZoomMemory.Write(camera,far,restored);
   Check(camera->MaxDistance==20 && camera->Distance==20 && camera->InterpDistance==20 && camera->SavedDistance==20,"Zoom restore did not clamp all owned distance fields.");
   Check(camera->MinFoV==.69f && camera->MaxFoV==.78f && camera->FoV==.78f,"FOV restore failed.");
+  var minLease = new CameraZoomLease();
+  var beforeMinimum = CameraZoomMemory.Read(camera);
+  var minimumBytes = bytes.ToArray();
+  var afterMinimum = minLease.Apply(beforeMinimum, new()
+  {
+   ZoomEnabled = false,
+   FovEnabled = false,
+   MinDistanceEnabled = true,
+   MinDistance = 0,
+  });
+  CameraZoomMemory.Write(camera, beforeMinimum, afterMinimum);
+  Check(camera->MinDistance == 0, "Minimum zoom did not reach the native field.");
+  for (int i = 0; i < bytes.Length; i++)
+  {
+   if (i is < 0x128 or >= 0x12c)
+    Check(bytes[i] == minimumBytes[i], "Minimum-only mode modified an unrelated native field at " + i);
+  }
+  camera->Distance = .4f;
+  camera->InterpDistance = .5f;
+  camera->SavedDistance = .6f;
+  var near = CameraZoomMemory.Read(camera);
+  CameraZoomMemory.Write(camera, near, minLease.Restore(near));
+  Check(camera->MinDistance == 1.5f && camera->MaxDistance == 20
+        && camera->Distance == 1.5f && camera->InterpDistance == 1.5f && camera->SavedDistance == 1.5f,
+      "Minimum zoom restore did not clamp the current, interpolated and saved distances.");
+
   var journey=new CameraZoomSession();
   var profile=new CameraZoomSettings {MaxDistance=70,Fov=1.1f};
   var id=new CameraZoomIdentity(1,(nint)camera,2);

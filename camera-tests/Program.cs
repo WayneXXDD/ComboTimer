@@ -8,6 +8,7 @@ Check(baseline.Valid,"Normal camera snapshot rejected.");
 var settings=JsonSerializer.Deserialize<CameraZoomSettings>("{}")!;
 Check(!settings.Enabled && settings.ZoomEnabled && settings.FovEnabled,"An old config must not turn on the camera feature.");
 Check(settings.MaxDistance==80 && settings.Fov==.78f,"Source defaults changed.");
+Check(!settings.MinDistanceEnabled && settings.MinDistance == 1.5f, "Legacy settings must leave minimum zoom off.");
 settings.Enabled=true; settings.MaxDistance=55; settings.Fov=1.1f; settings.ZoomEnabled=false;
 var saved=JsonSerializer.Deserialize<CameraZoomSettings>(JsonSerializer.Serialize(settings))!;
 Check(saved.Enabled && !saved.ZoomEnabled && saved.FovEnabled && saved.MaxDistance==55 && saved.Fov==1.1f,"Independent settings failed to round-trip.");
@@ -37,6 +38,54 @@ var closer=zoom.Apply(far,new(){FovEnabled=false,MaxDistance=40});
 Check(closer.Distance==40 && closer.InterpDistance==40 && closer.SavedDistance==40,"Lowering the limit must clamp every saved distance.");
 var restored=zoom.Restore(closer);
 Check(restored.MaxDistance==20 && restored.Distance==20 && restored.InterpDistance==20 && restored.SavedDistance==20,"Disable must bring an extended camera back inside its old bound.");
+var nearProfile = new CameraZoomSettings { ZoomEnabled = false, FovEnabled = false, MinDistanceEnabled = true, MinDistance = 0 };
+var nearLease = new CameraZoomLease();
+Check(nearProfile.HasAdjustment, "Minimum zoom alone must activate the controller.");
+var near = nearLease.Apply(baseline, nearProfile);
+Check(near == baseline with { MinDistance = 0 }, "Minimum-only mode must keep maximum zoom, current zoom and FOV.");
+near = near with { Distance = .5f, InterpDistance = .3f, SavedDistance = 1f };
+var restoredNear = nearLease.Restore(near);
+Check(restoredNear == baseline with { Distance = 1.5f, InterpDistance = 1.5f, SavedDistance = 1.5f },
+    "Restoring the original minimum must clamp only distances below it.");
+
+nearProfile.MinDistance = 8f;
+var raised = new CameraZoomLease().Apply(baseline, nearProfile);
+Check(raised is { MinDistance: 8, MaxDistance: 20, Distance: 8, InterpDistance: 8, SavedDistance: 8 },
+    "A higher minimum must apply to all three distance fields.");
+var savedNear = JsonSerializer.Deserialize<CameraZoomSettings>(JsonSerializer.Serialize(nearProfile))!;
+Check(savedNear.MinDistanceEnabled && savedNear.MinDistance == 8 && !savedNear.ZoomEnabled && !savedNear.FovEnabled,
+    "Minimum settings must save independently.");
+
+nearProfile.ZoomEnabled = true;
+nearProfile.MaxDistance = 80f;
+nearProfile.MinDistance = 70f;
+var combined = new CameraZoomLease();
+var extendedMinimum = combined.Apply(baseline, nearProfile);
+Check(extendedMinimum is { MinDistance: 70, MaxDistance: 80 }, "The two distance settings must apply together.");
+nearProfile.ZoomEnabled = false;
+var gameMaximum = combined.Apply(extendedMinimum, nearProfile);
+Check(gameMaximum is { MinDistance: 20, MaxDistance: 20, Distance: 20 },
+    "Turning off maximum zoom must clamp the active minimum before restoring the original maximum.");
+nearProfile.MinDistanceEnabled = false;
+Check(combined.Apply(gameMaximum, nearProfile) is { MinDistance: 1.5f, MaxDistance: 20 },
+    "Turning off the minimum must restore its original limit.");
+
+nearProfile.MinDistanceEnabled = true;
+nearProfile.MinDistance = 0f;
+var ownership = new CameraZoomLease();
+var firstMinimum = ownership.Apply(baseline, nearProfile);
+var foreignMinimum = firstMinimum with { MinDistance = .4f, Distance = .6f };
+Check(ownership.Restore(foreignMinimum) == foreignMinimum, "Do not overwrite a minimum set by another owner.");
+var secondMinimum = ownership.Apply(baseline, nearProfile);
+var foreignMaximum = secondMinimum with { MaxDistance = 1f, Distance = .6f };
+Check(ownership.Restore(foreignMaximum) == foreignMaximum, "A minimum restore must not cross a foreign maximum.");
+nearProfile.MinDistance = float.NaN;
+nearProfile.Normalize();
+Check(nearProfile.MinDistance == 1.5f, "An invalid minimum must reset to 1.5.");
+nearProfile.MinDistance = -4f;
+nearProfile.Normalize();
+Check(nearProfile.MinDistance == 0f, "Minimum zoom must not accept a negative limit.");
+
 var onlyFov=new CameraZoomLease();
 var wide=onlyFov.Apply(baseline,new(){ZoomEnabled=false,Fov=1.2f});
 Check(wide.MaxDistance==20 && wide.Distance==6 && wide.Fov==1.2f && wide.MaxFov==1.2f,"FOV-only mode touched zoom or failed to expand its bound.");
@@ -106,6 +155,20 @@ foreach(var flags in new[]{(Zoom:true,Fov:true),(Zoom:true,Fov:false),(Zoom:fals
  Check(disabled.MaxDistance==20 && disabled.Fov==.78f,"Disable after repeated loading must still restore the original bounds and FOV.");
  Check(disabled.Distance==(flags.Zoom?20:6),"Disable after loading must clamp an extended distance only when zoom was owned.");
 }
+var minimumTravel = new CameraZoomSession();
+var minimumTravelSettings = new CameraZoomSettings { ZoomEnabled = false, FovEnabled = false, MinDistanceEnabled = true, MinDistance = 0 };
+var travelNear = minimumTravel.Update(id, baseline, minimumTravelSettings) with
+{
+    Distance = .6f,
+    InterpDistance = .7f,
+    SavedDistance = .8f,
+};
+Check(minimumTravel.Update(id, travelNear, minimumTravelSettings, normal: false) == travelNear
+      && minimumTravel.Update(id, travelNear, minimumTravelSettings) == travelNear,
+    "A territory transition must not restore or move a camera using the minimum setting.");
+Check(minimumTravel.Restore(id, travelNear) is { MinDistance: 1.5f, Distance: 1.5f },
+    "Disable after a territory transition must restore the original minimum.");
+
 var changing=new CameraZoomSession();
 var moving=changing.Update(id,baseline,new(){MaxDistance=70,Fov=1.1f}) with {Distance=60,InterpDistance=60,SavedDistance=60};
 changing.Update(id,moving,new(),normal:false);

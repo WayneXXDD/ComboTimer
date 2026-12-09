@@ -91,7 +91,7 @@ jobs:
         run: ./.github/scripts/Package-Plugin.ps1
       - uses: actions/upload-artifact@v4
         with:
-          name: NexusHUD-1.7.2.3
+          name: NexusHUD-1.7.2.4
           path: artifacts/*
           if-no-files-found: error
       - name: Publish verified package
