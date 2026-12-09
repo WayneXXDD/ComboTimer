@@ -3,12 +3,12 @@
     "Author": "WayneXXDD",
     "Name": "Nexus HUD",
     "InternalName": "WayneComboTimer",
-    "AssemblyVersion": "1.7.2.3",
+    "AssemblyVersion": "1.7.2.4",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
     "IsTestingExclusive": false,
     "Punchline": "Combat, UI and automation tools with independent switches.",
-    "Description": "Twenty-three independently switchable tools grouped into Combat, UI, System, Automation and Secret. Includes six opt-in Secret modules. Includes independently adjustable camera distance and FOV. Existing HUD, movement and routine settings are retained. Open /ct for settings.",
+    "Description": "Twenty-three independently switchable tools grouped into Combat, UI, System, Automation and Secret. Includes six opt-in Secret modules. Includes independent minimum zoom, maximum zoom, and FOV controls. Existing HUD, movement and routine settings are retained. Open /ct for settings.",
     "RepoUrl": "https://github.com/WayneXXDD/ComboTimer",
     "Tags": [
       "UI",
@@ -23,6 +23,6 @@
     "DownloadLinkInstall": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "DownloadLinkUpdate": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "IconUrl": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/main/assets/icon.png",
-    "Changelog": "Removed Auto Refocus. Other Nexus features and saved settings are retained."
+    "Changelog": "Added an independent minimum camera distance option. It defaults off and restores the original minimum when disabled."
   }
 ]
