@@ -1,9 +1,9 @@
 {
   "Name": "Nexus HUD",
-  "Version": "1.7.2.4",
-  "SourceCommit": "1ec5ad3f34caf1cf85b8732cd9e2704ae93e57a3",
-  "ZipSHA256": "61B4EC55B078C923902DF19410691ACEB1D18C35A1605D59E877DE81B66E87AD",
-  "DllSHA256": "5D43C88BEEF621EACAD4BA1D53B746C21BDB232E227E6544F246AFCD07262E38",
+  "Version": "1.7.3.2",
+  "SourceCommit": "904dfb45f9f2d6fd586a6a5d20690557bc4fc389",
+  "ZipSHA256": "334F8D61672C51BCCD71E4C4DB72C9CB5C3191DE0DD7E60C43C2F3525F871496",
+  "DllSHA256": "3F2C2375206B10916324678712BCC592FF97FD61DDCD33DF928FAEB59B7C5A3A",
   "OriginalComboRulesUnchanged": true,
   "ConflictGuardUnchanged": true,
   "ExistingWarningProgressDefaultsUnchanged": true,
@@ -39,6 +39,10 @@
   "CameraZoomRulesAndRestorationChecksPassed": true,
   "CameraSdkFieldLayoutAndScratchMemoryChecksPassed": true,
   "CameraLoadingDoesNotRestoreOrClampChecksPassed": true,
+  "OutdoorFateModeAndGoalChecksPassed": true,
+  "FateNavigationAndBossModOwnershipChecksPassed": true,
+  "FateSupportRulesChecksPassed": true,
+  "ItemSubmissionSingleAndMultiSlotChecksPassed": true,
   "InGameTested": false,
   "GameFpsMeasured": false
 }
