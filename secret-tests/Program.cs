@@ -44,9 +44,9 @@ Check(!FishingAnimationPaths.All.Contains("chara/action/attack.tmb"),"Unrelated 
 Check(Marshal.SizeOf<SecretActionPacket>()==56,"Packet storage must cover the final target field.");
 Check(Marshal.OffsetOf<SecretActionPacket>(nameof(SecretActionPacket.TargetID)).ToInt32()==48,"Packet target offset mismatch.");
 Check(Marshal.OffsetOf<SecretActionPacket>(nameof(SecretActionPacket.Sequence)).ToInt32()==38,"Packet sequence offset mismatch.");
-Check(FeatureCategories.All.Count==5 && FeatureCategories.All[^1].Name=="Secret","Secret category missing.");
+Check(FeatureCategories.All[^1].Name=="Secret","Secret category missing.");
 Check(FeatureCategories.All[^1].Features.SequenceEqual(new[]{17,18,19,20,22,21}),"Stable Secret IDs mismatch.");
-Check(FeatureCategories.All.SelectMany(c=>c.Features).Order().SequenceEqual(Enumerable.Range(0,24).Where(id => id != 9)),"Feature IDs missing or duplicated.");
+Check(FeatureCategories.All.SelectMany(c=>c.Features).Order().SequenceEqual(Enumerable.Range(0,FeatureCategories.FateItemSubmit + 1).Where(id => id != 9)),"Feature IDs missing or duplicated.");
 Check(FeatureLabels.For(7,"Object Scale")=="Object Scale（模組縮放）","Requested Object Scale wording changed.");
 Check(FeatureLabels.For(11,"Larger IME")=="Larger IME（輸入法放大）","Requested IME wording changed.");
 Check(FeatureLabels.For(16,"No UI Fade")=="No UI Fade（移除黒屏）","Requested fade wording changed.");

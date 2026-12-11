@@ -2,12 +2,12 @@
   "Author": "WayneXXDD",
   "Name": "Nexus HUD",
   "InternalName": "WayneComboTimer",
-  "AssemblyVersion": "1.7.2.4",
+  "AssemblyVersion": "1.7.3.2",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "IsTestingExclusive": false,
   "Punchline": "Combat, UI and automation tools with independent switches.",
-  "Description": "Twenty-three independently switchable tools grouped into Combat, UI, System, Automation and Secret. Includes six opt-in Secret modules. Includes independent minimum zoom, maximum zoom, and FOV controls. Existing HUD, movement and routine settings are retained. Open /ct for settings.",
+  "Description": "Nexus HUD tools grouped into Combat, UI, System, Automation, Fate and Secret. Auto FATE supports outdoor areas with the original vnavmesh and an optional RSR, Wrath or BossMod Reborn combat provider. Open /ct for settings.",
   "RepoUrl": "https://github.com/WayneXXDD/ComboTimer",
   "Tags": [
     "UI",
@@ -22,5 +22,5 @@
   "DownloadLinkInstall": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
   "DownloadLinkUpdate": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
   "IconUrl": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/main/assets/icon.png",
-  "Changelog": "Added an independent minimum camera distance option. It defaults off and restores the original minimum when disabled."
+  "Changelog": "Added outdoor Auto FATE with original vnavmesh and six independent Fate helpers. Auto Item Submit handles one to five request slots and can be enabled separately from Auto FATE. Automatic HQ selection and confirmation are opt-in."
 }

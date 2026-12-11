@@ -26,6 +26,7 @@ public sealed class Configuration : IPluginConfiguration
     public RoutineToolsSettings RoutineTools { get; set; } = new();
     public SecretSettings Secret { get; set; } = new();
     public CameraZoomSettings CameraZoom { get; set; } = new();
+    public FateFarmSettings FateFarm { get; set; } = new();
     public PingSettings Ping { get; set; } = new();
     public NextComboSettings NextCombo { get; set; } = new();
     public ComboVisualSettings ComboVisual { get; set; } = new();
@@ -91,6 +92,7 @@ public sealed class Configuration : IPluginConfiguration
         RoutineTools ??= new(); RoutineTools.Normalize();
         Secret ??= new(); Secret.Normalize();
         CameraZoom ??= new(); CameraZoom.Normalize();
+        FateFarm ??= new(); FateFarm.Normalize();
         EnemyHp ??= new(); EnemyDebuffs ??= new(); PersonalDebuffs ??= new();
         Distance ??= new(); Fps ??= new(); Ping ??= new(); ComboVisual ??= new(); NextCombo ??= new();
         ComboHintLayout.InitializePlacement(new Vector2(-45f + OffsetX, 15f + OffsetY), NextCombo);

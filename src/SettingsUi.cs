@@ -22,6 +22,8 @@ internal sealed class SettingsUi : IDisposable
     private readonly RoutineToolsUi routines;
     private readonly SecretUi secret;
     private readonly CameraZoomUi cameraZoom;
+    private readonly FateFarmUi fateFarm;
+    private readonly FateSupportUi fateSupport;
     private readonly IFontHandle? font;
     private readonly bool[] importSelection = new bool[7];
     private ImportPreview? importPreview;
@@ -41,10 +43,12 @@ internal sealed class SettingsUi : IDisposable
     internal SettingsUi(IDalamudPluginInterface pi, Configuration config, IPluginLog log,
         Func<int, string?> conflictReason, Action changed, Func<int, string?> runtimeStatus,
         ObjectScaleUi objectScale, MovementSpeedUi movementSpeed,
-        UiEnhancementUi uiEnhancements, RoutineToolsUi routines, SecretUi secret, CameraZoomUi cameraZoom)
+        UiEnhancementUi uiEnhancements, RoutineToolsUi routines, SecretUi secret, CameraZoomUi cameraZoom, FateFarmUi fateFarm, FateSupportUi fateSupport)
     {
         this.pi = pi; c = config; this.log = log; this.conflictReason = conflictReason; this.changed = changed; this.runtimeStatus = runtimeStatus;
         this.objectScale = objectScale; this.movementSpeed = movementSpeed; this.uiEnhancements = uiEnhancements; this.routines = routines; this.secret = secret; this.cameraZoom = cameraZoom;
+        this.fateFarm = fateFarm;
+        this.fateSupport = fateSupport;
         var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "msjh.ttc");
         if (File.Exists(path))
         {
@@ -61,7 +65,7 @@ internal sealed class SettingsUi : IDisposable
         }
     }
 
-    internal void Open(int page = 0) { selected = Math.Clamp(page, 0, 23); open = true; }
+    internal void Open(int page = 0) { selected = Math.Clamp(page, 0, FeatureCategories.FateItemSubmit); open = true; }
 
     internal void Draw()
     {
@@ -148,6 +152,9 @@ internal sealed class SettingsUi : IDisposable
                 case >= 12 and <= 16: routines.Draw(selected - 12); break;
                 case >= 17 and <= 22: secret.Draw(selected - 17); break;
                 case 23: cameraZoom.Draw(); break;
+                case FeatureCategories.AutoFate: fateFarm.Draw(); break;
+                case FeatureCategories.FateDependencies: fateFarm.DrawDependencies(); break;
+                case >= FeatureCategories.FateGreens and <= FeatureCategories.FateItemSubmit: fateSupport.Draw(selected); break;
             }
             ImGui.Spacing();
             ImGui.Separator();
@@ -167,6 +174,9 @@ internal sealed class SettingsUi : IDisposable
         {
             7 => "Object Scale", 8 => "Movement Speed",
             10 => "Larger Dye Preview", 11 => "Larger IME", 23 => "Camera Zoom",
+            FeatureCategories.AutoFate => "Auto FATE（自動完成 FATE）",
+            FeatureCategories.FateDependencies => "Dependencies（前置插件）",
+            >= FeatureCategories.FateGreens and <= FeatureCategories.FateItemSubmit => FateSupportUi.Name(feature),
             >= 12 and <= 16 => RoutineRules.Names[feature - 12],
             >= 17 and <= 22 => SecretRules.Names[feature - 17],
             _ => Names[feature],
@@ -176,22 +186,32 @@ internal sealed class SettingsUi : IDisposable
 
     private void DrawFeatureEntry(int feature)
     {
+        if (feature == FeatureCategories.FateDependencies)
+        {
+            ImGui.Indent(ImGui.GetFrameHeightWithSpacing());
+            if (ImGui.Selectable(FeatureName(feature), selected == feature)) selected = feature;
+            ImGui.Unindent(ImGui.GetFrameHeightWithSpacing());
+            return;
+        }
         ImGui.PushID(feature);
         try
         {
-            string? conflict = feature == 23 ? cameraZoom.BlockReason : feature < Names.Length ? conflictReason(feature)
+            bool support = FeatureCategories.IsFateSupport(feature);
+            string? conflict = feature == FeatureCategories.AutoFate || support ? null : feature == 23 ? cameraZoom.BlockReason : feature < Names.Length ? conflictReason(feature)
                 : feature == 7 ? (objectScale.Blocked ? "DR 的 Object Scale 已啟用或狀態無法確認。" : null)
                 : feature == 8 ? movementSpeed.BlockReason
                 : feature < 12 ? uiEnhancements.BlockReason(feature - 10)
                 : feature < 17 ? routines.BlockReason(feature - 12) : secret.BlockReason(feature - 17);
-            bool enabled = feature == 23 ? cameraZoom.Enabled : feature < Names.Length ? c.Modules[feature]
+            bool enabled = support ? fateSupport.Enabled(feature) : feature == FeatureCategories.AutoFate ? fateFarm.Enabled : feature == 23 ? cameraZoom.Enabled : feature < Names.Length ? c.Modules[feature]
                 : feature == 7 ? objectScale.Enabled : feature == 8 ? movementSpeed.Enabled
                 : feature < 12 ? uiEnhancements.Enabled(feature - 10)
                 : feature < 17 ? routines.Enabled(feature - 12) : secret.Enabled(feature - 17);
             ImGui.BeginDisabled(conflict is not null && !enabled);
             if (ImGui.Checkbox("##enabled", ref enabled))
             {
-                if (feature == 23) cameraZoom.SetEnabled(enabled);
+                if (support) fateSupport.SetEnabled(feature, enabled);
+                else if (feature == FeatureCategories.AutoFate) fateFarm.SetEnabled(enabled);
+                else if (feature == 23) cameraZoom.SetEnabled(enabled);
                 else if (feature == 7) objectScale.SetEnabled(enabled);
                 else if (feature == 8) movementSpeed.SetEnabled(enabled);
                 else if (feature is 10 or 11) uiEnhancements.SetEnabled(feature - 10, enabled);

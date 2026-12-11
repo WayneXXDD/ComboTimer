@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, improve/a-c1-c2, fix/enemy-hp-and-window-collapse, feature/next-combo-icons, chore/rename-nexus-hud, feature/draggable-combo-frames, fix/native-highlight-and-independent-drag, fix/contextual-combo-continuations, fix/one-step-ahead-combo-preview, fix/restore-current-combo-hints, feature/shared-combo-frame, feature/direct-hud-drag, feature/placement-lock-and-xy, fix/visible-placement-lock, feature/movement-speed-profiles, feature/speed-chat-feedback, feature/auto-refocus, feature/ui-enhancements, feature/duty-speed-profile, feature/five-routine-tools, feature/secret-modules, fix/secret-controls-and-labels, feature/instant-teleport, fix/secret-menu-order, feature/camera-zoom, fix/camera-zone-pulse]
-    paths: ['src/**', 'tests/**', 'scale-tests/**', 'movement-tests/**', 'automation-tests/**', 'ui-tests/**', 'ui-native-tests/**', 'routines-tests/**', 'secret-tests/**', 'camera-tests/**', 'camera-native-tests/**', 'assets/**', 'WayneComboTimer.json', 'LICENSE', 'README.md', 'THIRD-PARTY-NOTICES.txt', '.github/**']
+    paths: ['src/**', 'tests/**', 'scale-tests/**', 'movement-tests/**', 'automation-tests/**', 'ui-tests/**', 'ui-native-tests/**', 'routines-tests/**', 'secret-tests/**', 'camera-tests/**', 'camera-native-tests/**', 'fate-tests/**', 'assets/**', 'WayneComboTimer.json', 'LICENSE', 'README.md', 'THIRD-PARTY-NOTICES.txt', '.github/**']
 permissions:
   contents: write
 concurrency:
@@ -68,6 +68,10 @@ jobs:
         run: |
           dotnet run --project scale-tests/ObjectScaleChecks.csproj -c Release
           if ($LASTEXITCODE -ne 0) { throw 'Object Scale checks failed.' }
+      - name: Verify outdoor FATE modes, presets, helper rules and action ownership
+        run: |
+          dotnet run --project fate-tests/FateChecks.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { throw 'FATE checks failed.' }
       - name: Build against Dalamud API 15
         run: |
           $dir = Join-Path $env:RUNNER_TEMP 'dalamud'
@@ -91,7 +95,7 @@ jobs:
         run: ./.github/scripts/Package-Plugin.ps1
       - uses: actions/upload-artifact@v4
         with:
-          name: NexusHUD-1.7.2.4
+          name: NexusHUD-1.7.3.2
           path: artifacts/*
           if-no-files-found: error
       - name: Publish verified package

@@ -44,7 +44,11 @@ public sealed unsafe class Plugin : IDalamudPlugin
     private readonly RoutineToolsController routines;
     private readonly SecretController secret;
     private readonly CameraZoomController cameraZoom;
+    private readonly FateFarmController fateFarm;
+    private readonly FateSupportController fateSupport;
+    private readonly FateItemSubmit itemSubmit;
     private readonly bool speedCommandRegistered;
+    private readonly bool fateCommandRegistered;
     private readonly Action placementChanged;
     private readonly bool[] originalLoaded = new bool[7];
     private readonly SourceConflictGuard sourceGuard;
@@ -56,7 +60,8 @@ public sealed unsafe class Plugin : IDalamudPlugin
 
     public Plugin(IDalamudPluginInterface pi, IDataManager data, IObjectTable objects, IClientState client,
         ICondition conditions, IGameGui gameGui, IAddonLifecycle lifecycle, IFramework framework,
-        ICommandManager commands, IPluginLog log, ITargetManager targets, IDtrBar dtr, ITextureProvider textures, IGameInteropProvider interop, ISigScanner scanner, IChatGui chat, IKeyState keys, IAgentLifecycle agentLifecycle, IDutyState dutyState, IToastGui toast)
+        ICommandManager commands, IPluginLog log, ITargetManager targets, IDtrBar dtr, ITextureProvider textures, IGameInteropProvider interop, ISigScanner scanner, IChatGui chat, IKeyState keys, IAgentLifecycle agentLifecycle, IDutyState dutyState, IToastGui toast,
+        IFateTable fates, IPlayerState playerState, IPartyList party)
     {
         this.pi = pi; this.objects = objects; this.client = client; this.conditions = conditions;
         gui = gameGui; this.lifecycle = lifecycle; this.framework = framework; this.commands = commands;
@@ -88,18 +93,25 @@ public sealed unsafe class Plugin : IDalamudPlugin
             log, chat, toast, config.RoutineTools, MarkChanged, configRoot);
         secret = new(data, client, objects, conditions, interop, scanner, log, config.Secret, MarkChanged);
         cameraZoom = new(pi, client, objects, conditions, scanner, log, config.CameraZoom, MarkChanged);
+        var fateGame = new FateGame(data, objects, playerState, fates);
+        fateSupport = new(config.FateFarm.Support, fateGame, client, data, objects, targets, conditions, gameGui, party, interop, scanner, log, chat);
+        itemSubmit = new(config.FateFarm.Support, gameGui, data, client, conditions, keys, pi, log);
+        fateFarm = new(pi, fateGame, objects, client, conditions, targets, commands, log, config.FateFarm, fateSupport, itemSubmit);
         settings = new(pi, config, log, ConflictReason, MarkChanged, ModuleStatus,
             new ObjectScaleUi(config.ObjectScale, objectScale, MarkChanged, drDirectory),
             new MovementSpeedUi(config.MovementSpeed, movementSpeed, MarkChanged),
             new UiEnhancementUi(uiEnhancements, config.Ime, MarkChanged),
             new RoutineToolsUi(config.RoutineTools, routines, data, MarkChanged),
             new SecretUi(config.Secret, secret, MarkChanged),
-            new CameraZoomUi(config.CameraZoom, cameraZoom, MarkChanged));
+            new CameraZoomUi(config.CameraZoom, cameraZoom, MarkChanged),
+            new FateFarmUi(config.FateFarm, fateFarm, pi, MarkChanged, RunFateAction),
+            new FateSupportUi(config.FateFarm.Support, fateSupport, itemSubmit, MarkChanged, RunFateAction));
         placementChanged = MarkChanged;
         statistics = new(dtr, pi, settings.Open, MarkChanged);
         CheckSources();
         lifecycle.RegisterListener(AddonEvent.PreDraw, Hosts, OnDrawHud);
         lifecycle.RegisterListener(AddonEvent.PreFinalize, Hosts, OnFinalizeHud);
+        lifecycle.RegisterListener(AddonEvent.PostSetup, "Request", itemSubmit.OnRequestOpened);
         framework.Update += OnFramework;
         pi.ActivePluginsChanged += OnActivePluginsChanged;
         pi.UiBuilder.Draw += Draw;
@@ -110,6 +122,47 @@ public sealed unsafe class Plugin : IDalamudPlugin
         speedCommandRegistered = commands.AddHandler("/ctspeed", new CommandInfo(OnSpeedCommand)
             { HelpMessage = "Nexus 移速: /ctspeed <倍率|auto|on|off|toggle|status>。臨時倍率跨區清除。" });
         if (!speedCommandRegistered) log.Warning("The /ctspeed command is already registered; Movement Speed remains available in settings.");
+        fateCommandRegistered = commands.AddHandler("/ctfate", new CommandInfo((_, arguments) =>
+            RunFateAction(() =>
+            {
+                switch (arguments.Trim().ToLowerInvariant())
+                {
+                    case "recover":
+                        if (!config.FateFarm.Support.RecoverDuty)
+                        { chat.Print("[Nexus HUD] 請先啟用 Fate 裡的進入並退出副本"); return; }
+                        fateSupport.TryDuty(false, Environment.TickCount64);
+                        chat.Print("[Nexus HUD] " + fateSupport.DutyStatus);
+                        return;
+                    case "line":
+                        if (!config.FateFarm.Support.SwitchInstance)
+                        { chat.Print("[Nexus HUD] 請先啟用 Fate 裡的快速切換分流"); return; }
+                        fateSupport.TrySwitch(0, false, Environment.TickCount64);
+                        chat.Print("[Nexus HUD] " + fateSupport.InstanceStatus);
+                        return;
+                    case var line when line.StartsWith("line ", StringComparison.Ordinal)
+                        && int.TryParse(line.AsSpan(5), out int instance) && instance is >= 1 and <= 9:
+                        if (!config.FateFarm.Support.SwitchInstance)
+                        { chat.Print("[Nexus HUD] 請先啟用 Fate 裡的快速切換分流"); return; }
+                        fateSupport.TrySwitch(instance, false, Environment.TickCount64);
+                        chat.Print("[Nexus HUD] " + fateSupport.InstanceStatus);
+                        return;
+                    case "start": fateFarm.Start(); break;
+                    case "stop": fateFarm.Stop("已手動停止"); break;
+                    case "toggle": fateFarm.Toggle(); break;
+                    case "status": break;
+                    case "": settings.Open(FeatureCategories.AutoFate); return;
+                    default: chat.Print("[Nexus HUD] /ctfate start | stop | toggle | status | recover | line [1-9]"); return;
+                }
+                chat.Print("[Nexus HUD] Auto FATE: " + fateFarm.Status);
+            }))
+            { HelpMessage = "Auto FATE: /ctfate [start|stop|toggle|status|recover|line [1-9]]" });
+    }
+
+    private void RunFateAction(Action action)
+    {
+        _ = framework.RunOnFrameworkThread(action).ContinueWith(
+            task => log.Error(task.Exception, "Auto FATE command failed."),
+            CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
     }
 
     private void OnSpeedCommand(string command, string arguments)
@@ -186,6 +239,9 @@ public sealed unsafe class Plugin : IDalamudPlugin
         catch (Exception error) { Report(error); }
         try { routines.Update(); }
         catch (Exception error) { Report(error); }
+        fateSupport.Update(Environment.TickCount64);
+        itemSubmit.Update(Environment.TickCount64);
+        fateFarm.Update();
         try
         {
             objectScale.Update(config.ObjectScale);
@@ -396,6 +452,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
     {
         commands.RemoveHandler("/ct");
         if (speedCommandRegistered) commands.RemoveHandler("/ctspeed");
+        if (fateCommandRegistered) commands.RemoveHandler("/ctfate");
         pi.UiBuilder.OpenConfigUi -= OpenSettings;
         pi.UiBuilder.OpenMainUi -= OpenSettings;
         pi.UiBuilder.Draw -= Draw;
@@ -403,6 +460,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
         pi.ActivePluginsChanged -= OnActivePluginsChanged;
         lifecycle.UnregisterListener(AddonEvent.PreDraw, OnDrawHud);
         lifecycle.UnregisterListener(AddonEvent.PreFinalize, OnFinalizeHud);
+        lifecycle.UnregisterListener(AddonEvent.PostSetup, itemSubmit.OnRequestOpened);
         try
         {
             framework.RunOnFrameworkThread(() =>
@@ -424,6 +482,8 @@ public sealed unsafe class Plugin : IDalamudPlugin
                 catch (Exception e) { log.Warning(e, "Could not fully clean up Secret modules."); }
                 try { routines.Dispose(); }
                 catch (Exception e) { log.Warning(e, "Could not fully clean up routine tools."); }
+                fateFarm.Dispose();
+                fateSupport.Dispose();
                 statistics.Dispose();
             }).GetAwaiter().GetResult();
         }
