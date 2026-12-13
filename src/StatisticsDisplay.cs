@@ -50,8 +50,8 @@ internal sealed unsafe class StatisticsDisplay(IDtrBar dtr, IDalamudPluginInterf
         var format = fps.ShowDecimals ? "F2" : "F0";
         string text = value.ToString(format);
         if (!fps.NoLabels) text = fps.AlternativeFPSLabel ? text + "fps" : "FPS:" + text;
-        double average = fpsHistory.Count > 0 ? fpsHistory.Average() : 0;
-        float minimum = fpsHistory.Count > 0 ? fpsHistory.Min() : 0;
+        (double average, float minimum) = FpsSummary.Calculate(fpsHistory,
+            fps.ShowAverage || fps.DtrTooltip, fps.ShowMinimum || fps.DtrTooltip);
         if (fps.ShowAverage && fpsHistory.Count > 0) text += " / " + (fps.NoLabels ? "" : "Avg:") + average.ToString(format);
         if (fps.ShowMinimum && fpsHistory.Count > 0) text += " / " + (fps.NoLabels ? "" : "Min:") + minimum.ToString(format);
         fpsEntry.Text = text;

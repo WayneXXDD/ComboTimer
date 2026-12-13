@@ -34,6 +34,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
     private readonly EnemyHp enemyHp;
     private readonly ModuleExecutionGuard execution;
     private PingMonitor.Reading? lastPingStatus;
+    private readonly PingWorldCache pingWorld = new();
     private readonly bool[] previousModuleState = new bool[7];
     private readonly DistanceDisplay distances;
     private readonly StatisticsDisplay statistics;
@@ -267,8 +268,15 @@ public sealed unsafe class Plugin : IDalamudPlugin
         }
         if (BeginModule(6)) try
         {
-            uint dataCenterId = objects.LocalPlayer?.CurrentWorld.ValueNullable?.DataCenter.RowId ?? 0u;
-            statistics.UpdatePing(Active(6) && client.IsLoggedIn, config.Ping, dataCenterId);
+            bool pingActive = Active(6) && client.IsLoggedIn;
+            var world = pingActive ? objects.LocalPlayer?.CurrentWorld : null;
+            uint worldId = world?.RowId ?? 0;
+            if (!pingWorld.TryGet(worldId, out uint dataCenterId))
+            {
+                dataCenterId = world?.ValueNullable?.DataCenter.RowId ?? 0u;
+                pingWorld.Store(worldId, dataCenterId);
+            }
+            statistics.UpdatePing(pingActive, config.Ping, dataCenterId);
             var ping = statistics.Monitor.Current;
             execution.Clear(6);
             if (ReferenceEquals(lastPingStatus, ping)) return;

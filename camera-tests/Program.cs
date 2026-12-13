@@ -123,10 +123,10 @@ Check(!Ready(logged:false)&&!Ready(player:false)&&!Ready(between:true)&&!Ready(c
 Check(!Ready(index:1)&&!Ready(index:2)&&!Ready(index:3)&&!Ready(index:4)&&!Ready(mode:0)&&!Ready(auto:true),"Special cameras and first person must not be modified.");
 foreach(string plugin in new[]{"Cammy","EasyZoomReborn","CameraPlugin"})
 {
- Check(CameraZoomRules.CameraPlugin(new[]{(plugin,true)})==plugin,"Known camera owner not detected.");
- Check(CameraZoomRules.CameraPlugin(new[]{(plugin,false)}) is null,"Unloaded camera plugin must not block the feature.");
+ Check(CameraZoomRules.IsCameraPlugin(plugin,true),"Known camera owner not detected.");
+ Check(!CameraZoomRules.IsCameraPlugin(plugin,false),"Unloaded camera plugin must not block the feature.");
 }
-Check(CameraZoomRules.CameraPlugin(new[]{("SomethingElse",true)}) is null,"Unrelated plugins must not block camera changes.");
+Check(!CameraZoomRules.IsCameraPlugin("SomethingElse",true),"Unrelated plugins must not block camera changes.");
 foreach(var invalid in new[]{baseline with {MaxDistance=float.NaN},baseline with {MinFov=2,MaxFov=1},baseline with {Fov=MathF.PI},baseline with {Distance=float.PositiveInfinity}})
 {
  Check(!invalid.Valid,"Invalid native camera values accepted.");

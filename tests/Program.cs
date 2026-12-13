@@ -220,6 +220,39 @@ Equal(true, fpsConfig.Enable); Equal(true, fpsConfig.AlternativeFPSLabel); Equal
 var roundTrip = SettingsImport.Read<DistanceSettings>(System.Text.Json.JsonSerializer.Serialize(distance, SettingsImport.JsonOptions));
 Equal(distance.DistanceWidgetConfigs[0].TextColor, roundTrip.DistanceWidgetConfigs[0].TextColor);
 Equal(distance.DistanceWidgetConfigs[1].TextPosition, roundTrip.DistanceWidgetConfigs[1].TextPosition);
+{
+    var cache = new PingWorldCache();
+    int lookups = 0;
+    for (int i=0; i<100000; i++)
+    {
+        uint id = i < 40000 ? 10u : i < 80000 ? 20u : i < 90000 ? 0u : 10u;
+        uint expected = id/10;
+        if (!cache.TryGet(id,out uint dc))
+        {
+            dc = expected;
+            lookups++;
+            cache.Store(id,dc);
+        }
+        Equal(expected,dc);
+    }
+    Equal(3,lookups);
+    cache.Store(10,0);
+    Equal(false,cache.TryGet(10,out _));
+    var rng = new Random(17035);
+    foreach(int size in new[]{0,1,2,30,300,3600})
+    {
+        var history = new Queue<float>();
+        for(int i=0;i<size;i++) history.Enqueue((float)rng.NextDouble()*240f+1f);
+        foreach (bool avg in new[]{true,false})
+        foreach (bool min in new[]{true,false})
+        {
+            var values = FpsSummary.Calculate(history,avg,min);
+            Equal(size>0 && avg ? history.Average() : 0f,values.Average);
+            Equal(size>0 && min ? history.Min() : 0f,values.Minimum);
+        }
+    }
+    Console.WriteLine($"Ping world trace: 100000 frames, {lookups} lookups. FPS 24 summary combinations matched.");
+}
 Equal<double?>(52, PingMonitor.Choose(50,52));
 Equal<double?>(100, PingMonitor.Choose(100,40));
 Equal<double?>(40, PingMonitor.Choose(null,40));

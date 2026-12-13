@@ -65,22 +65,40 @@ internal sealed class MovementSpeedSession
             : inDuty ? MovementSpeedProfile.Duty
             : inCombat ? MovementSpeedProfile.Combat : MovementSpeedProfile.Default;
 
-    private uint? cachedTerritory;
+    // Event callbacks may arrive while the player is unavailable. Only the framework
+    // thread consumes the latest event. -1 = idle, 0 = resolve on login/plugin load.
+    private long pendingZone;
+    internal bool NeedsZone { get; private set; } = true;
+    internal uint Territory { get; private set; }
     internal bool Excluded { get; private set; }
-    internal void InvalidateTerritory() => cachedTerritory = null;
+    internal bool Pending => Volatile.Read(ref pendingZone) >= 0;
+    internal void RequestZone(uint id) => Interlocked.Exchange(ref pendingZone, id);
 
-    internal float SelectForZone(MovementSpeedSettings settings, bool inCombat, bool inDuty, uint territory)
+    internal bool ConsumeZone(MovementSpeedSettings settings)
     {
-        if (cachedTerritory != territory)
-        {
-            cachedTerritory = territory;
-            Excluded = settings.Excludes(territory);
-        }
-        if (territory == 0) return 1f;
-        if (!Excluded) return Select(settings, inCombat, inDuty);
+        if (!Pending) return false;
+        long id = Interlocked.Exchange(ref pendingZone, -1);
+        if (id < 0) return false;
         Clear();
-        return 1f;
+        Bind(settings, (uint)id);
+        return true;
     }
+
+    internal void Bind(MovementSpeedSettings settings, uint territory)
+    {
+        Territory = territory;
+        NeedsZone = territory == 0;
+        RefreshExclusions(settings);
+    }
+
+    internal void RefreshExclusions(MovementSpeedSettings settings)
+    {
+        Excluded = settings.Excludes(Territory);
+        if (Excluded) Clear();
+    }
+
+    internal float SelectForZone(MovementSpeedSettings settings, bool inCombat, bool inDuty, bool ready)
+        => !ready || NeedsZone || Excluded ? 1f : Select(settings, inCombat, inDuty);
 
     internal float Select(MovementSpeedSettings settings, bool inCombat, bool inDuty = false)
         => MovementSpeedRules.Normalize(Profile(inCombat, inDuty) switch

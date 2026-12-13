@@ -26,7 +26,14 @@ internal sealed unsafe class EnemyHp
     private long lastSample;
     internal string? Status { get; private set; }
 
-    internal void Release() { host = 0; lastSample = 0; Status = null; foreach (var entry in entries) entry.Id = 0; }
+    internal void Release()
+    {
+        if (host == 0) return;
+        host = 0;
+        lastSample = 0;
+        Status = null;
+        foreach (var entry in entries) entry.Id = 0;
+    }
 
     internal void Draw(AtkUnitBase* addon, EnemyHpSettings settings)
     {

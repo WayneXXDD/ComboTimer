@@ -55,7 +55,7 @@ internal sealed class MovementSpeedController : IDisposable
     private MovementSpeedSource source;
     private bool disposed, wasReady, inCombat, inDuty;
     private volatile bool sourceRequested = true;
-    private int resetRequested, retryRequested;
+    private int retryRequested;
     private long lastSourceCheck, lastUpdateError;
     private string? updateError;
     private Exception? lastReportedError;
@@ -66,13 +66,13 @@ internal sealed class MovementSpeedController : IDisposable
     internal bool HasTemporary => session.Temporary.HasValue;
     internal bool Faulted => core.State == MovementSpeedState.Faulted || updateError is not null;
     private bool excluded => session.Excluded;
-    internal uint CurrentTerritory => wasReady && client.IsLoggedIn && !conditions[ConditionFlag.BetweenAreas]
-        && !conditions[ConditionFlag.BetweenAreas51] ? client.TerritoryType : 0;
+    internal uint CurrentTerritory => wasReady && !session.Pending && client.IsLoggedIn &&
+        !conditions[ConditionFlag.BetweenAreas] && !conditions[ConditionFlag.BetweenAreas51] ? session.Territory : 0;
 
     internal void ExclusionsChanged()
     {
-        session.InvalidateTerritory();
-        if (settings.Excludes(CurrentTerritory)) core.Suspend();
+        session.RefreshExclusions(settings);
+        if (session.Excluded) core.Suspend();
         changed();
     }
 
@@ -113,12 +113,17 @@ internal sealed class MovementSpeedController : IDisposable
         probeDr = () => gate.InvokeFunc("AutoSpeedMultiplier");
         core = new(transform => new MovementSpeedNativeHook(interop, scanner, transform));
         client.TerritoryChanged += OnTerritoryChanged;
+        client.Login += OnLogin;
+        client.Logout += OnLogout;
         pi.ActivePluginsChanged += OnPluginsChanged;
     }
 
-    private void OnTerritoryChanged(uint _)
+    private void OnLogin() => OnTerritoryChanged(0);
+    private void OnLogout(int type, int code) => OnTerritoryChanged(0);
+
+    private void OnTerritoryChanged(uint territory)
     {
-        Interlocked.Exchange(ref resetRequested, 1);
+        session.RequestZone(territory);
         sourceRequested = true;
         core.Suspend();
     }
@@ -169,8 +174,7 @@ internal sealed class MovementSpeedController : IDisposable
 
     private unsafe void UpdateCore()
     {
-        if (Interlocked.Exchange(ref resetRequested, 0) != 0)
-        { session.Clear(); territoryFeedback = true; }
+        if (session.ConsumeZone(settings)) territoryFeedback = !session.NeedsZone;
         RefreshSources();
         if (source == MovementSpeedSource.Active && settings.Enabled)
         {
@@ -179,21 +183,23 @@ internal sealed class MovementSpeedController : IDisposable
             changed();
             log.Warning("Movement Speed disabled because the DR/FDR source module is enabled.");
         }
-        bool ready = client.IsLoggedIn && objects.LocalPlayer is not null &&
+        bool loggedIn = client.IsLoggedIn;
+        bool ready = loggedIn && objects.LocalPlayer is not null &&
             !conditions[ConditionFlag.BetweenAreas] && !conditions[ConditionFlag.BetweenAreas51];
         var main = ready ? GameMain.Instance() : null;
         ready = ready && main != null && main->TerritoryLoadState == 2;
         // Loading pauses application, but only logout/territory changes clear a temporary macro.
         // A brief between-areas flag without a territory event must not discard the macro.
-        if (!client.IsLoggedIn) session.Clear();
-        uint territory = ready ? client.TerritoryType : 0;
-        wasReady = ready = territory != 0;
+        if (!loggedIn) session.Clear();
+        // Only bootstrap when loading mid-zone or receiving an event without an ID.
+        if (ready && session.NeedsZone) session.Bind(settings, client.TerritoryType);
+        wasReady = ready = ready && !session.NeedsZone && !session.Pending;
         inCombat = conditions[ConditionFlag.InCombat];
         inDuty = ready && MovementSpeedContext.IsDuty(client.IsPvPExcludingDen,
             conditions[ConditionFlag.BoundByDuty] || conditions[ConditionFlag.BoundByDuty56] ||
             conditions[ConditionFlag.BoundByDuty95], main->CurrentContentFinderConditionId != 0);
-        SelectedMultiplier = session.SelectForZone(settings, inCombat, inDuty, territory);
-        if (Interlocked.Exchange(ref retryRequested, 0) != 0)
+        SelectedMultiplier = session.SelectForZone(settings, inCombat, inDuty, ready);
+        if (Volatile.Read(ref retryRequested) != 0 && Interlocked.Exchange(ref retryRequested, 0) != 0)
         { updateError = null; core.Update(false, 1, ready, false); }
         core.Update(settings.Enabled, SelectedMultiplier, ready, Blocked);
         if (core.LastError is { } error && !ReferenceEquals(lastReportedError, error))
@@ -206,6 +212,9 @@ internal sealed class MovementSpeedController : IDisposable
     private void ReportSpeedChange(bool suppress)
     {
         var change = feedback.Observe(wasReady, EffectiveMultiplier, settings.NotifyChat, suppress);
+        bool transitioned = territoryFeedback;
+        if (wasReady) territoryFeedback = false;
+        if (change is not { } value) return;
         string reason = core.State switch
         {
             MovementSpeedState.Faulted => "掛鉤異常，已暫停",
@@ -213,10 +222,8 @@ internal sealed class MovementSpeedController : IDisposable
             MovementSpeedState.Disabled when source == MovementSpeedSource.Active => "DR / FDR 已啟用，已關閉",
             MovementSpeedState.Disabled => "已關閉",
             _ when excluded => Mode,
-            _ => territoryFeedback ? "切換區域，恢復自動" : Mode,
+            _ => transitioned ? "切換區域，恢復自動" : Mode,
         };
-        if (wasReady) territoryFeedback = false;
-        if (change is not { } value) return;
         try { print(MovementSpeedFeedback.Message(value, reason)); }
         catch (Exception error)
         {
@@ -278,7 +285,8 @@ internal sealed class MovementSpeedController : IDisposable
                 session.Clear();
                 break;
             case SpeedCommandKind.Temporary:
-                if (settings.Excludes(client.TerritoryType))
+                if (session.Pending || session.NeedsZone) Update(suppressNotification: true);
+                if (session.Excluded)
                 {
                     print("當前地圖在移速黑名單內，維持遊戲原速。未套用臨時倍率。");
                     return;
@@ -303,6 +311,8 @@ internal sealed class MovementSpeedController : IDisposable
         if (disposed) return;
         disposed = true;
         client.TerritoryChanged -= OnTerritoryChanged;
+        client.Login -= OnLogin;
+        client.Logout -= OnLogout;
         pi.ActivePluginsChanged -= OnPluginsChanged;
         session.Clear();
         core.Dispose();

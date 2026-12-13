@@ -298,7 +298,15 @@ using (var zoneCore = new MovementSpeedCore(f => { hookCount++; return zoneHook 
         zones.CombatMultiplier = value + .01f;
         zones.DutyMultiplier = value + .02f;
         float original = dutyFlag ? zones.DutyMultiplier : combatFlag ? zones.CombatMultiplier : value;
-        float Selected(uint id) => zoneSession.SelectForZone(zones, combatFlag, dutyFlag, id);
+        float Selected(uint id)
+        {
+            if (id != 0 && zoneSession.Territory != id)
+            {
+                zoneSession.RequestZone(id);
+                zoneSession.ConsumeZone(zones);
+            }
+            return zoneSession.SelectForZone(zones, combatFlag, dutyFlag, id != 0);
+        }
         Check(Near(Selected(999), original), "Unlisted profile selection");
         zoneCore.Update(true, Selected(999), true, false);
         var previous = zoneHook!;
@@ -316,13 +324,62 @@ using (var zoneCore = new MovementSpeedCore(f => { hookCount++; return zoneHook 
         }
         Check(Near(Selected(999), original), "Leaving an exclusion restores the saved profile");
         zones.AddTerritory(999);
-        zoneSession.InvalidateTerritory();
+        zoneSession.RefreshExclusions(zones);
         Check(Selected(999) == 1, "Add current territory");
         zones.ExcludedTerritories.Remove(999);
-        zoneSession.InvalidateTerritory();
+        zoneSession.RefreshExclusions(zones);
         Check(Near(Selected(999), original), "Remove current territory");
     }
 }
+var eventSpeed = new MovementSpeedSession();
+Check(eventSpeed.ConsumeZone(zones) && eventSpeed.NeedsZone, "Load starts unresolved");
+eventSpeed.Bind(zones, 0);
+Check(eventSpeed.NeedsZone, "No player yet");
+eventSpeed.Bind(zones, 999);
+eventSpeed.SetTemporary(1.10f);
+Check(!eventSpeed.SelectForZone(zones, true, true, false).Equals(1.10f) &&
+    eventSpeed.Temporary.HasValue, "Transient load suspends without clearing");
+Check(Near(eventSpeed.SelectForZone(zones, false, false, true),1.10f), "Resume same zone");
+eventSpeed.RequestZone(999);
+eventSpeed.RequestZone(1238);
+Check(eventSpeed.Pending && eventSpeed.ConsumeZone(zones) && eventSpeed.Territory == 1238 &&
+    eventSpeed.Excluded && eventSpeed.Temporary == null, "Latest rapid event wins");
+eventSpeed.RequestZone(1238);
+Check(eventSpeed.ConsumeZone(zones) && eventSpeed.Excluded, "Repeated zone is safe");
+eventSpeed.RequestZone(0);
+Check(eventSpeed.ConsumeZone(zones) && eventSpeed.NeedsZone && !eventSpeed.Excluded, "Logout forgets prior zone");
+eventSpeed.Bind(zones,999);
+eventSpeed.SetTemporary(1.10f);
+zones.AddTerritory(999);
+eventSpeed.RefreshExclusions(zones);
+Check(eventSpeed.Excluded && eventSpeed.Temporary == null, "Editing current area clears temporary");
+zones.ExcludedTerritories.Remove(999);
+eventSpeed.RefreshExclusions(zones);
+Check(!eventSpeed.Excluded && Near(eventSpeed.SelectForZone(zones, true,true,true), zones.DutyMultiplier),
+    "Removal resumes saved setting");
+eventSpeed.SetTemporary(1.10f);
+zones.AddTerritory(555);
+eventSpeed.RefreshExclusions(zones);
+Check(Near(eventSpeed.SelectForZone(zones,false,false,true),1.10f), "Unrelated edit preserves macro");
+eventSpeed.RequestZone(999);
+eventSpeed.ConsumeZone(zones);
+Check(!eventSpeed.Temporary.HasValue, "Territory event even with same ID clears macro");
+int resolutions = 0, eventsSeen = 0;
+var simulation = new MovementSpeedSession();
+for (int frame=0;frame<100000;frame++)
+{
+    if (frame==30000) simulation.RequestZone(1238);
+    if (frame==60000) simulation.RequestZone(999);
+    if (simulation.ConsumeZone(zones)) eventsSeen++;
+    if (simulation.NeedsZone) { resolutions++; simulation.Bind(zones,999); }
+    bool combatNow = frame % 2 == 0, dutyNow = frame % 3 == 0;
+    float reference = frame is >=30000 and <60000 ? 1f :
+        dutyNow ? zones.DutyMultiplier : combatNow ? zones.CombatMultiplier : zones.DefaultMultiplier;
+    if (!Near(simulation.SelectForZone(zones,combatNow,dutyNow,true),reference))
+        throw new Exception("Zone trace differs at frame " + frame);
+}
+Check(eventsSeen==3 && resolutions==1, "100k frames, one bootstrap and two zone events");
+Console.WriteLine($"Zone trace: 100000 frames; {eventsSeen} updates, {resolutions} ID lookup, 0 output differences.");
 var malformedZones = JsonSerializer.Deserialize<MovementSpeedSettings>("""{"ExcludedTerritories":null}""")!;
 malformedZones.Normalize();
 Check(!malformedZones.Excludes(1238), "Null exclusion list repaired");

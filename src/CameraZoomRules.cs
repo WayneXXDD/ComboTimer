@@ -110,8 +110,7 @@ internal sealed class CameraZoomLease
 }
 internal static class CameraZoomRules
 {
-    internal static string? CameraPlugin(IEnumerable<(string Name,bool Loaded)> plugins)
-        => plugins.FirstOrDefault(p=>p.Loaded && p.Name is "Cammy" or "EasyZoomReborn" or "CameraPlugin").Name;
+    internal static bool IsCameraPlugin(string name, bool loaded) => loaded && name is "Cammy" or "EasyZoomReborn" or "CameraPlugin";
     internal static bool NormalView(bool loggedIn,bool localPlayer,bool betweenAreas,bool cutscene,bool gpose,
         int activeCameraIndex,int zoomMode,bool eventCamera)
         => loggedIn && localPlayer && !betweenAreas && !cutscene && !gpose &&

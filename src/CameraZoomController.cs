@@ -55,9 +55,15 @@ internal sealed unsafe class CameraZoomController : IDisposable
     {
         if (!sourcesRequested && sourceAt!=0 && now-sourceAt<1000) return;
         sourcesRequested=false; sourceAt=now;
-        var plugins=pi.InstalledPlugins.Select(p=>(Name:p.InternalName,Loaded:p.IsLoaded)).ToArray();
-        string? cameraPlugin=CameraZoomRules.CameraPlugin(plugins);
-        int count=plugins.Count(p=>p.Loaded && DrModuleRules.IsSource(p.Name));
+        string? cameraPlugin=null;
+        int count=0;
+        foreach (var plugin in pi.InstalledPlugins)
+        {
+            bool loaded=plugin.IsLoaded;
+            string name=plugin.InternalName;
+            if (cameraPlugin is null && CameraZoomRules.IsCameraPlugin(name,loaded)) cameraPlugin=name;
+            if (loaded && DrModuleRules.IsSource(name)) count++;
+        }
         bool? drEnabled=null; bool success=false;
         if (count==1) try { drEnabled=queryDr("CustomizeSightDistance"); success=true; } catch { }
         var drState=DrModuleRules.Resolve(count,drEnabled,success);
