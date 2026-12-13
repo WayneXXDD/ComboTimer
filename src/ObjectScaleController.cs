@@ -16,7 +16,8 @@ namespace WayneComboTimer;
 // Neither mode provides radius customization; legacy mode preserves the original hitbox radius.
 internal sealed unsafe class ObjectScaleController(
     IDalamudPluginInterface pi, IObjectTable objects, ITargetManager targets, IFramework framework,
-    IClientState client, ICondition conditions, IGameInteropProvider interop, IPluginLog log) : IDisposable
+    IClientState client, ICondition conditions, IGameInteropProvider interop, IPluginLog log,
+    Action<string> notify) : IDisposable
 {
     private sealed class Entry(int index, ulong id, uint entityId, nint draw, int model, int skeleton, CompiledScaleRule rule, bool legacy)
     {
@@ -42,10 +43,11 @@ internal sealed unsafe class ObjectScaleController(
     private Hook<NativeObject.Delegates.GetNamePlateWorldPosition>? nameplateHook;
     private CompiledScaleRule[] rules = [];
     private int revision = -1;
-    private long lastScan, lastConflict, retryAfter, lastPreview;
+    private long lastScan, lastConflict, lastPreview;
     private int previewRequested;
     private ScaleTarget? preview;
-    private bool conflict, faultPending, legacyMode;
+    private bool conflict, faultPending, legacyMode, disposed;
+    private volatile bool active;
     private string? conflictText, failureText;
     internal bool Blocked => conflict;
     internal string? Status => conflictText ?? failureText;
@@ -71,18 +73,22 @@ internal sealed unsafe class ObjectScaleController(
 
     internal void Update(ObjectScaleSettings settings)
     {
+        if (disposed) return;
         try { UpdateCore(settings); }
-        catch (Exception error)
+        catch (Exception error) { Fault(error); }
+        // Detours only flag failures. Restore and disable outside the native callback.
+        if (faultPending)
         {
-            Fault(error);
-            try { Stop(); }
-            catch (Exception cleanup) { log.Warning(cleanup, "Object Scale cleanup failed."); }
+            Suspend();
             faultPending = false;
+            try { notify(failureText!); }
+            catch (Exception error) { log.Warning(error, "Object Scale notification failed."); }
         }
     }
 
     private void UpdateCore(ObjectScaleSettings settings)
     {
+        if (faultPending) return;
         if (Volatile.Read(ref previewRequested) != 0 &&
             (lastPreview == 0 || Stopwatch.GetElapsedTime(lastPreview).TotalMilliseconds >= 250))
         {
@@ -112,41 +118,31 @@ internal sealed unsafe class ObjectScaleController(
                 }
             }
         }
-        if (faultPending)
+        if (!settings.Enabled)
         {
-            faultPending = false; Stop();
-            retryAfter = Stopwatch.GetTimestamp();
+            Suspend();
+            failureText = null;
+            return;
         }
-        bool suspended = !settings.Enabled || conflict || !client.IsLoggedIn || client.IsPvP ||
+        // A new zone, a rule edit or a timer must never retry a failed hook.
+        if (failureText is not null) return;
+        bool suspended = conflict || !client.IsLoggedIn || client.IsPvP ||
             objects.LocalPlayer is null || conditions[ConditionFlag.BetweenAreas] ||
             conditions[ConditionFlag.BetweenAreas51] || conditions[ConditionFlag.WatchingCutscene] ||
             conditions[ConditionFlag.WatchingCutscene78] || conditions[ConditionFlag.OccupiedInCutSceneEvent];
-        if (suspended) { Stop(); return; }
-        if (failureText is not null && Stopwatch.GetElapsedTime(retryAfter).TotalSeconds < 10) return;
-        try
+        if (suspended) { Suspend(); return; }
+        if (revision != settings.Revision)
         {
-            if (revision != settings.Revision)
-            {
-                ReleaseEntries(false);
-                rules = settings.Snapshot;
-                legacyMode = settings.LegacyDrMode;
-                revision = settings.Revision;
-                if (rules.Length == 0)
-                { Stop(); revision = settings.Revision; failureText = null; return; }
-                if (nameplateHook is null)
-                {
-                    nameplateHook = interop.HookFromAddress<NativeObject.Delegates.GetNamePlateWorldPosition>(
-                        (nint)NativeObject.MemberFunctionPointers.GetNamePlateWorldPosition, Nameplate);
-                    nameplateHook.Enable();
-                }
-                lastScan = 0;
-            }
-            if (rules.Length == 0) return;
-            if (lastScan == 0 || Stopwatch.GetElapsedTime(lastScan).TotalMilliseconds >= 250)
-            { Scan(); lastScan = Stopwatch.GetTimestamp(); }
-            failureText = null;
+            ReleaseEntries(false);
+            rules = settings.Snapshot;
+            legacyMode = settings.LegacyDrMode;
+            revision = settings.Revision;
+            if (rules.Length == 0) { Suspend(); revision = settings.Revision; return; }
+            lastScan = 0;
         }
-        catch (Exception error) { Fault(error); Stop(); faultPending = false; }
+        if (rules.Length == 0) return;
+        if (lastScan == 0 || Stopwatch.GetElapsedTime(lastScan).TotalMilliseconds >= 250)
+        { Scan(); lastScan = Stopwatch.GetTimestamp(); }
     }
 
     // A redraw may replace DrawObject without replacing the game object.
@@ -187,14 +183,24 @@ internal sealed unsafe class ObjectScaleController(
                 obj.BaseId, obj.GameObjectId, p->ModelContainer.ModelCharaId, p->ModelContainer.ModelSkeletonId);
             var rule = rules.FirstOrDefault(r => r.Matches(subject));
             if (rule is null) continue;
+            if (go->VirtualTable == null || (nint)go->VirtualTable->Update == 0) continue;
+            // Create hooks only on a match. Cache function handles, never actors, across zones.
+            if (!active)
+            {
+                nameplateHook ??= interop.HookFromAddress<NativeObject.Delegates.GetNamePlateWorldPosition>(
+                    (nint)NativeObject.MemberFunctionPointers.GetNamePlateWorldPosition, Nameplate);
+                nameplateHook.Enable();
+                active = true;
+            }
             var address = (nint)go->VirtualTable->Update;
-            if (!updateHooks.ContainsKey(address))
+            if (!updateHooks.TryGetValue(address, out var update))
             {
                 if (updateHooks.Count >= 32) throw new InvalidOperationException("Too many distinct character update functions.");
                 Hook<NativeObject.Delegates.Update>? hook = null;
                 hook = interop.HookFromAddress<NativeObject.Delegates.Update>(address, native =>
                 {
-                    Entry? e = framework.IsInFrameworkUpdateThread && entries.TryGetValue((nint)native, out var found) ? found : null;
+                    Entry? e = active && !faultPending && framework.IsInFrameworkUpdateThread &&
+                        entries.TryGetValue((nint)native, out var found) ? found : null;
                     bool root = e?.Lease.BeginUpdate() ?? false;
                     bool completed = false;
                     try
@@ -206,13 +212,14 @@ internal sealed unsafe class ObjectScaleController(
                     finally
                     {
                         bool finished = e?.Lease.EndUpdate() ?? false;
-                        if (root && finished && completed && !faultPending)
+                        if (root && finished && completed && active && !faultPending)
                             try { After((nint)native); } catch (Exception ex) { Fault(ex); }
                     }
                 });
                 updateHooks.Add(address, hook);
-                hook.Enable();
+                update = hook;
             }
+            if (!update.IsEnabled) update.Enable();
             entries[obj.Address] = new(go->ObjectIndex, obj.GameObjectId, go->EntityId,
                 (nint)go->DrawObject, subject.ModelCharaId, subject.ModelSkeletonId, rule, legacyMode);
         }
@@ -311,7 +318,7 @@ internal sealed unsafe class ObjectScaleController(
     private NativeVector3* Nameplate(NativeObject* obj, NativeVector3* output)
     {
         var result = nameplateHook!.Original(obj, output);
-        if (result == null || !framework.IsInFrameworkUpdateThread || faultPending) return result;
+        if (result == null || !active || !framework.IsInFrameworkUpdateThread || faultPending) return result;
         try
         {
             if (entries.TryGetValue((nint)obj, out var e) && !e.Legacy && e.HasNameplateHeight && !e.Lease.Updating && Live((nint)obj, e, out _))
@@ -324,10 +331,9 @@ internal sealed unsafe class ObjectScaleController(
 
     private void Fault(Exception error)
     {
-        if (faultPending) return;
+        if (failureText is not null) return;
         faultPending = true;
-        failureText = "Object Scale 發生錯誤，已暫停並會重試；其他功能不受影響。";
-        retryAfter = Stopwatch.GetTimestamp();
+        failureText = "Object Scale 已暫停。請在 /ct 關閉再開啟此功能以重試。";
         log.Error(error, "Object Scale suspended.");
     }
 
@@ -344,14 +350,38 @@ internal sealed unsafe class ObjectScaleController(
         entries.Clear();
     }
 
-    private void Stop()
+    private void Disable<T>(Hook<T> hook) where T : Delegate
     {
+        try { if (hook.IsEnabled) hook.Disable(); }
+        catch (Exception error) { log.Warning(error, "Object Scale hook disable failed."); }
+    }
+
+    private void Suspend()
+    {
+        if (revision == -1 && !active && entries.Count == 0) return;
+        active = false;
         ReleaseEntries();
-        foreach (var hook in updateHooks.Values) hook.Dispose();
-        updateHooks.Clear();
-        nameplateHook?.Dispose(); nameplateHook = null;
+        foreach (var hook in updateHooks.Values) Disable(hook);
+        if (nameplateHook is not null) Disable(nameplateHook);
+        rules = [];
+        Volatile.Write(ref preview, null);
+        lastScan = 0;
         revision = -1;
     }
 
-    public void Dispose() => Stop();
+    private void Free(IDisposable hook)
+    {
+        try { hook.Dispose(); }
+        catch (Exception error) { log.Warning(error, "Object Scale hook disposal failed."); }
+    }
+
+    public void Dispose()
+    {
+        if (disposed) return;
+        disposed = true;
+        Suspend();
+        foreach (var hook in updateHooks.Values) Free(hook);
+        updateHooks.Clear();
+        if (nameplateHook is not null) Free(nameplateHook);
+    }
 }

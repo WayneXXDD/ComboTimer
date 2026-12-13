@@ -179,4 +179,23 @@ var savedMode = JsonSerializer.Deserialize<ObjectScaleSettings>(JsonSerializer.S
     new ObjectScaleSettings { LegacyDrMode = true, DrImportComplete = true, DrImportMessage = "Imported" }))!;
 Check(savedMode.LegacyDrMode && savedMode.DrImportComplete && !savedMode.Enabled,
     "Compatibility/import state persists without enabling the feature.");
-Console.WriteLine($"Passed {checks} object-scale, DR-import, legacy-redraw ownership and settings checks.");
+ScaleScenarios.Run(Check);
+if (args is ["--verify-settings"])
+{
+    // Optional local-only input. Neither names nor IDs are printed or written.
+    using var document = JsonDocument.Parse(Console.In.ReadToEnd());
+    var current = document.RootElement.GetProperty("ObjectScale").Deserialize<ObjectScaleSettings>()!;
+    var previous = JsonSerializer.Serialize(current);
+    current.Normalize();
+    Check(previous == JsonSerializer.Serialize(current), "Existing scale configuration changed on load.");
+    Check(current.Snapshot.Length == current.Rules.Count(r => r.Enabled), "An enabled rule did not compile.");
+    foreach (var r in current.Snapshot)
+    {
+        var match = new ScaleSubject(r.Name, (uint)r.Number, r.Number, (int)r.Number, (int)r.Number);
+        Check(r.Matches(match), "Saved rule did not match");
+        Check(MathF.Abs(ObjectScaleMath.NameplateY(0, 10, r) -
+            (10 * (r.FollowNameplate ? r.Scale : 1) + r.NameplateOffsetY)) < .0001f, "Saved height mismatch");
+    }
+    Console.WriteLine($"Unchanged settings, {current.Snapshot.Length} active rules checked.");
+}
+Console.WriteLine($"Passed {checks} object-scale, DR-import, legacy-redraw ownership, hook lifecycle and settings checks.");

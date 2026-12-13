@@ -84,7 +84,8 @@ public sealed unsafe class Plugin : IDalamudPlugin
         }
         catch (Exception error) { log.Warning(error, "DR size-rule import could not complete; existing settings remain available."); }
         sourceGuard = new(configRoot is null ? null : Path.Combine(configRoot, "SimpleTweaksPlugin.json"));
-        objectScale = new(pi, objects, targets, framework, client, conditions, interop, log);
+        objectScale = new(pi, objects, targets, framework, client, conditions, interop, log,
+            message => chat.Print("[Nexus HUD] " + message));
         movementSpeed = new(pi, client, objects, conditions, interop, scanner, log,
             config.MovementSpeed, MarkChanged, message => chat.Print("[Nexus HUD] " + message));
         if (ImeConfigImport.ReadOnce(config.Ime, configRoot)) MarkChanged();
