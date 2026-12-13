@@ -15,7 +15,16 @@ internal sealed class MovementSpeedUi(
 
     internal void Draw()
     {
-        ImGui.TextWrapped(controller.Status);
+        var status = controller.Status;
+        System.Numerics.Vector4? tint = status switch
+        {
+            MovementSpeedController.ExcludedStatus => new(1f, .43f, .43f, 1f),
+            MovementSpeedController.AppliedStatus => new(.38f, 1f, .65f, 1f),
+            _ => null,
+        };
+        if (tint is { } color) ImGui.PushStyleColor(ImGuiCol.Text, color);
+        try { ImGui.TextWrapped(status); }
+        finally { if (tint.HasValue) ImGui.PopStyleColor(); }
         bool notify = settings.NotifyChat;
         if (ImGui.Checkbox("聊天框提示移速變更", ref notify))
         { settings.NotifyChat = notify; changed(); }

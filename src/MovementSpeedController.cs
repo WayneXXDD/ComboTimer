@@ -91,13 +91,16 @@ internal sealed class MovementSpeedController : IDisposable
         _ => null,
     };
 
+    internal const string ExcludedStatus = "當前地圖在黑名單內，使用遊戲原速。臨時倍率不生效。";
+    internal const string AppliedStatus = "移速倍率已套用。";
+
     internal string Status => BlockReason ?? updateError ?? (core.State switch
     {
         MovementSpeedState.Disabled => "移速功能已關閉，使用遊戲原本的速度。",
-        MovementSpeedState.Identity when excluded => "當前地圖在黑名單內，使用遊戲原速。臨時倍率不生效。",
+        MovementSpeedState.Identity when excluded => ExcludedStatus,
         MovementSpeedState.Identity => "目前為 1.00 倍，使用遊戲原本的速度計算。",
         MovementSpeedState.WaitingForPlayer => "等待角色載入，之後會依設定繼續套用。",
-        MovementSpeedState.Active => "移速倍率已套用。",
+        MovementSpeedState.Active => AppliedStatus,
         MovementSpeedState.Faulted => "移速掛鉤啟用或清理失敗，已停止套用。可按重試，詳細原因已寫入紀錄。",
         MovementSpeedState.Disposed => "移速功能已卸載。",
         _ => "移速功能暫停。",
