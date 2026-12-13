@@ -1,10 +1,12 @@
 using System.Globalization;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Plugin.Services;
+using TerritoryType = Lumina.Excel.Sheets.TerritoryType;
 
 namespace WayneComboTimer;
 
 internal sealed class MovementSpeedUi(
-    MovementSpeedSettings settings, MovementSpeedController controller, Action changed)
+    MovementSpeedSettings settings, MovementSpeedController controller, Action changed, IDataManager data)
 {
     internal bool Enabled => settings.Enabled;
     internal bool Blocked => controller.Blocked;
@@ -55,6 +57,7 @@ internal sealed class MovementSpeedUi(
         if (controller.Faulted && ImGui.Button("重試移速掛鉤"))
             controller.RequestRetry();
 
+        DrawExclusions();
         ImGui.Separator();
         ImGui.TextUnformatted("巨集指令");
         Command("/ctspeed 1", "臨時使用遊戲原本速度");
@@ -64,6 +67,84 @@ internal sealed class MovementSpeedUi(
         Command("/ctspeed off", "關閉並清除臨時倍率");
         Command("/ctspeed status", "顯示目前狀態");
         ImGui.TextWrapped("數字指令及 auto 會開啟此功能。臨時倍率不會覆蓋上面的已儲存設定。");
+    }
+
+    private string territoryInput = "";
+    private string? notice;
+    private readonly Dictionary<uint, string> names = new();
+
+    private string TerritoryName(uint id)
+    {
+        if (names.TryGetValue(id, out var label)) return label;
+        var row = data.GetExcelSheet<TerritoryType>().GetRowOrDefault(id);
+        var name = row?.PlaceName.ValueNullable?.Name.ToString();
+        return names[id] = string.IsNullOrWhiteSpace(name) ? $"ID {id}" : $"{id}  {name}";
+    }
+
+    private void AddTerritory(uint id)
+    {
+        if (id == 0 || data.GetExcelSheet<TerritoryType>().GetRowOrDefault(id) is null)
+        {
+            notice = "請輸入有效的區域 ID (Territory ID)。";
+            return;
+        }
+        if (!settings.AddTerritory(id))
+        {
+            notice = $"{id} 已在黑名單內。";
+            return;
+        }
+        controller.ExclusionsChanged();
+        notice = null;
+        territoryInput = "";
+    }
+
+    private void DrawExclusions()
+    {
+        ImGui.Separator();
+        ImGui.TextUnformatted($"地圖黑名單 ({settings.ExcludedTerritories.Count})");
+        ImGui.TextWrapped("黑名單內保留遊戲原速。所有倍率及臨時指令均不生效。");
+        uint current = controller.CurrentTerritory;
+        bool listed = settings.Excludes(current);
+        ImGui.BeginDisabled(current == 0 || listed);
+        if (ImGui.Button(listed ? "當前地圖已加入" : "新增當前地圖")) AddTerritory(current);
+        ImGui.EndDisabled();
+        ImGui.SameLine();
+        ImGui.TextUnformatted(current == 0 ? "等待角色載入" : TerritoryName(current));
+
+        ImGui.SetNextItemWidth(145);
+        ImGui.InputText("區域 ID##speedZone", ref territoryInput, 10);
+        ImGui.SameLine();
+        if (ImGui.Button("手動新增"))
+        {
+            uint.TryParse(territoryInput.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out uint id);
+            AddTerritory(id);
+        }
+        if (notice is not null) ImGui.TextWrapped(notice);
+        if (settings.ExcludedTerritories.Count == 0) return;
+
+        ImGui.TextDisabled("按住 Ctrl 點選移除");
+        uint remove = 0;
+        var height = ImGui.GetFrameHeightWithSpacing() * Math.Min(5, settings.ExcludedTerritories.Count) + 20;
+        if (ImGui.BeginChild("##speedBlacklist", new System.Numerics.Vector2(0, height), true))
+        {
+            foreach (uint id in settings.ExcludedTerritories)
+            {
+                ImGui.PushID(unchecked((int)id));
+                bool ctrl = ImGui.GetIO().KeyCtrl;
+                ImGui.BeginDisabled(!ctrl);
+                if (ImGui.SmallButton("移除") && ctrl) remove = id;
+                ImGui.EndDisabled();
+                ImGui.SameLine();
+                ImGui.TextUnformatted((current == id ? "[當前] " : "") + TerritoryName(id));
+                ImGui.PopID();
+            }
+        }
+        ImGui.EndChild();
+        if (remove != 0 && settings.ExcludedTerritories.Remove(remove))
+        {
+            notice = null;
+            controller.ExclusionsChanged();
+        }
     }
 
     private static void Command(string command, string explanation)

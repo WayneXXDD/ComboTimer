@@ -65,7 +65,18 @@ internal sealed class MovementSpeedController : IDisposable
     internal bool Blocked => source != MovementSpeedSource.Clear;
     internal bool HasTemporary => session.Temporary.HasValue;
     internal bool Faulted => core.State == MovementSpeedState.Faulted || updateError is not null;
-    internal string Mode => session.Profile(inCombat, inDuty) switch
+    private bool excluded => session.Excluded;
+    internal uint CurrentTerritory => wasReady && client.IsLoggedIn && !conditions[ConditionFlag.BetweenAreas]
+        && !conditions[ConditionFlag.BetweenAreas51] ? client.TerritoryType : 0;
+
+    internal void ExclusionsChanged()
+    {
+        session.InvalidateTerritory();
+        if (settings.Excludes(CurrentTerritory)) core.Suspend();
+        changed();
+    }
+
+    internal string Mode => excluded ? "地圖黑名單" : session.Profile(inCombat, inDuty) switch
     {
         MovementSpeedProfile.Temporary => "臨時指定",
         MovementSpeedProfile.Duty => "任務內",
@@ -83,6 +94,7 @@ internal sealed class MovementSpeedController : IDisposable
     internal string Status => BlockReason ?? updateError ?? (core.State switch
     {
         MovementSpeedState.Disabled => "移速功能已關閉，使用遊戲原本的速度。",
+        MovementSpeedState.Identity when excluded => "當前地圖在黑名單內，使用遊戲原速。臨時倍率不生效。",
         MovementSpeedState.Identity => "目前為 1.00 倍，使用遊戲原本的速度計算。",
         MovementSpeedState.WaitingForPlayer => "等待角色載入，之後會依設定繼續套用。",
         MovementSpeedState.Active => "移速倍率已套用。",
@@ -174,12 +186,13 @@ internal sealed class MovementSpeedController : IDisposable
         // Loading pauses application, but only logout/territory changes clear a temporary macro.
         // A brief between-areas flag without a territory event must not discard the macro.
         if (!client.IsLoggedIn) session.Clear();
-        wasReady = ready;
+        uint territory = ready ? client.TerritoryType : 0;
+        wasReady = ready = territory != 0;
         inCombat = conditions[ConditionFlag.InCombat];
         inDuty = ready && MovementSpeedContext.IsDuty(client.IsPvPExcludingDen,
             conditions[ConditionFlag.BoundByDuty] || conditions[ConditionFlag.BoundByDuty56] ||
             conditions[ConditionFlag.BoundByDuty95], main->CurrentContentFinderConditionId != 0);
-        SelectedMultiplier = session.Select(settings, inCombat, inDuty);
+        SelectedMultiplier = session.SelectForZone(settings, inCombat, inDuty, territory);
         if (Interlocked.Exchange(ref retryRequested, 0) != 0)
         { updateError = null; core.Update(false, 1, ready, false); }
         core.Update(settings.Enabled, SelectedMultiplier, ready, Blocked);
@@ -199,6 +212,7 @@ internal sealed class MovementSpeedController : IDisposable
             MovementSpeedState.Conflict => "來源衝突或狀態未確認，已暫停",
             MovementSpeedState.Disabled when source == MovementSpeedSource.Active => "DR / FDR 已啟用，已關閉",
             MovementSpeedState.Disabled => "已關閉",
+            _ when excluded => Mode,
             _ => territoryFeedback ? "切換區域，恢復自動" : Mode,
         };
         if (wasReady) territoryFeedback = false;
@@ -264,6 +278,11 @@ internal sealed class MovementSpeedController : IDisposable
                 session.Clear();
                 break;
             case SpeedCommandKind.Temporary:
+                if (settings.Excludes(client.TerritoryType))
+                {
+                    print("當前地圖在移速黑名單內，維持遊戲原速。未套用臨時倍率。");
+                    return;
+                }
                 if (!SetEnabled(true)) { print(BlockReason!); return; }
                 session.SetTemporary(command.Value);
                 break;

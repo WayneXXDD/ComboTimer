@@ -2,7 +2,7 @@
   "Author": "WayneXXDD",
   "Name": "Nexus HUD",
   "InternalName": "WayneComboTimer",
-  "AssemblyVersion": "1.7.3.3",
+  "AssemblyVersion": "1.7.3.4",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "IsTestingExclusive": false,
@@ -22,5 +22,5 @@
   "DownloadLinkInstall": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
   "DownloadLinkUpdate": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
   "IconUrl": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/main/assets/icon.png",
-  "Changelog": "Object Scale now reuses hooks across zone changes and restores the previous objects on suspension. A hook failure pauses scaling with a single chat notice. Toggle Object Scale off and on to retry. Existing rules are preserved."
+  "Changelog": "Movement Speed: exclude territories by ID or add the current area. Excluded areas retain native movement speed across all profiles and temporary commands. Ctrl-click to remove."
 }

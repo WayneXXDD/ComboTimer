@@ -275,6 +275,58 @@ var savedThree = JsonSerializer.Deserialize<MovementSpeedSettings>(JsonSerialize
 Check(Near(savedThree.DutyMultiplier,.9f) && Near(savedThree.DefaultMultiplier,1.2f) &&
     Near(savedThree.CombatMultiplier,1.1f), "All three independent multipliers must survive reload.");
 
+var zones = JsonSerializer.Deserialize<MovementSpeedSettings>(
+    """{"Enabled":false,"NotifyChat":true,"DefaultMultiplier":1.0,"CombatMultiplier":1.05,"DutyMultiplier":1.05}""")!;
+zones.Normalize();
+Check(!zones.Enabled && zones.NotifyChat && zones.ExcludedTerritories.Count == 0 &&
+    Near(zones.DutyMultiplier,1.05f) && Near(zones.CombatMultiplier,1.05f), "Existing profile migration");
+Check(!zones.AddTerritory(0) && zones.AddTerritory(1238) && !zones.AddTerritory(1238) &&
+    zones.AddTerritory(1363), "Reject zero and duplicate territories");
+zones = JsonSerializer.Deserialize<MovementSpeedSettings>(JsonSerializer.Serialize(zones))!;
+zones.Normalize();
+Check(zones.Excludes(1238) && zones.Excludes(1363) && !zones.Excludes(999), "Reload territory list");
+var zoneSession = new MovementSpeedSession();
+FakeHook? zoneHook = null;
+int hookCount = 0;
+using (var zoneCore = new MovementSpeedCore(f => { hookCount++; return zoneHook = new FakeHook(f); }))
+{
+    foreach (float value in new[] { .75f, 1.25f })
+    foreach (bool combatFlag in new[] { false, true })
+    foreach (bool dutyFlag in new[] { false, true })
+    {
+        zones.DefaultMultiplier = value;
+        zones.CombatMultiplier = value + .01f;
+        zones.DutyMultiplier = value + .02f;
+        float original = dutyFlag ? zones.DutyMultiplier : combatFlag ? zones.CombatMultiplier : value;
+        float Selected(uint id) => zoneSession.SelectForZone(zones, combatFlag, dutyFlag, id);
+        Check(Near(Selected(999), original), "Unlisted profile selection");
+        zoneCore.Update(true, Selected(999), true, false);
+        var previous = zoneHook!;
+        Check(Near(previous.InvokeOriginalResult(6), original*6), "Ordinary zone");
+        zoneSession.SetTemporary(value);
+        Check(Selected(0) == 1 && zoneSession.Temporary == value, "Brief loading retains override without applying");
+        int countBefore = hookCount;
+        foreach (uint id in new uint[] { 1238, 1363 })
+        {
+            zoneSession.SetTemporary(value);
+            zoneCore.Update(true, Selected(id), true, false);
+            Check(zoneSession.Excluded && zoneSession.Temporary is null && Selected(id) == 1 &&
+                zoneCore.State == MovementSpeedState.Identity && hookCount == countBefore &&
+                previous.InvokeOriginalResult(6)==6 && !previous.Enabled, "Excluded zone ignores all overrides");
+        }
+        Check(Near(Selected(999), original), "Leaving an exclusion restores the saved profile");
+        zones.AddTerritory(999);
+        zoneSession.InvalidateTerritory();
+        Check(Selected(999) == 1, "Add current territory");
+        zones.ExcludedTerritories.Remove(999);
+        zoneSession.InvalidateTerritory();
+        Check(Near(Selected(999), original), "Remove current territory");
+    }
+}
+var malformedZones = JsonSerializer.Deserialize<MovementSpeedSettings>("""{"ExcludedTerritories":null}""")!;
+malformedZones.Normalize();
+Check(!malformedZones.Excludes(1238), "Null exclusion list repaired");
+
 Console.WriteLine($"PASS: {checks} movement speed profile, macro, lifecycle, category and feedback checks.");
 Console.WriteLine("The delegate matches statically inspected FDR source. API 15 compilation checks managed references; native runtime validation still requires the game.");
 

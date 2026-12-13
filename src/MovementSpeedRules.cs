@@ -10,8 +10,16 @@ public sealed class MovementSpeedSettings
     public float CombatMultiplier { get; set; } = 1f;
     public float DutyMultiplier { get; set; } = 1f;
 
+    public HashSet<uint> ExcludedTerritories { get; set; } = new();
+
+    internal bool Excludes(uint id) => id != 0 && ExcludedTerritories.Contains(id);
+
+    internal bool AddTerritory(uint id) => id != 0 && ExcludedTerritories.Add(id);
+
     public void Normalize()
     {
+        ExcludedTerritories ??= new();
+        ExcludedTerritories.Remove(0);
         DefaultMultiplier = MovementSpeedRules.Normalize(DefaultMultiplier);
         CombatMultiplier = MovementSpeedRules.Normalize(CombatMultiplier);
         DutyMultiplier = MovementSpeedRules.Normalize(DutyMultiplier);
@@ -56,6 +64,23 @@ internal sealed class MovementSpeedSession
         => Temporary.HasValue ? MovementSpeedProfile.Temporary
             : inDuty ? MovementSpeedProfile.Duty
             : inCombat ? MovementSpeedProfile.Combat : MovementSpeedProfile.Default;
+
+    private uint? cachedTerritory;
+    internal bool Excluded { get; private set; }
+    internal void InvalidateTerritory() => cachedTerritory = null;
+
+    internal float SelectForZone(MovementSpeedSettings settings, bool inCombat, bool inDuty, uint territory)
+    {
+        if (cachedTerritory != territory)
+        {
+            cachedTerritory = territory;
+            Excluded = settings.Excludes(territory);
+        }
+        if (territory == 0) return 1f;
+        if (!Excluded) return Select(settings, inCombat, inDuty);
+        Clear();
+        return 1f;
+    }
 
     internal float Select(MovementSpeedSettings settings, bool inCombat, bool inDuty = false)
         => MovementSpeedRules.Normalize(Profile(inCombat, inDuty) switch

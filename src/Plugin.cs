@@ -100,7 +100,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
         fateFarm = new(pi, fateGame, objects, client, conditions, targets, commands, log, config.FateFarm, fateSupport, itemSubmit);
         settings = new(pi, config, log, ConflictReason, MarkChanged, ModuleStatus,
             new ObjectScaleUi(config.ObjectScale, objectScale, MarkChanged, drDirectory),
-            new MovementSpeedUi(config.MovementSpeed, movementSpeed, MarkChanged),
+            new MovementSpeedUi(config.MovementSpeed, movementSpeed, MarkChanged, data),
             new UiEnhancementUi(uiEnhancements, config.Ime, MarkChanged),
             new RoutineToolsUi(config.RoutineTools, routines, data, MarkChanged),
             new SecretUi(config.Secret, secret, MarkChanged),
