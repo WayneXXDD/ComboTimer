@@ -73,7 +73,7 @@ internal sealed unsafe class UiEnhancementController : IDisposable
         for (int i = 0; i < source.Length; i++)
         {
             bool? active = null; bool success = false;
-            if (count == 1) try { active = query(SourceModules[i]); success = true; } catch { }
+            if (count == 1) try { active = DrLookup.Query(SourceModules[i], query); success = true; } catch { }
             source[i] = DrModuleRules.Resolve(count, active, success);
             if (source[i] == DrModuleState.Active && Enabled(i))
             {

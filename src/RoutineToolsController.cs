@@ -125,7 +125,7 @@ internal sealed unsafe class RoutineToolsController : IDisposable
         for(int i=0;i<5;i++)
         {
             bool? active=null; bool success=false;
-            if(loaded==1) try { active=query(RoutineRules.SourceModules[i]); success=true; } catch { }
+            if(loaded==1) try { active=DrLookup.Query(RoutineRules.SourceModules[i], query); success=true; } catch { }
             source[i]=DrModuleRules.Resolve(loaded,active,success);
             if(source[i]==DrModuleState.Active && settings.Enabled(i))
             { settings.SetEnabled(i,false); changed(); }

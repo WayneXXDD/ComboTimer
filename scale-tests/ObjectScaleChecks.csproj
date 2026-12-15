@@ -5,6 +5,7 @@
   </PropertyGroup>
   <PropertyGroup><AllowUnsafeBlocks>true</AllowUnsafeBlocks></PropertyGroup>
   <ItemGroup>
+    <Compile Include="../src/DrModuleRules.cs" Link="DrModuleRules.cs" />
     <Compile Include="../src/ObjectScaleController.cs" Link="ObjectScaleController.cs" />
     <Compile Include="../src/ObjectScaleRules.cs" Link="ObjectScaleRules.cs" />
     <Compile Include="../src/DrScaleImport.cs" Link="DrScaleImport.cs" />

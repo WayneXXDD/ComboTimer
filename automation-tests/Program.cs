@@ -16,4 +16,33 @@ Check(DrModuleRules.Resolve(1, null, true) == DrModuleState.Unknown, "Unknown pr
 Check(DrModuleRules.Resolve(1, false, false) == DrModuleState.Unknown, "Failed IPC must fail closed.");
 Check(DrModuleRules.Resolve(2, false, true) == DrModuleState.Ambiguous, "Two shared IPC providers must not be trusted.");
 
+if (args.Length == 1)
+{
+    DrLookup.Configure(true, args[0]);
+    foreach (string key in new[] {"LargerIME","LargerColorantColoringPreviewComponent","CustomizeSightDistance","CustomizeGameObjectScale","NoUIFade","PFPageSizeCustomize","AutoRepair","AutoTalkSkip","AutoCutsceneSkip","AutoSpeedMultiplier","AutoFate","AutoRequestItemSubmit"})
+        Console.WriteLine($"{key} = {DrLookup.Query(key, _ => null)}");
+}
+var file = Path.GetTempFileName();
+try
+{
+    File.WriteAllText(file, """{"ModuleEnabled":{"m_c9161e09":false,"m_ee61c133":true,"PFPageSizeCustomize":false,"CustomizeGameObject":true,"m_2bff4b69":false}}""");
+    DrLookup.Configure(true,file);
+    Check(DrLookup.Query("LargerIME", _ => null)==false,"disabled via file");
+    Check(DrLookup.Query("CustomizeSightDistance", _ => throw new IOException())==true,"enabled via file");
+    Check(DrLookup.Query("PFPageSizeCustomize", _ => null)==false,"original key");
+    Check(DrLookup.Query("CustomizeGameObjectScale", _ => null)==false,"ignore stale scale");
+    Check(DrLookup.Query("AutoTalkSkip", _ => null)==null,"missing");
+    Check(DrLookup.Query("LargerIME", key => key=="m_c9161e09"?true:null)==true,"ID IPC first");
+    Check(DrLookup.Query("LargerIME", _ => true)==true,"active IPC wins");
+    Check(DrLookup.Query("CustomizeSightDistance", _ => false)==false,"disabled IPC wins");
+    File.WriteAllText(file,"{");
+    File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddSeconds(3));
+    Check(DrLookup.FromFile("m_c9161e09",Environment.TickCount64+2000)==null,"bad file");
+    File.WriteAllText(file,"""{"ModuleEnabled":{"m_c9161e09":true}}""");
+    Check(DrLookup.FromFile("m_c9161e09",Environment.TickCount64+4000)==true,"recovery");
+    DrLookup.Configure(false,file);
+    Check(DrLookup.Query("LargerIME", _ => null)==null,"FDR isolation");
+}
+finally { File.Delete(file); DrLookup.Configure(false,null); }
+
 Console.WriteLine($"PASS: {checks} DR / FDR conflict resolution checks.");

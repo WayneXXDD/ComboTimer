@@ -65,7 +65,7 @@ internal sealed unsafe class CameraZoomController : IDisposable
             if (loaded && DrModuleRules.IsSource(name)) count++;
         }
         bool? drEnabled=null; bool success=false;
-        if (count==1) try { drEnabled=queryDr("CustomizeSightDistance"); success=true; } catch { }
+        if (count==1) try { drEnabled=DrLookup.Query("CustomizeSightDistance", queryDr); success=true; } catch { }
         var drState=DrModuleRules.Resolve(count,drEnabled,success);
         bool active=cameraPlugin is not null || drState==DrModuleState.Active;
         BlockReason=cameraPlugin is not null ? cameraPlugin+" 已啟用，Nexus 鏡頭功能已自動關閉。" :

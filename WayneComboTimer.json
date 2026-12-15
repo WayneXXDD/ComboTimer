@@ -2,7 +2,7 @@
   "Author": "WayneXXDD",
   "Name": "Nexus HUD",
   "InternalName": "WayneComboTimer",
-  "AssemblyVersion": "1.7.3.6",
+  "AssemblyVersion": "1.7.3.7",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "IsTestingExclusive": false,
@@ -22,5 +22,5 @@
   "DownloadLinkInstall": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
   "DownloadLinkUpdate": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
   "IconUrl": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/main/assets/icon.png",
-  "Changelog": "Movement Speed settings: highlight excluded areas in bright red and an applied multiplier in mint green."
+  "Changelog": "Resolve Daily Routines 2.3.2.0 module IDs and check saved switches when IPC is unavailable. Preserve Object Scale settings during unknown states."
 }

@@ -238,7 +238,7 @@ internal sealed unsafe class FateItemSubmit(
     private bool IsDrActive()
     {
         if (!pi.InstalledPlugins.Any(p => p.IsLoaded && DrModuleRules.IsSource(p.InternalName))) return false;
-        try { return drModule.InvokeFunc("AutoRequestItemSubmit") == true; }
+        try { return DrLookup.Query("AutoRequestItemSubmit", key => drModule.InvokeFunc(key)) == true; }
         catch (IpcError) { return false; }
     }
 

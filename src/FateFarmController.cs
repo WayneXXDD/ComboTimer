@@ -569,7 +569,7 @@ internal sealed unsafe class FateFarmController(
         {
             try
             {
-                if (drModule.InvokeFunc("AutoFate") == true) return "請先停用 DR / FDR 內的 Auto FATE 模組";
+                if (DrLookup.Query("AutoFate", key => drModule.InvokeFunc(key)) == true) return "請先停用 DR / FDR 內的 Auto FATE 模組";
             }
             catch (IpcError) { /* Some builds do not publish this optional check. */ }
         }

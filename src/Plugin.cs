@@ -78,6 +78,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
         execution = new((module, error) => log.Error(error, "{Module} display failed; other modules remain active.", SettingsUi.Names[module]));
         distances = new(gui, targets, objects);
         var configRoot = pi.ConfigDirectory.Parent?.FullName;
+        ConfigureDrLookup();
         var drDirectory = configRoot is null ? null : Path.Combine(configRoot, "DailyRoutines");
         try
         {
@@ -229,8 +230,29 @@ public sealed unsafe class Plugin : IDalamudPlugin
         execution.Fail(module, error);
     }
 
+    private void ConfigureDrLookup()
+    {
+        int count = 0;
+        bool verified = false;
+        foreach (var plugin in pi.InstalledPlugins)
+        {
+            if (!plugin.IsLoaded || !DrModuleRules.IsSource(plugin.InternalName)) continue;
+            count++;
+            verified = plugin.InternalName == "DailyRoutines" && plugin.Version?.ToString() == "2.3.2.0";
+        }
+        verified &= count == 1;
+        if (verified != DrLookup.Current || sourceCheckRequested)
+            DrLookup.Configure(verified, verified && pi.ConfigDirectory.Parent is { } root
+                ? Path.Combine(root.FullName, "DailyRoutines.json") : null);
+    }
+
     private void OnFramework(IFramework _)
     {
+        if (sourceCheckRequested || Stopwatch.GetElapsedTime(lastSourceCheck).TotalSeconds >= 1)
+        {
+            try { ConfigureDrLookup(); }
+            catch (Exception e) { DrLookup.Configure(false, null); Report(e); }
+        }
         try { movementSpeed.Update(); }
         catch (Exception error) { Report(error); }
         try { uiEnhancements.Update(); }
@@ -247,7 +269,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
         try
         {
             objectScale.Update(config.ObjectScale);
-            if (objectScale.Blocked && config.ObjectScale.Enabled)
+            if (objectScale.ConfirmedConflict && config.ObjectScale.Enabled)
             { config.ObjectScale.Enabled = false; MarkChanged(); }
         }
         catch (Exception error) { Report(error); }

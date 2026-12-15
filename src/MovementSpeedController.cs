@@ -113,7 +113,8 @@ internal sealed class MovementSpeedController : IDisposable
         this.pi = pi; this.client = client; this.objects = objects; this.conditions = conditions;
         this.log = log; this.settings = settings; this.changed = changed; this.print = print;
         var gate = pi.GetIpcSubscriber<string, bool?>("DailyRoutines.IsModuleEnabled");
-        probeDr = () => gate.InvokeFunc("AutoSpeedMultiplier");
+        Func<string,bool?> check = name => gate.InvokeFunc(name);
+        probeDr = () => DrLookup.Query("AutoSpeedMultiplier", check);
         core = new(transform => new MovementSpeedNativeHook(interop, scanner, transform));
         client.TerritoryChanged += OnTerritoryChanged;
         client.Login += OnLogin;
