@@ -7,6 +7,7 @@ public sealed class PanelPreferences
     public int Reflection { get; set; } = 50;
     public int Gradient { get; set; } = 50;
     public int Rounding { get; set; } = 12;
+    public bool CompactView { get; set; }
     public bool Motion { get; set; } = true;
     public int AccentRgb { get; set; } = -1;
     public int BackgroundRgb { get; set; } = -1;
@@ -87,6 +88,9 @@ internal static class PanelIndex
             if (!entry.Contains(word, StringComparison.OrdinalIgnoreCase)) return false;
         return true;
     }
+
+    internal static int Columns(float width, float height, float gap)
+        => Math.Clamp((int)((width + gap) / (16 * Math.Max(1, height) + gap)), 1, 3);
 
     internal static float Step(float value, bool on, float dt, bool motion)
     {

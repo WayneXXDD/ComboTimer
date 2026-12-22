@@ -131,17 +131,18 @@ internal sealed partial class SettingsUi
         return width > 0;
     }
 
-    private int Collect()
+    private int Collect(bool compact = false)
     {
         int count=0;
         for (int i=0; i<FeatureCategories.All.Count; i++)
         {
-            if (!searching && categoryId>=0 && categoryId!=i) continue;
+            if (compact ? compactGroup >= 0 && compactGroup != i : !searching && categoryId>=0 && categoryId!=i) continue;
             var ids=FeatureCategories.All[i].Features;
             for (int j=0;j<ids.Count;j++)
             {
                 int id=ids[j];
-                if (searching ? !matches[id] : categoryId<0 && !c.Panel.Starred(id)) continue;
+                if (searching && !matches[id]) continue;
+                if ((compact ? compactGroup == -1 : !searching && categoryId < 0) && !c.Panel.Starred(id)) continue;
                 if (!enabledOnly || EnabledForList(id)) results[count++]=id;
             }
         }
@@ -157,22 +158,7 @@ internal sealed partial class SettingsUi
         ImGui.TextUnformatted(searching ? "搜尋結果" : GroupName);
         var badge=p+new Vector2(w-2*h,0);
         float side=ImGui.GetFrameHeight();
-        bool clear=query.Length>0;
-        ImGui.SetNextItemWidth(-((clear ? 2 : 1)*(side+ImGui.GetStyle().ItemSpacing.X)));
-        var searchOrigin = ImGui.GetCursorScreenPos();
-        if (ImGui.InputTextWithHint("##filter","       搜尋功能",ref query,96)) { Filter(query); }
-        if (query.Length==0 && !ImGui.IsItemActive())
-            Icon("\uf002",searchOrigin + new Vector2(side/2),ImGui.GetColorU32(ImGuiCol.TextDisabled));
-        if (clear)
-        {
-            ImGui.SameLine();
-            if (ImGui.Button("X##clear",new Vector2(side))) { Filter(""); }
-        }
-        ImGui.SameLine();
-        var filter=ImGui.GetCursorScreenPos();
-        if(ImGui.InvisibleButton("##activeOnly",new Vector2(side))) { enabledOnly=!enabledOnly; resetList=true; }
-        Icon("\uf0b0",filter+new Vector2(side/2),enabledOnly ? Ink(glass.Accent) : ImGui.GetColorU32(ImGuiCol.TextDisabled));
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("只看已啟用");
+        SearchBar(glass,side);
         ImGui.Spacing();
         int count=Collect();
         Plate(badge,new Vector2(2*h,ImGui.GetFrameHeight()),glass,false,false,false);
@@ -250,5 +236,25 @@ internal sealed partial class SettingsUi
             DrawToggle(id,EnabledForList(id),glass,detail);
         }
         finally { ImGui.PopID(); ImGui.SetCursorScreenPos(next); ImGui.Spacing(); }
+    }
+
+    private void SearchBar(GlassPanel glass, float side, int reserve = 0)
+    {
+        bool clear=query.Length>0;
+        ImGui.SetNextItemWidth(-((reserve + (clear ? 2 : 1))*(side+ImGui.GetStyle().ItemSpacing.X)));
+        var searchOrigin = ImGui.GetCursorScreenPos();
+        if (ImGui.InputTextWithHint("##filter","       搜尋功能",ref query,96)) { Filter(query); }
+        if (query.Length==0 && !ImGui.IsItemActive())
+            Icon("\uf002",searchOrigin + new Vector2(side/2),ImGui.GetColorU32(ImGuiCol.TextDisabled));
+        if (clear)
+        {
+            ImGui.SameLine();
+            if (ImGui.Button("X##clear",new Vector2(side))) { Filter(""); }
+        }
+        ImGui.SameLine();
+        var filter=ImGui.GetCursorScreenPos();
+        if(ImGui.InvisibleButton("##activeOnly",new Vector2(side))) { enabledOnly=!enabledOnly; resetList=true; }
+        Icon("\uf0b0",filter+new Vector2(side/2),enabledOnly ? Ink(glass.Accent) : ImGui.GetColorU32(ImGuiCol.TextDisabled));
+        if(ImGui.IsItemHovered()) ImGui.SetTooltip("只看已啟用");
     }
 }

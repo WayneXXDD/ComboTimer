@@ -7,6 +7,15 @@ void Check(bool condition, string description)
     checks++;
     if (!condition) throw new InvalidOperationException(description);
 }
+Check(JsonSerializer.Deserialize<PanelPreferences>("{}") is { CompactView:false }, "Old settings start full");
+var compact = new PanelPreferences { CompactView=true, Favorites=123, Motion=false };
+Check(JsonSerializer.Deserialize<PanelPreferences>(JsonSerializer.Serialize(compact)) is { CompactView:true, Favorites:123, Motion:false }, "Compact persistence");
+foreach(int h in new[]{ 13,17,24,32 })
+    for(int w=200;w<=2100;w+=5)
+    {
+        int cols=PanelIndex.Columns(w,h,8);
+        Check(cols is >=1 and <=3 && (cols==1 || w>=cols*16*h+(cols-1)*8) && (cols==3 || w<(cols+1)*16*h+cols*8),"Responsive grid");
+    }
 var original = new UiGeometry(654, 200, 621, 9, 1.25f, .75f);
 var lease = new UiGeometryLease(original);
 var enlarged = lease.Apply(original, new(Width: 754, X: 721));

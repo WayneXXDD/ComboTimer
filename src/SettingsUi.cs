@@ -76,7 +76,7 @@ internal sealed partial class SettingsUi : IDisposable
         }
     }
 
-    internal void Open(int page = 0) { SelectPage(page); enabledOnly = false; Filter(""); open = true; }
+    internal void Open(int page = 0) { compactDetail = page != 0; SelectPage(page); enabledOnly = false; Filter(""); open = true; }
 
     internal void Draw()
     {
@@ -93,7 +93,8 @@ internal sealed partial class SettingsUi : IDisposable
         resize = false;
         ImGui.SetNextWindowSizeConstraints(new Vector2(300, 120), new Vector2(float.MaxValue, float.MaxValue));
         ImGui.SetNextWindowCollapsed(c.Collapsed, ImGuiCond.Always);
-        var flags = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
+        var flags = expanded.Y < 6 * ImGui.GetFrameHeight() + 36
+            ? ImGuiWindowFlags.None : ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
         var style = ImGui.GetStyle();
         var previousMenuPosition = style.WindowMenuButtonPosition;
         bool visible;
@@ -101,7 +102,7 @@ internal sealed partial class SettingsUi : IDisposable
         try
         {
             style.WindowMenuButtonPosition = ImGuiDir.Right;
-            visible = ImGui.Begin(glass.Gold && !c.Collapsed ? "        Nexus HUD  2.1###WayneComboTimer" : "Nexus HUD###WayneComboTimer", ref open, flags);
+            visible = ImGui.Begin(glass.Gold && !c.Collapsed ? "        Nexus HUD  2.2###WayneComboTimer" : "Nexus HUD###WayneComboTimer", ref open, flags);
         }
         finally { style.WindowMenuButtonPosition = previousMenuPosition; }
         bool collapsedThisFrame = ImGui.IsWindowCollapsed();
@@ -113,7 +114,13 @@ internal sealed partial class SettingsUi : IDisposable
             if (glass.Active) glass.DrawFinish(c.Panel);
             var size = SettingsWindowLayout.CaptureExpanded(collapsedThisFrame, ImGui.GetWindowSize(), c.WindowSize);
             if (size != c.WindowSize) { c.WindowSize = size; changed(); }
-            if (DrawSidebar(scale, glass)) DrawPage(glass);
+            ViewBar(glass);
+            if (c.Panel.CompactView)
+            {
+                if (compactDetail) DrawPage(glass);
+                else CompactGrid(glass);
+            }
+            else if (DrawSidebar(scale, glass)) DrawPage(glass);
         }
         if (requestImport) { ImGui.OpenPopup(ImportPopup); requestImport = false; }
         DrawImportDialog();
