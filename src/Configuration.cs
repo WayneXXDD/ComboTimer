@@ -12,6 +12,7 @@ public sealed class Configuration : IPluginConfiguration
     public int Version { get; set; } = 1;
     public bool IntegrationImported { get; set; }
     public bool[] Modules { get; set; } = [true, false, false, false, false, false, false];
+    public PanelPreferences Panel { get; set; } = new();
     public bool Collapsed { get; set; }
     public Vector2 WindowSize { get; set; } = new(920, 680);
     public EnemyHpSettings EnemyHp { get; set; } = new();

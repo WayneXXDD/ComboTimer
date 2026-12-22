@@ -79,9 +79,35 @@ Check(FeatureCategories.All.Single(c => c.Name == "Fate").Features.SequenceEqual
         FeatureCategories.FateInstanceSwitch, FeatureCategories.FateItemSubmit }),
     "The Fate category must own the automation, dependency page and all six support modules.");
 
+var oldWindow = System.Text.Json.JsonSerializer.Deserialize<Envelope>("{}")!.Panel;
+Check(oldWindow.Mode == 1 && oldWindow.Alpha == 91 && oldWindow.Motion, "Old settings use Midnight.");
+foreach (int mode in new[] {0,1,2})
+{
+    var theme = new PanelPreferences {Theme = mode, Opacity=74, AccentRgb=0x987654, Motion=false};
+    var savedPanel = System.Text.Json.JsonSerializer.Serialize(theme);
+    var restoredPanel = System.Text.Json.JsonSerializer.Deserialize<PanelPreferences>(savedPanel)!;
+    Check(restoredPanel.Mode == mode && restoredPanel.Alpha == 74 && restoredPanel.Accent == 0x987654 && !restoredPanel.Motion, "Theme round trip");
+}
+Check(new PanelPreferences{Opacity = -10, Theme = 8}.Alpha == 65 && new PanelPreferences{Theme = 8}.Mode == 1, "Invalid theme bounds");
+foreach (var group in FeatureCategories.All)
+foreach (int id in group.Features)
+{
+    string entry = PanelIndex.Entry(id, group.Name, "Test");
+    Check(PanelIndex.Match(entry, [group.Name.ToLowerInvariant(), "TEST"]) && !PanelIndex.Match(entry, ["missing"]), "Category + term");
+}
+Check(PanelIndex.Match(PanelIndex.Entry(23,"UI","Camera Zoom"), ["視距","fov"]), "Camera aliases");
+Check(PanelIndex.Match(PanelIndex.Entry(8,"Combat","Movement Speed"), ["移速","黑名單"]), "Speed aliases");
+Check(PanelIndex.Step(0,true,0,false)==1 && PanelIndex.Step(1,false,0,false)==0, "Disabled animation");
+foreach (int rate in new[] {30,60,144,240})
+{
+    float state=0;
+    for(int tick=0; tick < rate; tick++) state=PanelIndex.Step(state,true,1f/rate,true);
+    Check(state == 1 && PanelIndex.Step(state,true,1f/rate,true)==state,"Animation settles");
+}
 Console.WriteLine($"PASS: {checks} UI ownership, geometry, migration and source-import checks.");
 internal sealed class Envelope
 {
+    public PanelPreferences Panel { get; set; } = new();
     public int ExistingValue { get; set; }
     public DyePreviewSettings DyePreview { get; set; } = new();
     public ImeSettings Ime { get; set; } = new();

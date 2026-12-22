@@ -6,7 +6,7 @@ using Dalamud.Plugin.Services;
 
 namespace WayneComboTimer;
 
-internal sealed class SettingsUi : IDisposable
+internal sealed partial class SettingsUi : IDisposable
 {
     internal static readonly string[] Names = ["Combo Timer", "EnemyListHP", "EnemyListDebuffs", "Distance", "BigPlayerDebuffs", "FPS Plugin", "PingPlugin"];
     internal static IReadOnlyList<string> Sources => SourceConflictGuard.Sources;
@@ -49,6 +49,13 @@ internal sealed class SettingsUi : IDisposable
         this.objectScale = objectScale; this.movementSpeed = movementSpeed; this.uiEnhancements = uiEnhancements; this.routines = routines; this.secret = secret; this.cameraZoom = cameraZoom;
         this.fateFarm = fateFarm;
         this.fateSupport = fateSupport;
+        c.Panel ??= new();
+        foreach (var group in FeatureCategories.All)
+            foreach (int id in group.Features)
+            {
+                labels[id] = FeatureName(id);
+                index[id] = PanelIndex.Entry(id, group.Name, labels[id]);
+            }
         var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "msjh.ttc");
         if (File.Exists(path))
         {
@@ -65,12 +72,13 @@ internal sealed class SettingsUi : IDisposable
         }
     }
 
-    internal void Open(int page = 0) { selected = Math.Clamp(page, 0, FeatureCategories.FateItemSubmit); open = true; }
+    internal void Open(int page = 0) { SelectPage(page); enabledOnly = false; Filter(""); open = true; }
 
     internal void Draw()
     {
         if (!open) return;
         using var scope = font?.Push();
+        using var glass = new GlassPanel(c.Panel);
         var scale = ImGui.GetIO().FontGlobalScale;
         var expanded = SettingsWindowLayout.ExpandedSize(c.WindowSize);
         if (expanded != c.WindowSize) { c.WindowSize = expanded; changed(); }
@@ -100,32 +108,23 @@ internal sealed class SettingsUi : IDisposable
         {
             var size = SettingsWindowLayout.CaptureExpanded(collapsedThisFrame, ImGui.GetWindowSize(), c.WindowSize);
             if (size != c.WindowSize) { c.WindowSize = size; changed(); }
-            ImGui.BeginChild("modules", new Vector2(290 * scale, 0), true);
-            try
-            {
-            ImGui.TextUnformatted("功能");
-            ImGui.Separator();
-            foreach (var category in FeatureCategories.All)
-            {
-                if (!ImGui.CollapsingHeader(category.Name, ImGuiTreeNodeFlags.DefaultOpen)) continue;
-                if (category.Features.Count == 0) ImGui.TextDisabled("尚未加入功能");
-                foreach (int feature in category.Features) DrawFeatureEntry(feature);
-                ImGui.Spacing();
-            }
-            if (selected < Names.Length && ImGui.Button("匯入原設定"))
-            {
-                Array.Clear(importSelection);
-                importSelection[selected] = true;
-                importPreview = null; importMessage = ""; requestImport = true;
-            }
-            }
-            finally { ImGui.EndChild(); }
-            ImGui.SameLine();
-            ImGui.BeginChild("settings", new Vector2(0, 0), false);
-            try
-            {
-            ImGui.TextUnformatted(FeatureName(selected));
-            ImGui.Separator();
+            if (DrawSidebar(scale, glass)) DrawPage(glass);
+        }
+        if (requestImport) { ImGui.OpenPopup(ImportPopup); requestImport = false; }
+        DrawImportDialog();
+        }
+        finally { ImGui.End(); }
+    }
+
+    private void DrawPage(GlassPanel glass)
+    {
+        bool visible = ImGui.BeginChild("settings", new Vector2(0, 0), glass.Active);
+        try
+        {
+            if (!visible) return;
+            if (lastPage != selected) { ImGui.SetScrollY(0); lastPage = selected; }
+            if (glass.Active) glass.Heading(labels[selected]);
+            else { ImGui.TextUnformatted(labels[selected]); ImGui.Separator(); }
             var selectedConflict = selected < Names.Length ? conflictReason(selected) : null;
             if (selectedConflict is not null)
             {
@@ -158,14 +157,9 @@ internal sealed class SettingsUi : IDisposable
             }
             ImGui.Spacing();
             ImGui.Separator();
-            ImGui.TextUnformatted("設定自動儲存");
-            }
-            finally { ImGui.EndChild(); }
+            ImGui.TextDisabled("設定自動儲存");
         }
-        if (requestImport) { ImGui.OpenPopup(ImportPopup); requestImport = false; }
-        DrawImportDialog();
-        }
-        finally { ImGui.End(); }
+        finally { ImGui.EndChild(); }
     }
 
     private static string FeatureName(int feature)
@@ -184,12 +178,18 @@ internal sealed class SettingsUi : IDisposable
         return FeatureLabels.For(feature,english);
     }
 
-    private void DrawFeatureEntry(int feature)
+    private bool EnabledForList(int feature) => feature != FeatureCategories.FateDependencies &&
+        (FeatureCategories.IsFateSupport(feature) ? fateSupport.Enabled(feature) : feature == FeatureCategories.AutoFate ? fateFarm.Enabled : feature == 23 ? cameraZoom.Enabled : feature < Names.Length ? c.Modules[feature]
+                : feature == 7 ? objectScale.Enabled : feature == 8 ? movementSpeed.Enabled
+                : feature < 12 ? uiEnhancements.Enabled(feature - 10)
+                : feature < 17 ? routines.Enabled(feature - 12) : secret.Enabled(feature - 17));
+
+    private void DrawFeatureEntry(int feature, bool initial, GlassPanel glass)
     {
         if (feature == FeatureCategories.FateDependencies)
         {
             ImGui.Indent(ImGui.GetFrameHeightWithSpacing());
-            if (ImGui.Selectable(FeatureName(feature), selected == feature)) selected = feature;
+            if (ImGui.Selectable(labels[feature], selected == feature)) SelectPage(feature);
             ImGui.Unindent(ImGui.GetFrameHeightWithSpacing());
             return;
         }
@@ -202,12 +202,18 @@ internal sealed class SettingsUi : IDisposable
                 : feature == 8 ? movementSpeed.BlockReason
                 : feature < 12 ? uiEnhancements.BlockReason(feature - 10)
                 : feature < 17 ? routines.BlockReason(feature - 12) : secret.BlockReason(feature - 17);
-            bool enabled = support ? fateSupport.Enabled(feature) : feature == FeatureCategories.AutoFate ? fateFarm.Enabled : feature == 23 ? cameraZoom.Enabled : feature < Names.Length ? c.Modules[feature]
-                : feature == 7 ? objectScale.Enabled : feature == 8 ? movementSpeed.Enabled
-                : feature < 12 ? uiEnhancements.Enabled(feature - 10)
-                : feature < 17 ? routines.Enabled(feature - 12) : secret.Enabled(feature - 17);
+            bool enabled = initial;
+            bool toggled;
             ImGui.BeginDisabled(conflict is not null && !enabled);
-            if (ImGui.Checkbox("##enabled", ref enabled))
+            try
+            {
+                toggled = glass.Active
+                    ? glass.Switch(ref enabled, ref switches[feature], c.Panel.Motion, !drawn[feature])
+                    : ImGui.Checkbox("##enabled", ref enabled);
+                drawn[feature] = glass.Active;
+            }
+            finally { ImGui.EndDisabled(); }
+            if (toggled)
             {
                 if (support) fateSupport.SetEnabled(feature, enabled);
                 else if (feature == FeatureCategories.AutoFate) fateFarm.SetEnabled(enabled);
@@ -226,16 +232,24 @@ internal sealed class SettingsUi : IDisposable
                     changed();
                 }
             }
-            ImGui.EndDisabled();
             if (conflict is not null && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
                 ImGui.SetTooltip(conflict);
             ImGui.SameLine();
-            var label=FeatureName(feature);
+            var label=labels[feature];
             var position=ImGui.GetCursorScreenPos();
             float width=Math.Max(80,ImGui.GetContentRegionAvail().X);
-            float height=Math.Max(ImGui.GetTextLineHeight(),ImGui.CalcTextSize(label,false,width).Y);
-            if (ImGui.Selectable("##feature",selected==feature,ImGuiSelectableFlags.None,new Vector2(width,height))) selected=feature;
+            float textHeight = ImGui.CalcTextSize(label,false,width).Y;
+            float height = glass.Active ? Math.Max(ImGui.GetFrameHeight(), textHeight) : textHeight;
+            if (glass.Active && selected == feature)
+            {
+                var draw = ImGui.GetWindowDrawList();
+                draw.AddRectFilled(position - new Vector2(4, 0), position + new Vector2(-1, height),
+                    ImGui.GetColorU32(glass.Accent), 2);
+            }
+            if (ImGui.Selectable("##feature",selected==feature,ImGuiSelectableFlags.None,new Vector2(width,height))) SelectPage(feature);
             var next=ImGui.GetCursorScreenPos();
+            if (!ImGui.IsItemVisible()) { ImGui.Spacing(); return; }
+            if (glass.Active) position.Y += (height - textHeight) / 2;
             ImGui.SetCursorScreenPos(position); ImGui.PushTextWrapPos(ImGui.GetCursorPosX()+width);
             ImGui.TextUnformatted(label); ImGui.PopTextWrapPos(); ImGui.SetCursorScreenPos(next);
             ImGui.Spacing();
@@ -316,61 +330,74 @@ internal sealed class SettingsUi : IDisposable
     private void Combo()
     {
         var next = c.NextCombo;
-        Check("顯示下一段連擊圖示", next.Enabled, v => { next.Enabled = v; if (!v) EditComboIcons = false; });
-        if (next.Enabled)
+        bool cards = c.Panel.Mode != 0;
+        if (!cards || ImGui.CollapsingHeader("連擊圖示", ImGuiTreeNodeFlags.DefaultOpen))
         {
-            if (ImGui.Button(EditComboIcons ? "鎖定圖示位置" : "解鎖圖示位置 (拖曳定位)"))
-                EditComboIcons = !EditComboIcons;
-            ComboPosition("圖示位置", next.IconAnchor ?? ComboHintLayout.LegacyIconAnchor(new(-45f + c.OffsetX, 15f + c.OffsetY), next),
-                v => next.IconAnchor = v);
-            Check("顯示連擊圖示共用外框", next.FrameEnabled, v => next.FrameEnabled = v);
-            Float("技能圖示大小", next.IconSize, v => next.IconSize = v, 16, 128);
-            Float("圖示上下間距", next.IconGap, v => next.IconGap = v, 0, 40);
-            if (ImGui.Button("重設圖示位置"))
+            Check("顯示下一段連擊圖示", next.Enabled, v => { next.Enabled = v; if (!v) EditComboIcons = false; });
+            if (next.Enabled)
             {
-                next.Offset = new(-205, -180); next.IconSize = 72; next.IconGap = 8;
-                next.IconAnchor = ComboHintLayout.LegacyIconAnchor(new(-45f + c.OffsetX, 15f + c.OffsetY), next);
-                changed();
+                if (ImGui.Button(EditComboIcons ? "鎖定圖示位置" : "解鎖圖示位置 (拖曳定位)"))
+                    EditComboIcons = !EditComboIcons;
+                ComboPosition("圖示位置", next.IconAnchor ?? ComboHintLayout.LegacyIconAnchor(new(-45f + c.OffsetX, 15f + c.OffsetY), next),
+                    v => next.IconAnchor = v);
+                Check("顯示連擊圖示共用外框", next.FrameEnabled, v => next.FrameEnabled = v);
+                Float("技能圖示大小", next.IconSize, v => next.IconSize = v, 16, 128);
+                Float("圖示上下間距", next.IconGap, v => next.IconGap = v, 0, 40);
+                if (ImGui.Button("重設圖示位置"))
+                {
+                    next.Offset = new(-205, -180); next.IconSize = 72; next.IconGap = 8;
+                    next.IconAnchor = ComboHintLayout.LegacyIconAnchor(new(-45f + c.OffsetX, 15f + c.OffsetY), next);
+                    changed();
+                }
+            }
+            if (!cards || ImGui.TreeNode("操作說明"))
+            {
+                ImGui.TextWrapped("解鎖後直接拖曳外框. 按右上角 X 鎖定, 重新載入插件也會鎖定. ");
+                ImGui.TextWrapped("圖示與倒數位置各自獨立, 關閉圖示不會移動倒數. ");
+                ImGui.TextWrapped("X 往右增加, Y 往下增加. 倒數偏移 0, 0 是原本 Simple Tweaks 的位置. ");
+                ImGui.TextWrapped("圖示依目前連段與加成顯示當下可用技能, 有多個選項時一起顯示. ");
+                if (cards) ImGui.TreePop();
             }
         }
-        ImGui.TextWrapped("解鎖後直接拖曳外框. 按右上角 X 鎖定, 重新載入插件也會鎖定. ");
-        ImGui.TextWrapped("圖示與倒數位置各自獨立, 關閉圖示不會移動倒數. ");
-        ImGui.TextWrapped("X 往右增加, Y 往下增加. 倒數偏移 0, 0 是原本 Simple Tweaks 的位置. ");
-        ImGui.TextWrapped("圖示依目前連段與加成顯示當下可用技能, 有多個選項時一起顯示. ");
-        ImGui.Separator();
-        ImGui.TextUnformatted("連段倒數");
-        if (ImGui.Button(EditComboCountdown ? "鎖定倒數位置" : "解鎖倒數位置 (拖曳定位)"))
-            EditComboCountdown = !EditComboCountdown;
-        ComboPosition("倒數位置微調", next.CountdownOffset, v => next.CountdownOffset = v);
-        if (ImGui.Button("倒數回到原本 Simple Tweaks 位置"))
-        { next.CountdownOffset = Vector2.Zero; changed(); }
-        Check("隱藏 Combo 文字", c.NoComboText, v => c.NoComboText = v);
-        Check("常駐顯示", c.AlwaysVisible, v => c.AlwaysVisible = v);
-        Int("字體大小 (兩種模式共用)", c.FontSize, v => c.FontSize = v, 6, 255);
-        Int("小數位數", c.DecimalPlaces, v => c.DecimalPlaces = v, 0, 4);
-        Color("文字顏色", c.Color, v => c.Color = v);
-        Color("外框顏色", c.EdgeColor, v => c.EdgeColor = v);
-        Check("補前導零", c.LeadingZero, v => c.LeadingZero = v);
-        Check("使用替代介面掛載點", c.UseScreenText, v => c.UseScreenText = v);
-        ImGui.Spacing();
-        var visual = c.ComboVisual;
-        ImGui.Separator();
-        Check("剩餘時間警示變色", visual.WarningEnabled, v => visual.WarningEnabled = v);
-        if (visual.WarningEnabled)
+        if (!cards) { ImGui.Separator(); ImGui.TextUnformatted("連段倒數"); }
+        if (!cards || ImGui.CollapsingHeader("連段倒數", ImGuiTreeNodeFlags.DefaultOpen))
         {
-            Float("警示秒數", visual.WarningSeconds, v =>
-                { visual.WarningSeconds = v; visual.CriticalSeconds = Math.Min(visual.CriticalSeconds, v); }, 0, 300);
-            Float("危險秒數", visual.CriticalSeconds, v => visual.CriticalSeconds = v, 0, visual.WarningSeconds);
-            Color("警示顏色", visual.WarningColor, v => visual.WarningColor = v);
-            Color("危險顏色", visual.CriticalColor, v => visual.CriticalColor = v);
+            if (ImGui.Button(EditComboCountdown ? "鎖定倒數位置" : "解鎖倒數位置 (拖曳定位)"))
+                EditComboCountdown = !EditComboCountdown;
+            ComboPosition("倒數位置微調", next.CountdownOffset, v => next.CountdownOffset = v);
+            if (ImGui.Button("倒數回到原本 Simple Tweaks 位置"))
+            { next.CountdownOffset = Vector2.Zero; changed(); }
+            Check("隱藏 Combo 文字", c.NoComboText, v => c.NoComboText = v);
+            Check("常駐顯示", c.AlwaysVisible, v => c.AlwaysVisible = v);
+            Int("字體大小 (兩種模式共用)", c.FontSize, v => c.FontSize = v, 6, 255);
+            Int("小數位數", c.DecimalPlaces, v => c.DecimalPlaces = v, 0, 4);
+            Color("文字顏色", c.Color, v => c.Color = v);
+            Color("外框顏色", c.EdgeColor, v => c.EdgeColor = v);
+            Check("補前導零", c.LeadingZero, v => c.LeadingZero = v);
+            Check("使用替代介面掛載點", c.UseScreenText, v => c.UseScreenText = v);
+            ImGui.Spacing();
         }
-        Check("顯示時間進度條", visual.ProgressBarEnabled, v => visual.ProgressBarEnabled = v);
-        if (visual.ProgressBarEnabled)
+        var visual = c.ComboVisual;
+        if (!cards) ImGui.Separator();
+        if (!cards || ImGui.CollapsingHeader("警示與時間條", ImGuiTreeNodeFlags.DefaultOpen))
         {
-            Float("時間條寬度", visual.ProgressWidth, v => visual.ProgressWidth = v, 16, 600);
-            Float("時間條高度", visual.ProgressHeight, v => visual.ProgressHeight = v, 1, 40);
-            Position("時間條偏移", visual.ProgressOffset, v => visual.ProgressOffset = v);
-            Color("時間條背景", visual.ProgressBackground, v => visual.ProgressBackground = v);
+            Check("剩餘時間警示變色", visual.WarningEnabled, v => visual.WarningEnabled = v);
+            if (visual.WarningEnabled)
+            {
+                Float("警示秒數", visual.WarningSeconds, v =>
+                    { visual.WarningSeconds = v; visual.CriticalSeconds = Math.Min(visual.CriticalSeconds, v); }, 0, 300);
+                Float("危險秒數", visual.CriticalSeconds, v => visual.CriticalSeconds = v, 0, visual.WarningSeconds);
+                Color("警示顏色", visual.WarningColor, v => visual.WarningColor = v);
+                Color("危險顏色", visual.CriticalColor, v => visual.CriticalColor = v);
+            }
+            Check("顯示時間進度條", visual.ProgressBarEnabled, v => visual.ProgressBarEnabled = v);
+            if (visual.ProgressBarEnabled)
+            {
+                Float("時間條寬度", visual.ProgressWidth, v => visual.ProgressWidth = v, 16, 600);
+                Float("時間條高度", visual.ProgressHeight, v => visual.ProgressHeight = v, 1, 40);
+                Position("時間條偏移", visual.ProgressOffset, v => visual.ProgressOffset = v);
+                Color("時間條背景", visual.ProgressBackground, v => visual.ProgressBackground = v);
+            }
         }
         ImGui.Spacing();
         ImGui.TextUnformatted("內容與顏色預覽");
@@ -580,8 +607,10 @@ internal sealed class SettingsUi : IDisposable
         try
         {
             ImGui.TextUnformatted(label);
+            bool inline = c.Panel.Mode != 0 && ImGui.GetContentRegionAvail().X > 370 + 2 * ImGui.GetTextLineHeight();
             ImGui.SetNextItemWidth(160);
             bool edited = ImGui.InputFloat("X", ref value.X, 1f, 10f, "%.1f");
+            if (inline) ImGui.SameLine();
             ImGui.SetNextItemWidth(160);
             edited |= ImGui.InputFloat("Y", ref value.Y, 1f, 10f, "%.1f");
             if (edited && ComboHintLayout.Finite(value)) { set(value); changed(); }

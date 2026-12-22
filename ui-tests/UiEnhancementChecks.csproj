@@ -7,5 +7,6 @@
   <ItemGroup>
     <Compile Include="../src/UiEnhancementRules.cs" Link="UiEnhancementRules.cs" />
     <Compile Include="../src/FeatureCategories.cs" Link="FeatureCategories.cs" />
+    <Compile Include="../src/PanelPreferences.cs" Link="PanelPreferences.cs" />
   </ItemGroup>
 </Project>

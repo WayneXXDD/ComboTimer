@@ -2,7 +2,7 @@
   "Author": "WayneXXDD",
   "Name": "Nexus HUD",
   "InternalName": "WayneComboTimer",
-  "AssemblyVersion": "1.7.3.7",
+  "AssemblyVersion": "1.8.0.0",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "IsTestingExclusive": false,
@@ -22,5 +22,5 @@
   "DownloadLinkInstall": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
   "DownloadLinkUpdate": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
   "IconUrl": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/main/assets/icon.png",
-  "Changelog": "Resolve Daily Routines 2.3.2.0 module IDs and check saved switches when IPC is unavailable. Preserve Object Scale settings during unknown states."
+  "Changelog": "設定視窗新增 Midnight Glass、Amethyst Glass 與 Classic 主題，支援中英文搜尋、色彩、透明度及動畫設定。"
 }
