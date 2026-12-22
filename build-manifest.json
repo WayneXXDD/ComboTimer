@@ -3,7 +3,7 @@
     "Author": "WayneXXDD",
     "Name": "Nexus HUD",
     "InternalName": "WayneComboTimer",
-    "AssemblyVersion": "1.7.3.7",
+    "AssemblyVersion": "1.8.0.0",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
     "IsTestingExclusive": false,
@@ -23,6 +23,6 @@
     "DownloadLinkInstall": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "DownloadLinkUpdate": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "IconUrl": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/main/assets/icon.png",
-    "Changelog": "Resolve Daily Routines 2.3.2.0 module IDs and check saved switches when IPC is unavailable. Preserve Object Scale settings during unknown states."
+    "Changelog": "設定視窗預設 Frost，提供七套外觀、中英文搜尋、已啟用篩選和窄版導覽，可調整色彩、透明度、反光、漸層、圓角及動畫。"
   }
 ]
