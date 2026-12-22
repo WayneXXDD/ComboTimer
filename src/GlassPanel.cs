@@ -22,7 +22,10 @@ internal ref struct GlassPanel
         // Keep text and switch highlights readable even with a dark custom accent.
         if (Vector3.Dot(new(Accent.X, Accent.Y, Accent.Z), new(.21f,.72f,.07f)) < .55f)
             Accent = Vector4.Lerp(Accent, Vector4.One, .55f);
-        Surface = Rgb(prefs.Mode == 2 ? 0x1b152c : 0x0b1726);
+        Surface = Rgb(prefs.Background);
+        // Maintain a dark underlay for the light labels, including user-defined tints.
+        float luma = Surface.X * .21f + Surface.Y * .72f + Surface.Z * .07f;
+        if (luma > .28f) Surface = (Surface * (.28f / luma)) with { W = 1 };
         if (!Active) return;
         try
         {
@@ -30,22 +33,22 @@ internal ref struct GlassPanel
             var tint = Vector4.Lerp(Surface, Accent, .21f);
             var hover = Vector4.Lerp(Surface, Accent, .32f);
             Color(ImGuiCol.WindowBg, Surface with { W = prefs.Alpha / 100f });
-            Color(ImGuiCol.ChildBg, field with { W = .32f });
+            Color(ImGuiCol.ChildBg, field with { W = .09f });
             Color(ImGuiCol.PopupBg, Surface with { W = .99f });
             Color(ImGuiCol.Text, Rgb(0xf0f6ff));
             Color(ImGuiCol.TextDisabled, Rgb(0xa5b4cb));
-            Color(ImGuiCol.Border, Accent with { W = .23f });
+            Color(ImGuiCol.Border, Rgb(prefs.Border) with { W = .45f });
             Color(ImGuiCol.Separator, Accent with { W = .2f });
             Color(ImGuiCol.TitleBg, field);
-            Color(ImGuiCol.TitleBgActive, tint);
+            Color(ImGuiCol.TitleBgActive, tint with { W = .84f });
             Color(ImGuiCol.TitleBgCollapsed, field);
-            Color(ImGuiCol.FrameBg, field);
+            Color(ImGuiCol.FrameBg, Surface with { W = .56f });
             Color(ImGuiCol.FrameBgHovered, tint);
             Color(ImGuiCol.FrameBgActive, hover);
-            Color(ImGuiCol.Button, tint);
+            Color(ImGuiCol.Button, Accent with { W = .21f });
             Color(ImGuiCol.ButtonHovered, hover);
             Color(ImGuiCol.ButtonActive, Vector4.Lerp(Surface, Accent, .41f));
-            Color(ImGuiCol.Header, tint);
+            Color(ImGuiCol.Header, Accent with { W = .185f });
             Color(ImGuiCol.HeaderHovered, hover);
             Color(ImGuiCol.HeaderActive, hover);
             Color(ImGuiCol.CheckMark, Accent);
@@ -55,8 +58,8 @@ internal ref struct GlassPanel
             Color(ImGuiCol.ScrollbarGrab, hover);
             ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(12, 11)); vars++;
             ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(7, 4)); vars++;
-            Var(ImGuiStyleVar.WindowRounding, 12);
-            Var(ImGuiStyleVar.ChildRounding, 10);
+            Var(ImGuiStyleVar.WindowRounding, prefs.Radius);
+            Var(ImGuiStyleVar.ChildRounding, Math.Max(0, prefs.Radius - 2));
             Var(ImGuiStyleVar.FrameRounding, 6);
             Var(ImGuiStyleVar.GrabRounding, 6);
             Var(ImGuiStyleVar.PopupRounding, 8);
@@ -71,6 +74,45 @@ internal ref struct GlassPanel
         if (vars > 0) ImGui.PopStyleVar(vars);
         if (colors > 0) ImGui.PopStyleColor(colors);
         vars = colors = 0;
+    }
+
+    internal readonly void DrawFinish(PanelPreferences prefs)
+    {
+        float tint = prefs.Tint, shine = prefs.Shine;
+        if (tint == 0 && shine == 0) return;
+        var draw = ImGui.GetWindowDrawList();
+        var p = ImGui.GetWindowPos();
+        var q = p + ImGui.GetWindowSize();
+        float inset = Math.Max(4, prefs.Radius * .32f);
+        var start = p + new Vector2(inset, ImGui.GetFrameHeight() + 1);
+        var end = q - new Vector2(inset);
+        if (end.X <= start.X || end.Y <= start.Y) return;
+        draw.PushClipRect(p, q, false);
+        try
+        {
+            if (tint > 0)
+            {
+                var light = prefs.Mode == PanelIndex.Frost && prefs.AccentRgb == -1 ? Rgb(0x96ceff) : Accent;
+                var middle = Vector4.Lerp(light, Vector4.One, .25f);
+                draw.AddRectFilledMultiColor(start, end,
+                    ImGui.GetColorU32(light with { W = .188f * tint }),
+                    ImGui.GetColorU32(middle with { W = .098f * tint }),
+                    ImGui.GetColorU32(light with { W = .039f * tint }), 0x00ffffffu);
+            }
+            if (shine > 0)
+            {
+                float side = Math.Max(2, prefs.Radius);
+                draw.AddLine(p + new Vector2(side, 1), new Vector2(q.X - side, p.Y + 1),
+                    ImGui.GetColorU32(new Vector4(.88f, .96f, 1, shine)), 1);
+                draw.AddLine(start, new Vector2(end.X, start.Y),
+                    ImGui.GetColorU32(Vector4.One with { W = .54f * shine }), 1);
+                if (prefs.Mode != PanelIndex.Frost)
+                    draw.AddRectFilledMultiColor(start, new Vector2(end.X, Math.Min(end.Y, start.Y + 76)),
+                        ImGui.GetColorU32(Vector4.One with { W = .19f * shine }),
+                        ImGui.GetColorU32(Vector4.One with { W = .05f * shine }), 0x00ffffffu, 0x00ffffffu);
+            }
+        }
+        finally { draw.PopClipRect(); }
     }
 
     internal readonly void Heading(string text)

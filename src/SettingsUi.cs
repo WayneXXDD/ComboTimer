@@ -106,6 +106,7 @@ internal sealed partial class SettingsUi : IDisposable
         {
         if (visible && !collapsedThisFrame)
         {
+            if (glass.Active) glass.DrawFinish(c.Panel);
             var size = SettingsWindowLayout.CaptureExpanded(collapsedThisFrame, ImGui.GetWindowSize(), c.WindowSize);
             if (size != c.WindowSize) { c.WindowSize = size; changed(); }
             if (DrawSidebar(scale, glass)) DrawPage(glass);

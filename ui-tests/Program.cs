@@ -80,15 +80,28 @@ Check(FeatureCategories.All.Single(c => c.Name == "Fate").Features.SequenceEqual
     "The Fate category must own the automation, dependency page and all six support modules.");
 
 var oldWindow = System.Text.Json.JsonSerializer.Deserialize<Envelope>("{}")!.Panel;
-Check(oldWindow.Mode == 1 && oldWindow.Alpha == 91 && oldWindow.Motion, "Old settings use Midnight.");
-foreach (int mode in new[] {0,1,2})
+Check(oldWindow.Mode == PanelIndex.Frost && oldWindow.Alpha == 85 && oldWindow.Motion, "Old settings use Frost.");
+Check(PanelIndex.MenuOrder.Order().SequenceEqual(Enumerable.Range(0,7)), "Seven distinct presets");
+foreach (int mode in PanelIndex.MenuOrder)
 {
-    var theme = new PanelPreferences {Theme = mode, Opacity=74, AccentRgb=0x987654, Motion=false};
+    var theme = new PanelPreferences {Theme = mode, Opacity=74, AccentRgb=0x987654, Motion=false,
+        Reflection=67, Gradient=42, BorderRgb=0x456789, BackgroundRgb=0x121936, Rounding=17};
     var savedPanel = System.Text.Json.JsonSerializer.Serialize(theme);
     var restoredPanel = System.Text.Json.JsonSerializer.Deserialize<PanelPreferences>(savedPanel)!;
+    Check(restoredPanel.Border==0x456789 && restoredPanel.Background==0x121936 && restoredPanel.Radius==17 &&
+        restoredPanel.Reflection==67 && restoredPanel.Gradient==42,"User material settings retained");
+    if (mode != 0)
+    {
+        theme.Select(mode);
+        var palette = PanelIndex.Palettes[mode];
+        Check(theme.Background==palette.Background && theme.Border==palette.Border && theme.Accent==palette.Accent &&
+            theme.Alpha==palette.Alpha && !theme.Motion, "Restore palette, preserve motion");
+    }
     Check(restoredPanel.Mode == mode && restoredPanel.Alpha == 74 && restoredPanel.Accent == 0x987654 && !restoredPanel.Motion, "Theme round trip");
 }
-Check(new PanelPreferences{Opacity = -10, Theme = 8}.Alpha == 65 && new PanelPreferences{Theme = 8}.Mode == 1, "Invalid theme bounds");
+Check(new PanelPreferences{Opacity = -10, Theme = 8}.Alpha == 40 && new PanelPreferences{Theme = 8}.Mode == PanelIndex.Frost, "Invalid theme bounds");
+var limits = new PanelPreferences{Rounding=30, Gradient=-1, Reflection=200, BackgroundRgb=int.MaxValue, Opacity=130};
+Check(limits.Radius==20 && limits.Tint==0 && limits.Shine==1 && limits.Background==0x101926 && limits.Alpha==100, "Material limits");
 foreach (var group in FeatureCategories.All)
 foreach (int id in group.Features)
 {

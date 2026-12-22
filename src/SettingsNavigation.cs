@@ -58,7 +58,7 @@ internal sealed partial class SettingsUi
         {
             ImGui.SameLine();
             ImGui.AlignTextToFramePadding();
-            ImGui.TextDisabled(PanelIndex.Themes[c.Panel.Mode]);
+            ImGui.TextDisabled(PanelIndex.Palettes[c.Panel.Mode].Name);
             ImGui.SameLine();
             if (ImGui.Checkbox("只看已啟用", ref enabledOnly)) resetList = true;
         }
@@ -122,36 +122,66 @@ internal sealed partial class SettingsUi
         return !list;
     }
 
+    private static bool EditRgb(string label, int value, out int result)
+    {
+        var color = GlassPanel.Rgb(value);
+        var rgb = new Vector3(color.X, color.Y, color.Z);
+        result = value;
+        if (!ImGui.ColorEdit3(label, ref rgb, ImGuiColorEditFlags.NoInputs)) return false;
+        result = GlassPanel.Pack(Vector3.Clamp(rgb, Vector3.Zero, Vector3.One));
+        return true;
+    }
+
     private void DrawAppearance()
     {
         if (!ImGui.BeginPopup("##appearance")) return;
         try
         {
-            var prefs = c.Panel;
-            ImGui.TextDisabled("設定視窗主題");
-            for (int i = 0; i < PanelIndex.Themes.Length; i++)
-            {
-                if (ImGui.RadioButton(PanelIndex.Themes[i], prefs.Mode == i) && prefs.Mode != i)
-                {
-                    prefs.Theme = i;
-                    prefs.AccentRgb = -1;
-                    changed();
-                }
-            }
-            if (prefs.Mode == 0) return;
-            ImGui.Separator();
-            int alpha = prefs.Alpha;
-            if (ImGui.SliderInt("不透明度", ref alpha, 65, 100, "%d%%"))
-            { prefs.Opacity = Math.Clamp(alpha, 65, 100); changed(); }
-            var color = GlassPanel.Rgb(prefs.Accent);
-            var rgb = new Vector3(color.X, color.Y, color.Z);
-            if (ImGui.ColorEdit3("主題色", ref rgb, ImGuiColorEditFlags.NoInputs))
-            { prefs.AccentRgb = GlassPanel.Pack(Vector3.Clamp(rgb, Vector3.Zero, Vector3.One)); changed(); }
-            ImGui.SameLine();
-            if (ImGui.Button("還原主題色")) { prefs.AccentRgb = -1; changed(); }
-            bool enabled = prefs.Motion;
-            if (ImGui.Checkbox("切換開關動畫", ref enabled)) { prefs.Motion = enabled; changed(); }
+            ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, 1f);
+            ImGui.PushStyleColor(ImGuiCol.Border, new Vector4(.78f, .85f, .94f, .52f));
+            ImGui.PushStyleColor(ImGuiCol.FrameBg, new Vector4(.15f, .20f, .28f, 1));
+            ImGui.PushStyleColor(ImGuiCol.SliderGrab, new Vector4(.25f, .42f, .56f, 1));
+            ImGui.PushStyleColor(ImGuiCol.SliderGrabActive, new Vector4(.25f, .48f, .62f, 1));
+            try { DrawAppearanceOptions(); }
+            finally { ImGui.PopStyleColor(4); ImGui.PopStyleVar(); }
         }
         finally { ImGui.EndPopup(); }
+    }
+
+    private void DrawAppearanceOptions()
+    {
+        var prefs = c.Panel;
+        ImGui.TextDisabled("設定視窗主題");
+        foreach (int i in PanelIndex.MenuOrder)
+        {
+            if (ImGui.RadioButton(PanelIndex.Palettes[i].Name, prefs.Mode == i) && prefs.Mode != i)
+            {
+                prefs.Select(i);
+                changed();
+            }
+        }
+        if (prefs.Mode == 0) return;
+        ImGui.Separator();
+        ImGui.TextDisabled("切換配色會套用該主題預設值");
+        int alpha = prefs.Alpha, shine = prefs.Reflection, gradient = prefs.Gradient, radius = prefs.Radius;
+        ImGui.PushItemWidth(175 * ImGui.GetIO().FontGlobalScale);
+        try
+        {
+            if (ImGui.SliderInt("不透明度", ref alpha, 40, 100, "%d%%"))
+            { prefs.Opacity = Math.Clamp(alpha, 40, 100); changed(); }
+            if (ImGui.SliderInt("玻璃反光", ref shine, 0, 100, "%d%%"))
+            { prefs.Reflection = Math.Clamp(shine, 0, 100); changed(); }
+            if (ImGui.SliderInt("漸層強度", ref gradient, 0, 100, "%d%%"))
+            { prefs.Gradient = Math.Clamp(gradient, 0, 100); changed(); }
+            if (ImGui.SliderInt("面板圓角", ref radius, 0, 20))
+            { prefs.Rounding = Math.Clamp(radius, 0, 20); changed(); }
+        }
+        finally { ImGui.PopItemWidth(); }
+        if (EditRgb("主題色", prefs.Accent, out int accent)) { prefs.AccentRgb = accent; changed(); }
+        if (EditRgb("背景色", prefs.Background, out int bg)) { prefs.BackgroundRgb = bg; changed(); }
+        if (EditRgb("外框色", prefs.Border, out int border)) { prefs.BorderRgb = border; changed(); }
+        if (ImGui.Button("還原此主題")) { prefs.Select(prefs.Mode); changed(); }
+        bool enabled = prefs.Motion;
+        if (ImGui.Checkbox("切換開關動畫", ref enabled)) { prefs.Motion = enabled; changed(); }
     }
 }

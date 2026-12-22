@@ -22,5 +22,5 @@
   "DownloadLinkInstall": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
   "DownloadLinkUpdate": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
   "IconUrl": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/main/assets/icon.png",
-  "Changelog": "設定視窗新增 Midnight Glass、Amethyst Glass 與 Classic 主題，支援中英文搜尋、色彩、透明度及動畫設定。"
+  "Changelog": "設定視窗預設 Frost，提供七套外觀、中英文搜尋、已啟用篩選和窄版導覽，可調整色彩、透明度、反光、漸層、圓角及動畫。"
 }
