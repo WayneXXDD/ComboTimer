@@ -3,7 +3,7 @@
     "Author": "WayneXXDD",
     "Name": "Nexus HUD",
     "InternalName": "WayneComboTimer",
-    "AssemblyVersion": "2.1.0.0",
+    "AssemblyVersion": "2.1.1.0",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
     "IsTestingExclusive": false,
@@ -23,6 +23,6 @@
     "DownloadLinkInstall": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "DownloadLinkUpdate": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "IconUrl": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/main/assets/icon.png",
-    "Changelog": "新增黑金玻璃三欄介面、功能收藏與快速搜尋。主題保留 Obsidian Gold、Frost 和 Classic。沿用原有功能設定。"
+    "Changelog": "新月島改用五欄圖示職業列表與情報面板圖示，預設隱藏場景活動文字。縮短南北島入口選單等待。Auto Shop Info 改用物品說明及右鍵選單。遊戲內顯示與進島待實測。"
   }
 ]
