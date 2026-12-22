@@ -9,12 +9,23 @@ public sealed class IndependentSettings
     public bool MarkChests = true, MarkCarrots = true, MarkSurvey = true, MarkFates = true, MarkCe = true;
     public bool OpenChest, Dismount, Interrupt = true;
     public bool ShowInfoButtons = true, FaceRage, ReplaceRage, FillSets, IncludePartialSets, DragActions = true;
+    public bool WorldEvents;
+    public bool? DismountCe, DismountFate;
+    internal bool ArriveCe => DismountCe ?? Dismount;
+    internal bool ArriveFate => DismountFate ?? Dismount;
     public bool TravelToGate = true;
     public float Range = 5;
 }
 
 internal static class IndependentRules
 {
+    internal static bool WithinEventRange(System.Numerics.Vector3 player,System.Numerics.Vector3 marker) =>
+        System.Numerics.Vector3.DistanceSquared(player,marker)<=300f*300f;
+    internal static bool ShowEvents(bool optedIn,bool combat,uint zone) => optedIn && !combat && Island(zone);
+    internal static (int Column,int Row,int RowLength) Grid(int index,int count) =>
+        (index%5,index/5,Math.Min(5,count-index/5*5));
+    internal static bool IslandMenu(uint origin,uint dest,bool active,bool prompt) =>
+        origin==1278 && dest is 1018 or 1093 && active && !prompt;
     internal static readonly int[] Group = [32,37,38,39,40,41];
     internal static bool SetGroup(HashSet<int> enabled, bool on, Func<int,bool> blocked)
     {
@@ -107,5 +118,16 @@ internal static class IndependentRules
                 index = i;
             }
         return index;
+    }
+}
+
+internal static class ShopNote
+{
+    internal static byte[] Append(byte[] original,string summary,bool hidden)
+    {
+        if(string.IsNullOrEmpty(summary) || original.Length>8192) return [];
+        var content=System.Text.Encoding.UTF8.GetBytes(summary);
+        if(original.AsSpan().EndsWith(content)) return [];
+        return hidden || original.Length==0 ? content : [..original,10,..content];
     }
 }

@@ -185,6 +185,13 @@ Check(!IndependentRules.SelectParts([1,3,0],bag,false).Any(),"No incomplete outf
 Check(IndependentRules.SelectParts([1,3,0],bag,true).Single()==5,"Partial outfit on request");
 Check(!IndependentRules.NeedsPart(9999,0,0) && !IndependentRules.NeedsPart(0,1,0) && IndependentRules.NeedsPart(9999,1,0) && IndependentRules.NeedsPart(9999,0,1),"Fill eligible slots only");
 Check(IndependentRules.ResolveStores(1,new(){{1,[2,3]},{2,[1,3,4]}},[3,4]).SequenceEqual(new uint[]{3,4}),"Cycles and duplicates");
+foreach(bool legacy in new[]{true,false})
+foreach(bool? ceFlag in new bool?[]{true,false,null})
+foreach(bool? fateFlag in new bool?[]{true,false,null})
+{
+    var opt=new IndependentSettings{Dismount=legacy,DismountCe=ceFlag,DismountFate=fateFlag};
+    Check(opt.ArriveCe==(ceFlag??legacy) && opt.ArriveFate==(fateFlag??legacy),"Independent dismount fallback");
+}
 if(args.Length==1)
 {
     var importedProfile=IslandProfile.Read(args[0]);
@@ -204,6 +211,32 @@ var active = new HashSet<int>{33,34,35,36};
 Check(!IndependentRules.SetGroup(active,true,i=>i==39) && active.Count==4,"Conflict must block the entire group");
 Check(IndependentRules.SetGroup(active,true,i=>false) && active.SetEquals(Enumerable.Range(32,10)),"Enable all six");
 Check(IndependentRules.SetGroup(active,false,i=>true) && active.SetEquals(new[]{33,34,35,36}),"Disable must preserve inventory");
+for(int i=0;i<8;i++)
+foreach(uint z in new uint[]{1252,1346,1278,0})
+    Check(IndependentRules.ShowEvents((i&1)!=0,(i&2)!=0,z)==((i&3)==1 && z is 1252 or 1346),"No unsolicited event labels");
+for(int count=1;count<=24;count++)
+{
+    var cells=new HashSet<(int,int)>();
+    for(int i=0;i<count;i++)
+    {
+        var (col,row,n)=IndependentRules.Grid(i,count);
+        Check(col>=0 && col<n && n<=5 && row<=4 && cells.Add((row,col)),"Five column job grid");
+        Check(250-Math.Abs((col-(n-1)*.5)*84)>40,"Job name and icon fit");
+    }
+}
+foreach(uint hub in new uint[]{0,1278,1252,1346,959})
+foreach(uint content in new uint[]{0,1018,1093,1346,1252,1237})
+for(int mask=0;mask<4;mask++)
+    Check(IndependentRules.IslandMenu(hub,content,(mask&1)!=0,(mask&2)!=0)==
+        (hub==1278 && (content==1018 || content==1093) && mask==1),"Only active island menu");
+Check(IndependentRules.WithinEventRange(default,new(300,0,0)) &&
+    !IndependentRules.WithinEventRange(default,new(300,0,1)) &&
+    !IndependentRules.WithinEventRange(default,new(float.NaN,0,0)),"Event radius");
+byte[] rawNote=[2,16,1,3,65];
+var nativeNote=ShopNote.Append(rawNote,"商店",false);
+Check(nativeNote.AsSpan().StartsWith(rawNote) && nativeNote[5]==10 && rawNote.Length==5,"Native item description preserved");
+Check(ShopNote.Append(nativeNote,"商店",false).Length==0 && ShopNote.Append(rawNote,"",false).Length==0,"No duplicate tooltip");
+Check(ShopNote.Append(rawNote,"商店",true).SequenceEqual(System.Text.Encoding.UTF8.GetBytes("商店")),"Do not show prior item");
 Check(IndependentRules.Island(1346) && IndependentRules.Island(1252) && !IndependentRules.Island(1278),"Zone guard");
 for(int i=0;i<16;i++) Check(IndependentRules.CanEnter((i&1)==0?1278u:1252u,(i&2)!=0,(i&4)!=0,(i&8)!=0)==(i==0),"Only enter from village when idle");
 Check(IndependentRules.Match(["South Horn","North Horn"],"north horn")==1 && IndependentRules.Match(["South Horn","North Horn"],"Horn")==-1 && IndependentRules.Match(["Other"],"North")==-1,"No ambiguous entry");

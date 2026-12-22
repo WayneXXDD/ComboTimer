@@ -21,6 +21,8 @@ internal static unsafe class Program
     {
         try
         {
+            Check((int)StringArrayType.ItemDetail==27 &&
+                (int)NumberArrayType.ItemDetail==30, "Item detail SDK indices");
             var picker=New<AtkValue>(3);
             for(int i=-1;i<5;i++)
             {

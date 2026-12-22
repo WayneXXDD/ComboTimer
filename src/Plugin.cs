@@ -63,7 +63,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
     public Plugin(IDalamudPluginInterface pi, IDataManager data, IObjectTable objects, IClientState client,
         ICondition conditions, IGameGui gameGui, IAddonLifecycle lifecycle, IFramework framework,
         ICommandManager commands, IPluginLog log, ITargetManager targets, IDtrBar dtr, ITextureProvider textures, IGameInteropProvider interop, ISigScanner scanner, IChatGui chat, IKeyState keys, IAgentLifecycle agentLifecycle, IDutyState dutyState, IToastGui toast,
-        IFateTable fates, IPlayerState playerState, IPartyList party)
+        IFateTable fates, IPlayerState playerState, IPartyList party, IContextMenu contextMenus)
     {
         this.pi = pi; this.objects = objects; this.client = client; this.conditions = conditions;
         gui = gameGui; this.lifecycle = lifecycle; this.framework = framework; this.commands = commands;
@@ -101,7 +101,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
         fateSupport = new(config.FateFarm.Support, fateGame, client, data, objects, targets, conditions, gameGui, party, interop, scanner, log, chat);
         itemSubmit = new(config.FateFarm.Support, gameGui, data, client, conditions, keys, pi, log);
         fateFarm = new(pi, fateGame, objects, client, conditions, targets, commands, log, config.FateFarm, fateSupport, itemSubmit);
-        tools = new(config.Independent ??= new(), pi, objects, client, gameGui, commands, chat, data, conditions, targets, fates, MarkChanged, drDirectory, log, framework, keys, fateSupport, config.FateFarm.Support, interop, scanner);
+        tools = new(config.Independent ??= new(), pi, objects, client, gameGui, commands, chat, data, conditions, targets, fates, MarkChanged, drDirectory, log, framework, keys, fateSupport, config.FateFarm.Support, interop, scanner, textures, contextMenus);
         tools.Start();
         settings = new(pi, config, log, ConflictReason, MarkChanged, ModuleStatus,
             new ObjectScaleUi(config.ObjectScale, objectScale, MarkChanged, drDirectory),
@@ -117,6 +117,9 @@ public sealed unsafe class Plugin : IDalamudPlugin
         statistics = new(dtr, pi, settings.Open, MarkChanged);
         CheckSources();
         lifecycle.RegisterListener(AddonEvent.PreDraw, Hosts, OnDrawHud);
+        lifecycle.RegisterListener(AddonEvent.PreDraw, new string[]{"SelectString","Talk"}, tools.BeforeEntryDraw);
+        lifecycle.RegisterListener(AddonEvent.PreRequestedUpdate, "ItemDetail", tools.BeforeShop);
+        lifecycle.RegisterListener(AddonEvent.PostRequestedUpdate, "ItemDetail", tools.AfterShop);
         lifecycle.RegisterListener(AddonEvent.PreFinalize, Hosts, OnFinalizeHud);
         lifecycle.RegisterListener(AddonEvent.PostSetup, "Request", itemSubmit.OnRequestOpened);
         framework.Update += OnFramework;
@@ -495,6 +498,9 @@ public sealed unsafe class Plugin : IDalamudPlugin
         framework.Update -= OnFramework;
         pi.ActivePluginsChanged -= OnActivePluginsChanged;
         lifecycle.UnregisterListener(AddonEvent.PreDraw, OnDrawHud);
+        lifecycle.UnregisterListener(AddonEvent.PreDraw, tools.BeforeEntryDraw);
+        lifecycle.UnregisterListener(AddonEvent.PreRequestedUpdate, tools.BeforeShop);
+        lifecycle.UnregisterListener(AddonEvent.PostRequestedUpdate, tools.AfterShop);
         lifecycle.UnregisterListener(AddonEvent.PreFinalize, OnFinalizeHud);
         lifecycle.UnregisterListener(AddonEvent.PostSetup, itemSubmit.OnRequestOpened);
         try

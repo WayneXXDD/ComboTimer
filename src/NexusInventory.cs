@@ -172,7 +172,13 @@ internal sealed unsafe partial class NexusTools
     private string ItemName(uint id) => data.GetExcelSheet<Item>().GetRowOrDefault(id)?.Name.ExtractText() ?? id.ToString();
     private void InventoryUi(int id)
     {
-        if(id==33){ImGui.TextWrapped("滑鼠指向物品時，顯示金幣價格、兌換與商人資訊。部分商店未提供座標。");return;}
+        if(id==33)
+        {
+            ImGui.TextWrapped("取得方式和兌換用途會顯示在物品說明。背包物品按右鍵查看商人與地圖。部分商店沒有座標。");
+            if(shopFailed) ImGui.TextWrapped("商店資料或物品說明載入失敗，請檢查日誌。");
+            else if(Live(33)) ImGui.TextDisabled(indexed ? "商店資料已就緒" : "正在整理商店資料...");
+            return;
+        }
         if(batch==id) lastInventoryPage=Environment.TickCount64;
         if(running)
         {

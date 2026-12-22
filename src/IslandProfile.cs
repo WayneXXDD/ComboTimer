@@ -21,7 +21,7 @@ internal sealed record IslandProfile(IndependentSettings Options,bool Quality)
             MarkCarrots=Flag("IsEnabledHighlightCarrot"), MarkFates=Flag("IsEnabledHighlightFATE"),
             MarkChests=Flag("IsEnabledHighlightTreasure"),MarkCe=Flag("IsEnabledHighlightCE"),
             MarkSurvey=Flag("IsEnabledHighlightSurveyPoint"),OpenChest=Flag("IsEnabledAutoOpenTreasure"),
-            Dismount=Flag("IsEnabledDismountCE") && Flag("IsEnabledDismountFATE"),
+            DismountCe=Flag("IsEnabledDismountCE"), DismountFate=Flag("IsEnabledDismountFATE"),
             Interrupt=Flag("InterruptPathfindingOnMovementInput"), Order=order,
             ShowInfoButtons=Flag("IsEnabledModifyInfoHUD"),FaceRage=Flag("IsEnabledBerserkerRageAutoFace"),ReplaceRage=Flag("IsEnabledBerserkerRageReplace"),
             DragActions=j.GetProperty("AddonIsDragRealAction").GetBoolean(),

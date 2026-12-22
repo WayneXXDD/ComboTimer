@@ -1,4 +1,6 @@
 using System.Numerics;
+using Dalamud.Game.Addon.Lifecycle;
+using Dalamud.Game.Addon.Lifecycle.AddonArgTypes;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Memory;
@@ -162,7 +164,7 @@ internal sealed unsafe partial class NexusTools
         dialogStart=Environment.TickCount64;
         selectedArea=waitingPrompt=false;
         lastMenu="";
-        nextDialog=Environment.TickCount64+400;
+        nextDialog=Environment.TickCount64+(territory==1278 ? 40 : 400);
         if(interactions==1) deadline=nextDialog+18000;
         status="等待入口對話 "+choice;
         return true;
@@ -175,6 +177,40 @@ internal sealed unsafe partial class NexusTools
         nav.Stop();
         status="已結束入口對話流程";
         destination=0;
+    }
+    private bool OwnedIslandDialog()
+    {
+        if(disposed || !IndependentRules.IslandMenu(client.TerritoryType,destination,npc!=0,waitingPrompt) ||
+            territory!=1278 || !Live(38) || !Available || Combat || Bound || Environment.TickCount64>=deadline) return false;
+        return objects.SearchById(npc) is {} source && IndependentRules.GateNpc(1278,source.BaseId)
+            && objects.LocalPlayer is {} player && Vector3.Distance(source.Position,player.Position)<=6
+            && (targets.Target is not {} t || t.GameObjectId==npc || t.GameObjectId==initialTarget);
+    }
+    private static string[]? MenuEntries(AddonSelectString* addon)
+    {
+        if(addon==null || !addon->IsReady || !addon->IsVisible) return null;
+        int count=addon->PopupMenu.PopupMenu.EntryCount;
+        if(count is <1 or >20) return null;
+        var items=new string[count];
+        for(int i=0;i<count;i++)
+        {
+            var ptr=(nint)addon->PopupMenu.PopupMenu.EntryNames[i].Value;
+            if(ptr==0) return null;
+            items[i]=MemoryHelper.ReadSeStringNullTerminated(ptr).TextValue;
+        }
+        return items;
+    }
+    internal void BeforeEntryDraw(AddonEvent type,AddonArgs args)
+    {
+        if(destination is not (1018 or 1093) || !OwnedIslandDialog()) return;
+        if(args.AddonName=="SelectString")
+        {
+            var entries=MenuEntries((AddonSelectString*)args.Addon.Address);
+            if(entries==null || IndependentRules.IslandOption(entries,islandJourney,islandYes,islandNo,selectedArea)<0) return;
+        }
+        else if(args.AddonName!="Talk" || selectedArea || !conditions[ConditionFlag.OccupiedInEvent]) return;
+        // Suppress this draw only. Never alter addon visibility or click during rendering.
+        args.PreventOriginal();
     }
     private void TickEntry(long now)
     {
@@ -205,7 +241,7 @@ internal sealed unsafe partial class NexusTools
             objects.LocalPlayer is not {} player || Vector3.Distance(player.Position,source.Position)>6 ||
             (targets.Target is {} other && other.GameObjectId!=npc && other.GameObjectId!=initialTarget))
         { CancelEntry();return; }
-        nextDialog=now+450;
+        nextDialog=now+(territory==1278 ? 60 : 450);
         if(waitingPrompt)
         {
             var prompt=gui.GetAddonByName<AddonSelectYesno>("SelectYesno");
@@ -254,15 +290,7 @@ internal sealed unsafe partial class NexusTools
             }
             return;
         }
-        var count=addon->PopupMenu.PopupMenu.EntryCount;
-        if(count is <1 or >20) return;
-        var options=new string[count];
-        for(int i=0;i<count;i++)
-        {
-            var ptr=(nint)addon->PopupMenu.PopupMenu.EntryNames[i].Value;
-            if(ptr==0) return;
-            options[i]=MemoryHelper.ReadSeStringNullTerminated(ptr).TextValue;
-        }
+        if(MenuEntries(addon) is not {} options) return;
         var menu=string.Join("|",options);
         if(menu==lastMenu) return;
         int index=cosmic ? IndependentRules.ExactOption(options,Dialogue("CtsWksEntrance_00921",territory==959?6u:18u))

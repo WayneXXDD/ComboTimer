@@ -95,47 +95,10 @@ internal sealed unsafe partial class NexusTools
         catch(Exception e){log.Warning(e,"Skipped island auto-face");}
         return hook.Original(manager,type,id,target,extra,mode,route,area);
     }
-    private void InfoButtons()
-    {
-        var addon=gui.GetAddonByName<AtkUnitBase>("MKDInfo");
-        if(addon==null || !addon->IsVisible || !addon->IsReady || addon->RootNode==null) return;
-        float scale=addon->GetScale();
-        ImGui.SetNextWindowPos(ImGui.GetMainViewport().Pos+new Vector2(addon->X+addon->RootNode->Width*scale,addon->Y));
-        bool visible=ImGui.Begin("##NexusOCButtons",ImGuiWindowFlags.NoDecoration|ImGuiWindowFlags.NoSavedSettings|
-            ImGuiWindowFlags.AlwaysAutoResize|ImGuiWindowFlags.NoFocusOnAppearing|ImGuiWindowFlags.NoMove);
-        try
-        {
-            if(!visible) return;
-            if(ImGui.Button("地圖"))
-            {
-                var map=AgentMap.Instance();
-                if(map!=null)
-                {
-                    if(map->IsAgentActive()) map->Hide();
-                    else map->OpenMap(client.MapId,client.TerritoryType,string.Empty,(FFXIVClientStructs.FFXIV.Client.UI.Agent.MapType)1);
-                }
-            }
-            if(ImGui.Button("設定")) OpenToolsPage?.Invoke(39);
-        }
-        finally {ImGui.End();}
-    }
-    private void JobActions(byte job)
-    {
-        if(!cfg.DragActions || !Live(40) || !IndependentRules.Island(client.TerritoryType)) return;
-        var row=data.GetExcelSheet<MKDSupportJob>().GetRow(job);
-        foreach(var entry in row.Actions)
-        {
-            uint id=entry.Action.RowId;
-            if(id==0 || data.GetExcelSheet<GameAction>().GetRowOrDefault(id) is not {} action) continue;
-            ImGui.SameLine();
-            ImGui.SmallButton(action.Name.ExtractText()+"##"+id);
-            if(ImGui.IsItemActive() && ImGui.IsMouseDragging(ImGuiMouseButton.Left)) dragAction=id;
-        }
-    }
     private void DropAction()
     {
         if(dragAction==0) return;
-        if(!Live(40) || !cfg.DragActions || Combat || !Visible("MKDSupportJobList"))
+        if(!Live(40) || !cfg.DragActions || Combat || !jobWindow)
         {dragAction=0;return;}
         bool release=ImGui.IsMouseReleased(ImGuiMouseButton.Left);
         if(!release && !ImGui.IsMouseDown(ImGuiMouseButton.Left)){dragAction=0;return;}

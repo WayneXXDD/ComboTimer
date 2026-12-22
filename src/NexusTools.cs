@@ -9,7 +9,7 @@ namespace WayneComboTimer;
 internal sealed unsafe partial class NexusTools(IndependentSettings cfg, IDalamudPluginInterface pi,
     IObjectTable objects, IClientState client, IGameGui gui, ICommandManager commands, IChatGui chat,
     IDataManager data, ICondition conditions, ITargetManager targets, IFateTable fates, Action changed,
-    string? drDirectory, IPluginLog log, IFramework framework, IKeyState keys, FateSupportController support, FateSupportSettings submit, IGameInteropProvider interop, ISigScanner scanner) : IDisposable
+    string? drDirectory, IPluginLog log, IFramework framework, IKeyState keys, FateSupportController support, FateSupportSettings submit, IGameInteropProvider interop, ISigScanner scanner, ITextureProvider textures, IContextMenu contextMenus) : IDisposable
 {
     internal static readonly string[] Names = ["Auto Commence (自動確認出發)", "Auto Shop Info (物品商店資訊)",
         "Auto Discard (自動丟棄物品)", "Auto Move Gear (取出未用裝備)", "Auto Glamour Dresser (管理投影台)",
@@ -32,6 +32,7 @@ internal sealed unsafe partial class NexusTools(IndependentSettings cfg, IDalamu
         if (cfg.Order == null || !cfg.Order.Order().SequenceEqual(Enumerable.Range(0,24).Select(i=>(byte)i)))
             cfg.Order = Enumerable.Range(0,24).Select(i=>(byte)i).ToList();
         gate.RegisterFunc(Request);
+        contextMenus.OnMenuOpened+=ShopMenu;
         foreach(var cmd in new[]{"/ctoc","/ctfe","/ctleave","/ctpjob","/ctdiscard","/ctgear"})
             if(commands.AddHandler(cmd,new CommandInfo(Command){ HelpMessage = "Nexus HUD /ctoc on|off, /ctfe ocn|ocs, /ctleave, /ctpjob ID, /ctdiscard, /ctgear" }))
                 registered.Add(cmd);
@@ -124,7 +125,11 @@ internal sealed unsafe partial class NexusTools(IndependentSettings cfg, IDalamu
     internal void Update()
     {
         long now=Environment.TickCount64;
-        if(now<nextTick) return;
+        if(now<nextTick)
+        {
+            if(destination is 1018 or 1093 && now>=nextDialog && OwnedIslandDialog()) TickEntry(now);
+            return;
+        }
         nextTick=now+200;
         if(rageHook!=null && (!Live(39) || !cfg.ReplaceRage || !IndependentRules.Island(client.TerritoryType) || !Available)) UpdateRage(false);
         if(faceHook!=null && (!Live(39) || !cfg.FaceRage || !IndependentRules.Island(client.TerritoryType) || !Available)) UpdateFace(false);
@@ -163,12 +168,14 @@ internal sealed unsafe partial class NexusTools(IndependentSettings cfg, IDalamu
         if(id==38 && ImGui.Checkbox("跨區前往入口 (使用遊戲傳送費，都市傳送網需 Lifestream)",ref cfg.TravelToGate)) changed();
         if(id==38 && ImGui.Button("停止進場")) CancelEntry();
         if(id==39) {HelperUi();ImportUi();}
-        if(id==40) {if(ImGui.Checkbox("拖曳技能至快捷欄 (按 Ctrl 才能取代既有技能)",ref cfg.DragActions)) changed(); Jobs(false);}
+        if(id==40) {if(ImGui.Checkbox("拖曳技能至快捷欄 (按 Ctrl 才能取代既有技能)",ref cfg.DragActions)) changed(); Jobs();}
         if(status!="") ImGui.TextWrapped(status);
     }
     public void Dispose()
     {
         disposed=true;
+        contextMenus.OnMenuOpened-=ShopMenu;
+        RestoreShop();
         UpdateRage(false);
         UpdateFace(false);
         gate.UnregisterFunc();
