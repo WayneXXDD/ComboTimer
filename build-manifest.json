@@ -3,7 +3,7 @@
     "Author": "WayneXXDD",
     "Name": "Nexus HUD",
     "InternalName": "WayneComboTimer",
-    "AssemblyVersion": "2.2.0.0",
+    "AssemblyVersion": "2.2.1.0",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
     "IsTestingExclusive": false,
@@ -23,6 +23,6 @@
     "DownloadLinkInstall": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "DownloadLinkUpdate": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "IconUrl": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/main/assets/icon.png",
-    "Changelog": "移除新月島六項及相關設定，保留 Inventory 四項及 Fate 自動交付。修正 DR 2.3.3.1 狀態辨識，重複功能暫停時保留設定。"
+    "Changelog": "新增完整與精簡檢視切換。精簡版支援分類、搜尋、收藏及快速開關，點選名稱或齒輪可調整設定。保留原有設定並記住檢視偏好。"
   }
 ]
