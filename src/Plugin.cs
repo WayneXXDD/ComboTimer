@@ -47,6 +47,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
     private readonly CameraZoomController cameraZoom;
     private readonly FateFarmController fateFarm;
     private readonly FateSupportController fateSupport;
+    private readonly NexusTools tools;
     private readonly FateItemSubmit itemSubmit;
     private readonly bool speedCommandRegistered;
     private readonly bool fateCommandRegistered;
@@ -100,6 +101,8 @@ public sealed unsafe class Plugin : IDalamudPlugin
         fateSupport = new(config.FateFarm.Support, fateGame, client, data, objects, targets, conditions, gameGui, party, interop, scanner, log, chat);
         itemSubmit = new(config.FateFarm.Support, gameGui, data, client, conditions, keys, pi, log);
         fateFarm = new(pi, fateGame, objects, client, conditions, targets, commands, log, config.FateFarm, fateSupport, itemSubmit);
+        tools = new(config.Independent ??= new(), pi, objects, client, gameGui, commands, chat, data, conditions, targets, fates, MarkChanged, drDirectory, log, framework, keys, fateSupport, config.FateFarm.Support, interop, scanner);
+        tools.Start();
         settings = new(pi, config, log, ConflictReason, MarkChanged, ModuleStatus,
             new ObjectScaleUi(config.ObjectScale, objectScale, MarkChanged, drDirectory),
             new MovementSpeedUi(config.MovementSpeed, movementSpeed, MarkChanged, data),
@@ -108,7 +111,8 @@ public sealed unsafe class Plugin : IDalamudPlugin
             new SecretUi(config.Secret, secret, MarkChanged),
             new CameraZoomUi(config.CameraZoom, cameraZoom, MarkChanged),
             new FateFarmUi(config.FateFarm, fateFarm, pi, MarkChanged, RunFateAction),
-            new FateSupportUi(config.FateFarm.Support, fateSupport, itemSubmit, MarkChanged, RunFateAction));
+            new FateSupportUi(config.FateFarm.Support, fateSupport, itemSubmit, MarkChanged, RunFateAction)) { Tools = tools };
+        tools.OpenToolsPage=settings.Open;
         placementChanged = MarkChanged;
         statistics = new(dtr, pi, settings.Open, MarkChanged);
         CheckSources();
@@ -266,6 +270,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
         fateSupport.Update(Environment.TickCount64);
         itemSubmit.Update(Environment.TickCount64);
         fateFarm.Update();
+        try { tools.Update(); } catch (Exception e) { Report(e); }
         try
         {
             objectScale.Update(config.ObjectScale);
@@ -376,7 +381,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
 
     private void Draw()
     {
-        try { settings.Draw(); }
+        try { settings.Draw(); tools.Overlay(); }
         catch (Exception e) { Report(e); }
 
         if (BeginModule(1)) try
@@ -513,6 +518,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
                 catch (Exception e) { log.Warning(e, "Could not fully clean up Secret modules."); }
                 try { routines.Dispose(); }
                 catch (Exception e) { log.Warning(e, "Could not fully clean up routine tools."); }
+                try { tools.Dispose(); } catch (Exception e) { log.Warning(e, "Nexus tools cleanup failed."); }
                 fateFarm.Dispose();
                 fateSupport.Dispose();
                 statistics.Dispose();

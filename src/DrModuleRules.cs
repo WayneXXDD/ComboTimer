@@ -27,6 +27,16 @@ internal static class DrLookup
         ["AutoTalkSkip"]="m_3bfdc4dd",
         ["AutoCutsceneSkip"]="m_166f835b",
         ["AutoFate"]="m_c0777b49",
+        ["AutoCommenceDuty"]="m_6f178894",
+        ["AutoShowItemNPCShopInfo"]="m_6c25d248",
+        ["AutoDiscard"]="m_86514dc6",
+        ["AutoMoveGearsNotInSet"]="m_ab01828d",
+        ["AutoGlamourDresser"]="m_b5d7022d",
+        ["LeaveDutyCommand"]="m_9847479d",
+        ["FieldEntryCommand"]="m_23f455a4",
+        ["OccultCrescentHelper"]="m_2776b38a",
+        ["BetterMKDSupportJobList"]="m_a3f904ad",
+        ["PhantomJobSwitchCommand"]="m_eb1d2b28",
         ["AutoRequestItemSubmit"]="m_e7abd129"
     };
 

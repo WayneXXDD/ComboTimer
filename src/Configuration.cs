@@ -9,6 +9,7 @@ namespace WayneComboTimer;
 [Serializable]
 public sealed class Configuration : IPluginConfiguration
 {
+    public IndependentSettings Independent { get; set; } = new();
     public int Version { get; set; } = 1;
     public bool IntegrationImported { get; set; }
     public bool[] Modules { get; set; } = [true, false, false, false, false, false, false];

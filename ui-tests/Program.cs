@@ -76,7 +76,7 @@ Check(FeatureCategories.All.SelectMany(c => c.Features).Where(id => id < Feature
 Check(FeatureCategories.All.Single(c => c.Name == "Fate").Features.SequenceEqual(
     new[] { FeatureCategories.AutoFate, FeatureCategories.FateDependencies, FeatureCategories.FateChocobo,
         FeatureCategories.FateGreens, FeatureCategories.FateRefuseTrade, FeatureCategories.FateDutyRecovery,
-        FeatureCategories.FateInstanceSwitch, FeatureCategories.FateItemSubmit }),
+        FeatureCategories.FateInstanceSwitch }),
     "The Fate category must own the automation, dependency page and all six support modules.");
 
 var oldWindow = System.Text.Json.JsonSerializer.Deserialize<Envelope>("{}")!.Panel;
@@ -102,6 +102,78 @@ foreach (int mode in PanelIndex.MenuOrder)
 Check(new PanelPreferences{Opacity = -10, Theme = 8}.Alpha == 40 && new PanelPreferences{Theme = 8}.Mode == PanelIndex.Frost, "Invalid theme bounds");
 var limits = new PanelPreferences{Rounding=30, Gradient=-1, Reflection=200, BackgroundRgb=int.MaxValue, Opacity=130};
 Check(limits.Radius==20 && limits.Tint==0 && limits.Shine==1 && limits.Background==0x101926 && limits.Alpha==100, "Material limits");
+foreach(var (key,zone,content) in new (string,uint,uint)[]{("ocn",1278,1093),("ocs",1278,1018),("bozja",915,735),
+    ("zadnor",915,778),("anemos",628,283),("pagos",628,581),("pyros",628,598),("hydatos",628,639),("island",135,1),("diadem",886,753)})
+{
+    var gate=IndependentRules.Route(key);
+    Check(gate.Zone==zone && gate.Content==content && gate.Point.Length()>0,"Entrance mapping "+key);
+    Check(!IndependentRules.CanEnter(0,false,false,false,gate.Zone),"Reject unknown location");
+}
+Check(IndependentRules.Route("unknown")==default && !IndependentRules.CanEnter(0,false,false,false,0),"Unknown command");
+foreach(var (key,zone) in new (string,uint)[]{("ardorum",1237),("phaenna",1291),("oizys",1310),("auxesia",1319)})
+    Check(IndependentRules.Route(key).Zone==959 && IndependentRules.Route(key).Content==zone,"Cosmic mapping");
+Check(IndependentRules.Hub(886)==418 && IndependentRules.Hub(915)==759 && IndependentRules.Hub(1278)==1185,"Transit hubs");
+foreach(uint area in new uint[]{0,128,759,915,1346,1252})
+    Check(IndependentRules.ExpectedZone(128,759,915,area)==(area is 0 or 128 or 759 or 915),"Unexpected zone cancellation");
+foreach(var (id,index) in new (uint,int)[]{(1237,0),(1291,1),(1310,2),(1319,3),(0,-1),(959,-1)})
+    Check(IndependentRules.Planet(id)==index,"Planet picker order");
+Check(IndependentRules.GateNpc(959,1052581) && !IndependentRules.GateNpc(959,1052593)
+    && !IndependentRules.GateNpc(959,1052592),"Drivingway entrance vs duplicate NPC");
+Check(IndependentRules.GateNpc(1278,1053611) && !IndependentRules.GateNpc(1278,1053797),"Jeffroy entrance");
+Check(IndependentRules.ExactOption(["Info","Travel","Exit"],"Travel")==1,"Localized menu");
+Check(IndependentRules.ExactOption(["Travel","Travel"],"Travel")==-1,"No ambiguous selections");
+Check(IndependentRules.ExactOption(["Travel to another area"],"Travel")==-1,"No partial selections");
+Check(!IndependentRules.Exact("","") && !IndependentRules.Exact("Other","Travel"),"Unknown prompts");
+foreach(long elapsed in new long[]{0,4999,5000,7500})
+foreach(int attempts in new[]{1,2,3})
+foreach(bool selected in new[]{false,true})
+foreach(bool busy in new[]{false,true})
+    Check(IndependentRules.RetryNpc(elapsed,attempts,selected,busy)==
+        (elapsed>=5000 && attempts<3 && !selected && !busy),"Bounded entry interaction");
+const string north="Journey to the Occult Crescent: North Horn.";
+const string tower="Journey to the Occult Crescent: North Horn - The Forked Tower: Magic (Extreme).";
+const string south="Journey to the Occult Crescent: South Horn.";
+foreach(var menu in new[]{new[]{north,tower,south},new[]{tower,south,north},new[]{south,north,tower}})
+{
+    foreach(string label in new[]{north,south})
+        Check(IndependentRules.IslandOption(menu,label,"Yes.","No.",false)==Array.IndexOf(menu,label),"Exact normal island only");
+}
+Check(IndependentRules.IslandOption([tower],north,"Yes.","No.",false)==-1,"Tower alone");
+Check(IndependentRules.IslandOption([north,north],north,"Yes.","No.",false)==-1,"Duplicate island");
+Check(IndependentRules.IslandOption(["Yes.","No."],north,"Yes.","No.",false)==-1,"Unprompted confirmation");
+Check(IndependentRules.IslandOption(["No.","Yes."],north,"Yes.","No.",true)==1,"Reordered confirmation");
+Check(IndependentRules.IslandOption(["Yes.","More"],north,"Yes.","No.",true)==-1,"Unrelated confirmation");
+var bag=new Dictionary<uint,ushort>{{1,5},{2,7}};
+Check(IndependentRules.SelectParts([1,2,0],bag,false).SequenceEqual(new ushort[]{5,7}),"Complete set");
+Check(!IndependentRules.SelectParts([1,3,0],bag,false).Any(),"No incomplete outfit");
+Check(IndependentRules.SelectParts([1,3,0],bag,true).Single()==5,"Partial outfit on request");
+Check(!IndependentRules.NeedsPart(9999,0,0) && !IndependentRules.NeedsPart(0,1,0) && IndependentRules.NeedsPart(9999,1,0) && IndependentRules.NeedsPart(9999,0,1),"Fill eligible slots only");
+Check(IndependentRules.ResolveStores(1,new(){{1,[2,3]},{2,[1,3,4]}},[3,4]).SequenceEqual(new uint[]{3,4}),"Cycles and duplicates");
+if(args.Length==1)
+{
+    var importedProfile=IslandProfile.Read(args[0]);
+    Check(importedProfile.Options.Order.Count==24 && importedProfile.Options.Discard.Count==170 && importedProfile.Quality,"Local profile");
+    Check(importedProfile.Options.Range==5 && importedProfile.Options.OpenChest && importedProfile.Options.FaceRage && importedProfile.Options.ShowInfoButtons && importedProfile.Options.ReplaceRage,"Local settings");
+    Check(importedProfile.Options.Enabled.Count==0,"No side effects on preview");
+}
+foreach(uint zone in new uint[]{0,1252,1346,1278})
+foreach(var on in new[]{true,false})
+foreach(int who in new[]{0,1,2})
+foreach(uint kind in new uint[]{1,2})
+foreach(uint id in new uint[]{41592,41593,3549})
+    Check(IndependentRules.IsRage(zone,on,who,1,kind,id)==((zone==1252 || zone==1346) && on && who==1 && kind==1 && id==41593),"Rage scope");
+Check(IndependentRules.ConfirmGate("Enter The Diadem?", "the diadem") && !IndependentRules.ConfirmGate("Discard item?", "The Diadem") &&
+    !IndependentRules.ConfirmGate("Enter?", ""), "Do not confirm unrelated prompts");
+var active = new HashSet<int>{33,34,35,36};
+Check(!IndependentRules.SetGroup(active,true,i=>i==39) && active.Count==4,"Conflict must block the entire group");
+Check(IndependentRules.SetGroup(active,true,i=>false) && active.SetEquals(Enumerable.Range(32,10)),"Enable all six");
+Check(IndependentRules.SetGroup(active,false,i=>true) && active.SetEquals(new[]{33,34,35,36}),"Disable must preserve inventory");
+Check(IndependentRules.Island(1346) && IndependentRules.Island(1252) && !IndependentRules.Island(1278),"Zone guard");
+for(int i=0;i<16;i++) Check(IndependentRules.CanEnter((i&1)==0?1278u:1252u,(i&2)!=0,(i&4)!=0,(i&8)!=0)==(i==0),"Only enter from village when idle");
+Check(IndependentRules.Match(["South Horn","North Horn"],"north horn")==1 && IndependentRules.Match(["South Horn","North Horn"],"Horn")==-1 && IndependentRules.Match(["Other"],"North")==-1,"No ambiguous entry");
+Check(IndependentRules.CanDiscard(99,true,false,[99u]) && !IndependentRules.CanDiscard(99,false,false,[99u]) &&
+    !IndependentRules.CanDiscard(99,true,true,[99u]) && !IndependentRules.CanDiscard(100,true,false,[99u]),"Discard exclusions");
+Check(new IndependentSettings().Enabled.Count==0 && new IndependentSettings().Discard.Count==0,"Safe upgrade");
 foreach (var group in FeatureCategories.All)
 foreach (int id in group.Features)
 {

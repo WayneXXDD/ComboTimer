@@ -5,7 +5,7 @@ namespace WayneComboTimer;
 
 internal sealed partial class SettingsUi
 {
-    private const int Count = FeatureCategories.FateItemSubmit + 1;
+    private const int Count = FeatureCategories.Last + 1;
     private readonly string[] labels = new string[Count], index = new string[Count];
     private readonly bool[] drawn = new bool[Count], matches = new bool[Count];
     private readonly float[] switches = new float[Count];

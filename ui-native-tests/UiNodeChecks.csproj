@@ -9,6 +9,7 @@
     <Reference Include="FFXIVClientStructs;InteropGenerator.Runtime">
       <HintPath>$(DalamudDir)/%(Identity).dll</HintPath><Private>true</Private>
     </Reference>
+    <Compile Include="../src/PlanetSelection.cs" Link="PlanetSelection.cs" />
     <Compile Include="../src/UiNodeLease.cs" Link="UiNodeLease.cs" />
     <Compile Include="../src/UiEnhancementRules.cs" Link="UiEnhancementRules.cs" />
   </ItemGroup>

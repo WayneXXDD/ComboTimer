@@ -2,12 +2,12 @@
   "Author": "WayneXXDD",
   "Name": "Nexus HUD",
   "InternalName": "WayneComboTimer",
-  "AssemblyVersion": "1.8.0.0",
+  "AssemblyVersion": "2.0.0.0",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "IsTestingExclusive": false,
   "Punchline": "Combat, UI and automation tools with independent switches.",
-  "Description": "Nexus HUD tools grouped into Combat, UI, System, Automation, Fate and Secret. Auto FATE supports outdoor areas with the original vnavmesh and an optional RSR, Wrath or BossMod Reborn combat provider. Open /ct for settings.",
+  "Description": "Nexus HUD tools grouped into Combat, UI, System, Automation, Inventory, Duty, Occult Crescent, Fate and Secret. Auto FATE supports outdoor areas with the original vnavmesh and an optional RSR, Wrath or BossMod Reborn combat provider. Open /ct for settings.",
   "RepoUrl": "https://github.com/WayneXXDD/ComboTimer",
   "Tags": [
     "UI",
@@ -22,5 +22,5 @@
   "DownloadLinkInstall": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
   "DownloadLinkUpdate": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
   "IconUrl": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/main/assets/icon.png",
-  "Changelog": "設定視窗預設 Frost，提供七套外觀、中英文搜尋、已啟用篩選和窄版導覽，可調整色彩、透明度、反光、漸層、圓角及動畫。"
+  "Changelog": "新增獨立新月島工具、BOCCHI 聯動、進退本與物品管理。自動交付移至 Automation。新增模組預設關閉。"
 }

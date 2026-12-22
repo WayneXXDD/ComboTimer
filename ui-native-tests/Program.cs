@@ -21,6 +21,14 @@ internal static unsafe class Program
     {
         try
         {
+            var picker=New<AtkValue>(3);
+            for(int i=-1;i<5;i++)
+            {
+                bool ok=PlanetSelection.Prepare(picker,i);
+                Check(ok==(i>=0 && i<4),"Planet index bounds");
+                if(ok) Check(picker[0].Int==11 && picker[1].UInt==(uint)i && picker[2].UInt==1,
+                    "Planet picker callback layout");
+            }
             var addon = New<AtkUnitBase>();
             addon->Id = 43;
             addon->RootNode = New<AtkResNode>();
