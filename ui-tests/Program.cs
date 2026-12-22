@@ -80,8 +80,44 @@ Check(FeatureCategories.All.Single(c => c.Name == "Fate").Features.SequenceEqual
     "The Fate category must own the automation, dependency page and all six support modules.");
 
 var oldWindow = System.Text.Json.JsonSerializer.Deserialize<Envelope>("{}")!.Panel;
-Check(oldWindow.Mode == PanelIndex.Frost && oldWindow.Alpha == 85 && oldWindow.Motion, "Old settings use Frost.");
-Check(PanelIndex.MenuOrder.Order().SequenceEqual(Enumerable.Range(0,7)), "Seven distinct presets");
+oldWindow.Upgrade();
+Check(oldWindow.Mode == PanelIndex.Gold && oldWindow.Alpha == 94 && oldWindow.Motion, "Stock settings upgrade");
+Check(PanelIndex.MenuOrder.SequenceEqual(new[] {7,3,0}) && PanelIndex.Palettes.Count==3, "Three themes only");
+oldWindow.Select(3);
+oldWindow.Upgrade();
+Check(oldWindow.Mode==3 && oldWindow.Opacity==85,"Frost stays selected");
+foreach (int legacy in Enumerable.Range(0,8))
+{
+    var before = new PanelPreferences { Theme=legacy, BackgroundRgb=0x345678, Opacity=72 };
+    before.Upgrade();
+    Check(before.Mode==(legacy is 0 or 3 ? legacy : 7) && before.Background==0x345678 && before.Alpha==72,"Custom material survives migration");
+}
+var stars = new PanelPreferences();
+var allIds = FeatureCategories.All.SelectMany(g=>g.Features).ToArray();
+foreach(int id in allIds) stars.ToggleStar(id);
+var copy = System.Text.Json.JsonSerializer.Deserialize<PanelPreferences>(System.Text.Json.JsonSerializer.Serialize(stars))!;
+Check(allIds.All(copy.Starred) && !copy.Starred(9),"All favorites retained including IDs above 31");
+foreach(int id in allIds) copy.ToggleStar(id);
+Check(copy.Favorites==0,"Unstar restores empty set");
+foreach(float zoom in new[] {1f,1.25f,1.5f,2f})
+for(int width=300;width<=3840;width++)
+{
+    var (rail,list)=PanelIndex.Widths(width,zoom);
+    Check((rail>0)==(width>=890*zoom) && (list>0)==(width>=650*zoom),"Responsive layout breakpoints");
+    Check(list==0 || width-rail-list>=380*zoom,"Room for detail pane");
+}
+static long MeasureNavigation(PanelPreferences panel)
+{
+    long start=GC.GetAllocatedBytesForCurrentThread();
+    for(int i=0;i<100000;i++)
+    {
+        var widths=PanelIndex.Widths(1604,1);
+        if (widths.Rail<=0 || !panel.Starred(i%8)) throw new InvalidOperationException();
+    }
+    return GC.GetAllocatedBytesForCurrentThread()-start;
+}
+MeasureNavigation(stars);
+Console.WriteLine($"Layout and favorite checks x100000 allocated {MeasureNavigation(stars)} bytes");
 foreach (int mode in PanelIndex.MenuOrder)
 {
     var theme = new PanelPreferences {Theme = mode, Opacity=74, AccentRgb=0x987654, Motion=false,
@@ -99,7 +135,7 @@ foreach (int mode in PanelIndex.MenuOrder)
     }
     Check(restoredPanel.Mode == mode && restoredPanel.Alpha == 74 && restoredPanel.Accent == 0x987654 && !restoredPanel.Motion, "Theme round trip");
 }
-Check(new PanelPreferences{Opacity = -10, Theme = 8}.Alpha == 40 && new PanelPreferences{Theme = 8}.Mode == PanelIndex.Frost, "Invalid theme bounds");
+Check(new PanelPreferences{Opacity = -10, Theme = 8}.Alpha == 40 && new PanelPreferences{Theme = 8}.Mode == PanelIndex.Gold, "Invalid theme bounds");
 var limits = new PanelPreferences{Rounding=30, Gradient=-1, Reflection=200, BackgroundRgb=int.MaxValue, Opacity=130};
 Check(limits.Radius==20 && limits.Tint==0 && limits.Shine==1 && limits.Background==0x101926 && limits.Alpha==100, "Material limits");
 foreach(var (key,zone,content) in new (string,uint,uint)[]{("ocn",1278,1093),("ocs",1278,1018),("bozja",915,735),

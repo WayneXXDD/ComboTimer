@@ -51,11 +51,14 @@ internal sealed partial class SettingsUi : IDisposable
         this.fateFarm = fateFarm;
         this.fateSupport = fateSupport;
         c.Panel ??= new();
+        c.Panel.Upgrade();
         foreach (var group in FeatureCategories.All)
             foreach (int id in group.Features)
             {
-                labels[id] = FeatureName(id);
-                index[id] = PanelIndex.Entry(id, group.Name, labels[id]);
+                string name = FeatureName(id);
+                int split = name.IndexOfAny(['(', '（']);
+                labels[id] = split < 0 ? name : name[..split].TrimEnd();
+                index[id] = PanelIndex.Entry(id, group.Name, name + " " + Subtitles[id]);
             }
         var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "msjh.ttc");
         if (File.Exists(path))
@@ -98,7 +101,7 @@ internal sealed partial class SettingsUi : IDisposable
         try
         {
             style.WindowMenuButtonPosition = ImGuiDir.Right;
-            visible = ImGui.Begin("Nexus HUD###WayneComboTimer", ref open, flags);
+            visible = ImGui.Begin(glass.Gold && !c.Collapsed ? "        Nexus HUD  2.1###WayneComboTimer" : "Nexus HUD###WayneComboTimer", ref open, flags);
         }
         finally { style.WindowMenuButtonPosition = previousMenuPosition; }
         bool collapsedThisFrame = ImGui.IsWindowCollapsed();
@@ -125,8 +128,7 @@ internal sealed partial class SettingsUi : IDisposable
         {
             if (!visible) return;
             if (lastPage != selected) { ImGui.SetScrollY(0); lastPage = selected; }
-            if (glass.Active) glass.Heading(labels[selected]);
-            else { ImGui.TextUnformatted(labels[selected]); ImGui.Separator(); }
+            DetailHeader(glass);
             var selectedConflict = selected < Names.Length ? conflictReason(selected) : null;
             if (selectedConflict is not null)
             {
@@ -147,7 +149,7 @@ internal sealed partial class SettingsUi : IDisposable
                 case 5: Fps(); break;
                 case 6: Ping(); break;
                 case 7: objectScale.Draw(); break;
-                case 8: movementSpeed.Draw(); break;
+                case 8: movementSpeed.Draw(glass); break;
                 case 10: uiEnhancements.Draw(0); break;
                 case 11: uiEnhancements.Draw(1); break;
                 case >= 12 and <= 16: routines.Draw(selected - 12); break;
@@ -161,6 +163,16 @@ internal sealed partial class SettingsUi : IDisposable
             ImGui.Spacing();
             ImGui.Separator();
             ImGui.TextDisabled("設定自動儲存");
+            if (selected < Names.Length)
+            {
+                if (ImGui.GetContentRegionAvail().X > 260) ImGui.SameLine();
+                if (ImGui.Button("匯入原設定"))
+                {
+                    Array.Clear(importSelection);
+                    importSelection[selected] = true;
+                    importPreview = null; importMessage = ""; requestImport = true;
+                }
+            }
         }
         finally { ImGui.EndChild(); }
     }
@@ -188,15 +200,10 @@ internal sealed partial class SettingsUi : IDisposable
                 : feature < 12 ? uiEnhancements.Enabled(feature - 10)
                 : feature < 17 ? routines.Enabled(feature - 12) : secret.Enabled(feature - 17));
 
-    private void DrawFeatureEntry(int feature, bool initial, GlassPanel glass)
+    private void DrawToggle(int feature, bool initial, GlassPanel glass, bool detail = false)
     {
-        if (feature == FeatureCategories.FateDependencies)
-        {
-            ImGui.Indent(ImGui.GetFrameHeightWithSpacing());
-            if (ImGui.Selectable(labels[feature], selected == feature)) SelectPage(feature);
-            ImGui.Unindent(ImGui.GetFrameHeightWithSpacing());
-            return;
-        }
+        if (feature == FeatureCategories.FateDependencies) return;
+        int slot = feature + (detail ? Count : 0);
         ImGui.PushID(feature);
         try
         {
@@ -212,9 +219,9 @@ internal sealed partial class SettingsUi : IDisposable
             try
             {
                 toggled = glass.Active
-                    ? glass.Switch(ref enabled, ref switches[feature], c.Panel.Motion, !drawn[feature])
+                    ? glass.Switch(ref enabled, ref switches[slot], c.Panel.Motion, !drawn[slot])
                     : ImGui.Checkbox("##enabled", ref enabled);
-                drawn[feature] = glass.Active;
+                drawn[slot] = glass.Active;
             }
             finally { ImGui.EndDisabled(); }
             if (toggled)
@@ -239,25 +246,6 @@ internal sealed partial class SettingsUi : IDisposable
             }
             if (conflict is not null && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
                 ImGui.SetTooltip(conflict);
-            ImGui.SameLine();
-            var label=labels[feature];
-            var position=ImGui.GetCursorScreenPos();
-            float width=Math.Max(80,ImGui.GetContentRegionAvail().X);
-            float textHeight = ImGui.CalcTextSize(label,false,width).Y;
-            float height = glass.Active ? Math.Max(ImGui.GetFrameHeight(), textHeight) : textHeight;
-            if (glass.Active && selected == feature)
-            {
-                var draw = ImGui.GetWindowDrawList();
-                draw.AddRectFilled(position - new Vector2(4, 0), position + new Vector2(-1, height),
-                    ImGui.GetColorU32(glass.Accent), 2);
-            }
-            if (ImGui.Selectable("##feature",selected==feature,ImGuiSelectableFlags.None,new Vector2(width,height))) SelectPage(feature);
-            var next=ImGui.GetCursorScreenPos();
-            if (!ImGui.IsItemVisible()) { ImGui.Spacing(); return; }
-            if (glass.Active) position.Y += (height - textHeight) / 2;
-            ImGui.SetCursorScreenPos(position); ImGui.PushTextWrapPos(ImGui.GetCursorPosX()+width);
-            ImGui.TextUnformatted(label); ImGui.PopTextWrapPos(); ImGui.SetCursorScreenPos(next);
-            ImGui.Spacing();
         }
         finally { ImGui.PopID(); }
     }

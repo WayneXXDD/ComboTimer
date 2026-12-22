@@ -13,7 +13,55 @@ internal sealed class MovementSpeedUi(
     internal string? BlockReason => controller.BlockReason;
     internal void SetEnabled(bool enabled) => controller.SetEnabled(enabled);
 
-    internal void Draw()
+    private static bool Multiplier(string label, ref float value)
+    {
+        float h = ImGui.GetTextLineHeight();
+        float width = ImGui.GetContentRegionAvail().X;
+        ImGui.PushID(label);
+        try
+        {
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextUnformatted(label);
+            bool edited = false;
+            if (width >= 23 * h)
+            {
+                ImGui.SameLine(8 * h);
+                var start = ImGui.GetCursorScreenPos();
+                float span = ImGui.GetContentRegionAvail().X - 9 * h - ImGui.GetStyle().ItemSpacing.X;
+                float y = start.Y + ImGui.GetFrameHeight()/2;
+                ImGui.SetNextItemWidth(span);
+                ImGui.PushStyleColor(ImGuiCol.FrameBg, 0u);
+                ImGui.PushStyleColor(ImGuiCol.FrameBgHovered, 0u);
+                ImGui.PushStyleColor(ImGuiCol.FrameBgActive, 0u);
+                ImGui.PushStyleColor(ImGuiCol.SliderGrab, 0u);
+                ImGui.PushStyleColor(ImGuiCol.SliderGrabActive, 0u);
+                try
+                {
+                    float fine = value;
+                    edited = ImGui.SliderFloat("##fine", ref fine, .5f, 1.75f, "", ImGuiSliderFlags.NoInput);
+                    if (edited) value = MathF.Round(fine, 2);
+                }
+                finally { ImGui.PopStyleColor(5); }
+                float pad = ImGui.GetStyle().GrabMinSize / 2 + 2;
+                var left = new System.Numerics.Vector2(start.X+pad,y);
+                var right = new System.Numerics.Vector2(start.X+span-pad,y);
+                var thumb = System.Numerics.Vector2.Lerp(left,right,Math.Clamp((value-.5f)/1.25f,0,1));
+                var d = ImGui.GetWindowDrawList();
+                if (ImGui.IsItemHovered()) ImGui.SetTooltip("滑桿微調 0.50 到 1.75，右側可輸入完整範圍 0.01 到 10.00");
+                d.AddLine(left,right,ImGui.GetColorU32(ImGuiCol.TextDisabled),h*.26f);
+                d.AddLine(left,thumb,ImGui.GetColorU32(ImGuiCol.SliderGrab),h*.3f);
+                d.AddCircleFilled(thumb, h*(ImGui.IsItemHovered() ? .49f : .42f), ImGui.GetColorU32(ImGuiCol.SliderGrab), 20);
+                d.AddCircle(thumb,h*.42f,ImGui.GetColorU32(ImGuiCol.Text),20);
+                ImGui.SameLine();
+            }
+            else if (width > 16*h) ImGui.SameLine(7*h);
+            ImGui.SetNextItemWidth(Math.Min(9*h,Math.Max(1,ImGui.GetContentRegionAvail().X)));
+            return ImGui.InputFloat("##number",ref value,.01f,.1f,"%.2f") || edited;
+        }
+        finally { ImGui.PopID(); }
+    }
+
+    internal void Draw(GlassPanel glass)
     {
         var status = controller.Status;
         System.Numerics.Vector4? tint = status switch
@@ -25,31 +73,39 @@ internal sealed class MovementSpeedUi(
         if (tint is { } color) ImGui.PushStyleColor(ImGuiCol.Text, color);
         try { ImGui.TextWrapped(status); }
         finally { if (tint.HasValue) ImGui.PopStyleColor(); }
-        bool notify = settings.NotifyChat;
-        if (ImGui.Checkbox("聊天框提示移速變更", ref notify))
-        { settings.NotifyChat = notify; changed(); }
+        ImGui.Separator();
+        ImGui.TextColored(ImGui.GetStyle().Colors[(int)ImGuiCol.CheckMark], "倍率設定");
         ImGui.Spacing();
         float normal = settings.DefaultMultiplier;
         float combat = settings.CombatMultiplier;
         float duty = settings.DutyMultiplier;
-        ImGui.SetNextItemWidth(180);
-        if (ImGui.InputFloat("預設倍率", ref normal, .01f, .1f, "%.2f"))
+        if (Multiplier("預設倍率", ref normal))
         {
             settings.DefaultMultiplier = MovementSpeedRules.Normalize(normal);
             changed();
         }
-        ImGui.SetNextItemWidth(180);
-        if (ImGui.InputFloat("戰鬥中倍率", ref combat, .01f, .1f, "%.2f"))
+        if (Multiplier("戰鬥中倍率", ref combat))
         {
             settings.CombatMultiplier = MovementSpeedRules.Normalize(combat);
             changed();
         }
-        ImGui.SetNextItemWidth(180);
-        if (ImGui.InputFloat("任務內倍率 (副本 / PvP)", ref duty, .01f, .1f, "%.2f"))
+        if (Multiplier("任務內倍率", ref duty))
         {
             settings.DutyMultiplier = MovementSpeedRules.Normalize(duty);
             changed();
         }
+        bool notify = settings.NotifyChat;
+        if (ImGui.Checkbox("聊天框提示移速變更", ref notify))
+        { settings.NotifyChat = notify; changed(); }
+        ImGui.Spacing();
+        if (controller.HasTemporary && ImGui.Button("清除臨時倍率，回到自動"))
+            controller.ClearTemporary();
+        if (controller.Faulted && ImGui.Button("重試移速掛鉤"))
+            controller.RequestRetry();
+
+        DrawExclusions(glass);
+        ImGui.Separator();
+        if (!ImGui.CollapsingHeader("倍率說明與巨集指令")) return;
         if (ImGui.Button("三種倍率回到 1.00"))
         {
             settings.DefaultMultiplier = settings.CombatMultiplier = settings.DutyMultiplier = 1f;
@@ -61,13 +117,6 @@ internal sealed class MovementSpeedUi(
         ImGui.Separator();
         ImGui.TextUnformatted("目前模式: " + controller.Mode);
         ImGui.TextUnformatted("選定倍率: " + controller.SelectedMultiplier.ToString("F2", CultureInfo.InvariantCulture) + "x");
-        if (controller.HasTemporary && ImGui.Button("清除臨時倍率，回到自動"))
-            controller.ClearTemporary();
-        if (controller.Faulted && ImGui.Button("重試移速掛鉤"))
-            controller.RequestRetry();
-
-        DrawExclusions();
-        ImGui.Separator();
         ImGui.TextUnformatted("巨集指令");
         Command("/ctspeed 1", "臨時使用遊戲原本速度");
         Command("/ctspeed 1.10", "臨時使用 1.10 倍率");
@@ -107,27 +156,42 @@ internal sealed class MovementSpeedUi(
         territoryInput = "";
     }
 
-    private void DrawExclusions()
+    private void DrawExclusions(GlassPanel glass)
     {
         ImGui.Separator();
-        ImGui.TextUnformatted($"地圖黑名單 ({settings.ExcludedTerritories.Count})");
-        ImGui.TextWrapped("黑名單內保留遊戲原速。所有倍率及臨時指令均不生效。");
+        float h = ImGui.GetTextLineHeight();
+        float width = ImGui.GetContentRegionAvail().X;
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextColored(ImGui.GetStyle().Colors[(int)ImGuiCol.CheckMark], "地圖黑名單");
+        if (width > 17*h) ImGui.SameLine(width - 9*h);
         uint current = controller.CurrentTerritory;
         bool listed = settings.Excludes(current);
         ImGui.BeginDisabled(current == 0 || listed);
-        if (ImGui.Button(listed ? "當前地圖已加入" : "新增當前地圖")) AddTerritory(current);
+        bool add;
+        if (glass.Gold)
+        {
+            ImGui.PushStyleColor(ImGuiCol.Button, GlassPanel.Rgb(0x86630f));
+            ImGui.PushStyleColor(ImGuiCol.Border, glass.Accent);
+            ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, 1f);
+        }
+        try { add = ImGui.Button(listed ? "當前地圖已加入" : "+ 新增當前地圖"); }
+        finally
+        {
+            if (glass.Gold) { ImGui.PopStyleVar(); ImGui.PopStyleColor(2); }
+        }
         ImGui.EndDisabled();
+        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+            ImGui.SetTooltip(current == 0 ? "等待角色載入" : TerritoryName(current));
+        if (add) AddTerritory(current);
+        ImGui.SetNextItemWidth(Math.Max(1,Math.Min(width*.55f,width-5*h)));
+        ImGui.InputTextWithHint("##speedZone","地圖 ID",ref territoryInput,10);
         ImGui.SameLine();
-        ImGui.TextUnformatted(current == 0 ? "等待角色載入" : TerritoryName(current));
-
-        ImGui.SetNextItemWidth(145);
-        ImGui.InputText("區域 ID##speedZone", ref territoryInput, 10);
-        ImGui.SameLine();
-        if (ImGui.Button("手動新增"))
+        if (ImGui.Button("新增"))
         {
             uint.TryParse(territoryInput.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out uint id);
             AddTerritory(id);
         }
+        ImGui.TextDisabled("黑名單內保留遊戲原速，臨時指令也不生效。");
         if (notice is not null) ImGui.TextWrapped(notice);
         if (settings.ExcludedTerritories.Count == 0) return;
 
@@ -140,11 +204,14 @@ internal sealed class MovementSpeedUi(
             {
                 ImGui.PushID(unchecked((int)id));
                 bool ctrl = ImGui.GetIO().KeyCtrl;
+                float space = ImGui.GetContentRegionAvail().X;
+                ImGui.PushTextWrapPos(ImGui.GetCursorPosX()+Math.Max(1,space-4*h));
+                ImGui.TextUnformatted((current == id ? "[當前] " : "") + TerritoryName(id));
+                ImGui.PopTextWrapPos();
+                if (space > 6*h) ImGui.SameLine(space-3*h);
                 ImGui.BeginDisabled(!ctrl);
                 if (ImGui.SmallButton("移除") && ctrl) remove = id;
                 ImGui.EndDisabled();
-                ImGui.SameLine();
-                ImGui.TextUnformatted((current == id ? "[當前] " : "") + TerritoryName(id));
                 ImGui.PopID();
             }
         }

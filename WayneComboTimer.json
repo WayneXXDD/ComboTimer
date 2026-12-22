@@ -2,7 +2,7 @@
   "Author": "WayneXXDD",
   "Name": "Nexus HUD",
   "InternalName": "WayneComboTimer",
-  "AssemblyVersion": "2.0.0.0",
+  "AssemblyVersion": "2.1.0.0",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "IsTestingExclusive": false,
@@ -22,5 +22,5 @@
   "DownloadLinkInstall": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
   "DownloadLinkUpdate": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
   "IconUrl": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/main/assets/icon.png",
-  "Changelog": "新增獨立新月島工具、BOCCHI 聯動、進退本與物品管理。自動交付移至 Automation。新增模組預設關閉。"
+  "Changelog": "新增黑金玻璃三欄介面、功能收藏與快速搜尋。主題保留 Obsidian Gold、Frost 和 Classic。沿用原有功能設定。"
 }

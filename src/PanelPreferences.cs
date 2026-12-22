@@ -12,7 +12,27 @@ public sealed class PanelPreferences
     public int BackgroundRgb { get; set; } = -1;
     public int BorderRgb { get; set; } = -1;
 
-    internal int Mode => (uint)Theme < PanelIndex.Palettes.Length ? Theme : PanelIndex.Frost;
+    public long Favorites { get; set; }
+    public int LayoutVersion { get; set; }
+    internal bool Starred(int id) => (Favorites & (1L << id)) != 0;
+    internal void ToggleStar(int id) => Favorites ^= 1L << id;
+    internal int Mode => Theme switch
+    {
+        0 => 0,
+        PanelIndex.Frost when LayoutVersion == 0 && Opacity == 85 && Reflection == 50 &&
+            Gradient == 50 && Rounding == 12 && AccentRgb == -1 && BorderRgb == -1 &&
+            BackgroundRgb == -1 && Motion => PanelIndex.Gold,
+        PanelIndex.Frost => PanelIndex.Frost,
+        _ => PanelIndex.Gold,
+    };
+    internal void Upgrade()
+    {
+        if (LayoutVersion != 0) return;
+        int next = Mode;
+        if (Theme == PanelIndex.Frost && next == PanelIndex.Gold) Opacity = 94;
+        Theme = next;
+        LayoutVersion = 1;
+    }
     internal int Alpha => Math.Clamp(Opacity, 40, 100);
     internal float Shine => Math.Clamp(Reflection, 0, 100) / 100f;
     internal float Tint => Math.Clamp(Gradient, 0, 100) / 50f;
@@ -23,6 +43,7 @@ public sealed class PanelPreferences
 
     internal void Select(int id)
     {
+        LayoutVersion = 1;
         Theme = id;
         if (Mode == 0) return;
         Opacity = PanelIndex.Palettes[Mode].Alpha;
@@ -35,17 +56,20 @@ public sealed class PanelPreferences
 internal static class PanelIndex
 {
     internal const int Frost = 3;
-    internal static readonly (string Name, int Background, int Accent, int Border, int Alpha)[] Palettes =
-    [
-        ("Classic", 0, 0, 0, 100),
-        ("Midnight", 0x0b1726, 0x65d5ff, 0x65d5ff, 91),
-        ("Amethyst", 0x1b152c, 0xc1a0ff, 0xd2b6ff, 82),
-        ("Frost", 0x101926, 0x99dcff, 0xd9c89d, 85),
-        ("Jade", 0x041e1f, 0x63efd1, 0xb3ffea, 75),
-        ("Champagne", 0x191617, 0xffd791, 0xffdcab, 76),
-        ("Rose", 0x291325, 0xffadca, 0xffd5e8, 76)
-    ];
-    internal static readonly int[] MenuOrder = [Frost, 4, 5, 6, 2, 1, 0];
+    internal const int Gold = 7;
+    internal static readonly Dictionary<int,(string Name, int Background, int Accent, int Border, int Alpha)> Palettes = new()
+    {
+        [0] = ("Classic", 0, 0, 0, 100),
+        [Frost] = ("Frost", 0x101926, 0x99dcff, 0xd9c89d, 85),
+        [Gold] = ("Obsidian Gold", 0x101011, 0xffd459, 0xffcf68, 94)
+    };
+    internal static readonly int[] MenuOrder = [Gold, Frost, 0];
+    internal static (float Rail, float List) Widths(float width, float unit)
+    {
+        if (width < 650 * unit) return (0, 0);
+        float rail = width >= 890 * unit ? Math.Clamp(width * .17f, 203 * unit, 300 * unit) : 0;
+        return (rail, Math.Clamp(width * (rail > 0 ? .29f : .39f), 260 * unit, 490 * unit));
+    }
     private static readonly string[] Keywords = [
         "連段 連擊 倒數 技能 圖示", "敵人 敵對列表 血量 百分比", "敵人 敵對列表 減益 狀態", "距離",
         "個人 減益 放大", "幀率 畫格", "延遲 網路", "物件 模型 縮放 大小", "移速 移動速度 加速 黑名單", "",
