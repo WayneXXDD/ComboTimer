@@ -2,12 +2,12 @@
   "Author": "WayneXXDD",
   "Name": "Nexus HUD",
   "InternalName": "WayneComboTimer",
-  "AssemblyVersion": "2.1.1.0",
+  "AssemblyVersion": "2.2.0.0",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "IsTestingExclusive": false,
   "Punchline": "Combat, UI and automation tools with independent switches.",
-  "Description": "Nexus HUD tools grouped into Combat, UI, System, Automation, Inventory, Duty, Occult Crescent, Fate and Secret. Auto FATE supports outdoor areas with the original vnavmesh and an optional RSR, Wrath or BossMod Reborn combat provider. Open /ct for settings.",
+  "Description": "Nexus HUD tools grouped into Combat, UI, System, Automation, Inventory, Fate and Secret. Auto FATE supports outdoor areas with the original vnavmesh and an optional RSR, Wrath or BossMod Reborn combat provider. Open /ct for settings.",
   "RepoUrl": "https://github.com/WayneXXDD/ComboTimer",
   "Tags": [
     "UI",
@@ -22,5 +22,5 @@
   "DownloadLinkInstall": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
   "DownloadLinkUpdate": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
   "IconUrl": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/main/assets/icon.png",
-  "Changelog": "新月島改用五欄圖示職業列表與情報面板圖示，預設隱藏場景活動文字。縮短南北島入口選單等待。Auto Shop Info 改用物品說明及右鍵選單。遊戲內顯示與進島待實測。"
+  "Changelog": "移除新月島六項及相關設定，保留 Inventory 四項及 Fate 自動交付。修正 DR 2.3.3.1 狀態辨識，重複功能暫停時保留設定。"
 }

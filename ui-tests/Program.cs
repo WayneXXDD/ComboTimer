@@ -76,7 +76,7 @@ Check(FeatureCategories.All.SelectMany(c => c.Features).Where(id => id < Feature
 Check(FeatureCategories.All.Single(c => c.Name == "Fate").Features.SequenceEqual(
     new[] { FeatureCategories.AutoFate, FeatureCategories.FateDependencies, FeatureCategories.FateChocobo,
         FeatureCategories.FateGreens, FeatureCategories.FateRefuseTrade, FeatureCategories.FateDutyRecovery,
-        FeatureCategories.FateInstanceSwitch }),
+        FeatureCategories.FateInstanceSwitch, FeatureCategories.FateItemSubmit }),
     "The Fate category must own the automation, dependency page and all six support modules.");
 
 var oldWindow = System.Text.Json.JsonSerializer.Deserialize<Envelope>("{}")!.Panel;
@@ -138,108 +138,48 @@ foreach (int mode in PanelIndex.MenuOrder)
 Check(new PanelPreferences{Opacity = -10, Theme = 8}.Alpha == 40 && new PanelPreferences{Theme = 8}.Mode == PanelIndex.Gold, "Invalid theme bounds");
 var limits = new PanelPreferences{Rounding=30, Gradient=-1, Reflection=200, BackgroundRgb=int.MaxValue, Opacity=130};
 Check(limits.Radius==20 && limits.Tint==0 && limits.Shine==1 && limits.Background==0x101926 && limits.Alpha==100, "Material limits");
-foreach(var (key,zone,content) in new (string,uint,uint)[]{("ocn",1278,1093),("ocs",1278,1018),("bozja",915,735),
-    ("zadnor",915,778),("anemos",628,283),("pagos",628,581),("pyros",628,598),("hydatos",628,639),("island",135,1),("diadem",886,753)})
-{
-    var gate=IndependentRules.Route(key);
-    Check(gate.Zone==zone && gate.Content==content && gate.Point.Length()>0,"Entrance mapping "+key);
-    Check(!IndependentRules.CanEnter(0,false,false,false,gate.Zone),"Reject unknown location");
-}
-Check(IndependentRules.Route("unknown")==default && !IndependentRules.CanEnter(0,false,false,false,0),"Unknown command");
-foreach(var (key,zone) in new (string,uint)[]{("ardorum",1237),("phaenna",1291),("oizys",1310),("auxesia",1319)})
-    Check(IndependentRules.Route(key).Zone==959 && IndependentRules.Route(key).Content==zone,"Cosmic mapping");
-Check(IndependentRules.Hub(886)==418 && IndependentRules.Hub(915)==759 && IndependentRules.Hub(1278)==1185,"Transit hubs");
-foreach(uint area in new uint[]{0,128,759,915,1346,1252})
-    Check(IndependentRules.ExpectedZone(128,759,915,area)==(area is 0 or 128 or 759 or 915),"Unexpected zone cancellation");
-foreach(var (id,index) in new (uint,int)[]{(1237,0),(1291,1),(1310,2),(1319,3),(0,-1),(959,-1)})
-    Check(IndependentRules.Planet(id)==index,"Planet picker order");
-Check(IndependentRules.GateNpc(959,1052581) && !IndependentRules.GateNpc(959,1052593)
-    && !IndependentRules.GateNpc(959,1052592),"Drivingway entrance vs duplicate NPC");
-Check(IndependentRules.GateNpc(1278,1053611) && !IndependentRules.GateNpc(1278,1053797),"Jeffroy entrance");
-Check(IndependentRules.ExactOption(["Info","Travel","Exit"],"Travel")==1,"Localized menu");
-Check(IndependentRules.ExactOption(["Travel","Travel"],"Travel")==-1,"No ambiguous selections");
-Check(IndependentRules.ExactOption(["Travel to another area"],"Travel")==-1,"No partial selections");
-Check(!IndependentRules.Exact("","") && !IndependentRules.Exact("Other","Travel"),"Unknown prompts");
-foreach(long elapsed in new long[]{0,4999,5000,7500})
-foreach(int attempts in new[]{1,2,3})
-foreach(bool selected in new[]{false,true})
-foreach(bool busy in new[]{false,true})
-    Check(IndependentRules.RetryNpc(elapsed,attempts,selected,busy)==
-        (elapsed>=5000 && attempts<3 && !selected && !busy),"Bounded entry interaction");
-const string north="Journey to the Occult Crescent: North Horn.";
-const string tower="Journey to the Occult Crescent: North Horn - The Forked Tower: Magic (Extreme).";
-const string south="Journey to the Occult Crescent: South Horn.";
-foreach(var menu in new[]{new[]{north,tower,south},new[]{tower,south,north},new[]{south,north,tower}})
-{
-    foreach(string label in new[]{north,south})
-        Check(IndependentRules.IslandOption(menu,label,"Yes.","No.",false)==Array.IndexOf(menu,label),"Exact normal island only");
-}
-Check(IndependentRules.IslandOption([tower],north,"Yes.","No.",false)==-1,"Tower alone");
-Check(IndependentRules.IslandOption([north,north],north,"Yes.","No.",false)==-1,"Duplicate island");
-Check(IndependentRules.IslandOption(["Yes.","No."],north,"Yes.","No.",false)==-1,"Unprompted confirmation");
-Check(IndependentRules.IslandOption(["No.","Yes."],north,"Yes.","No.",true)==1,"Reordered confirmation");
-Check(IndependentRules.IslandOption(["Yes.","More"],north,"Yes.","No.",true)==-1,"Unrelated confirmation");
 var bag=new Dictionary<uint,ushort>{{1,5},{2,7}};
 Check(IndependentRules.SelectParts([1,2,0],bag,false).SequenceEqual(new ushort[]{5,7}),"Complete set");
 Check(!IndependentRules.SelectParts([1,3,0],bag,false).Any(),"No incomplete outfit");
 Check(IndependentRules.SelectParts([1,3,0],bag,true).Single()==5,"Partial outfit on request");
 Check(!IndependentRules.NeedsPart(9999,0,0) && !IndependentRules.NeedsPart(0,1,0) && IndependentRules.NeedsPart(9999,1,0) && IndependentRules.NeedsPart(9999,0,1),"Fill eligible slots only");
 Check(IndependentRules.ResolveStores(1,new(){{1,[2,3]},{2,[1,3,4]}},[3,4]).SequenceEqual(new uint[]{3,4}),"Cycles and duplicates");
-foreach(bool legacy in new[]{true,false})
-foreach(bool? ceFlag in new bool?[]{true,false,null})
-foreach(bool? fateFlag in new bool?[]{true,false,null})
+for(int bits=0;bits<1024;bits++)
 {
-    var opt=new IndependentSettings{Dismount=legacy,DismountCe=ceFlag,DismountFate=fateFlag};
-    Check(opt.ArriveCe==(ceFlag??legacy) && opt.ArriveFate==(fateFlag??legacy),"Independent dismount fallback");
+    var enabled=Enumerable.Range(32,10).Where(id=>(bits & (1<<(id-32)))!=0).ToHashSet();
+    var cfg=new IndependentSettings{Enabled=new(enabled),Discard=[7,8],FillSets=true,IncludePartialSets=true};
+    var prefs=new PanelPreferences{Favorites=((long)bits<<32)|0x80000001L};
+    cfg.Migrate(prefs);
+    cfg.Migrate(prefs);
+    Check(cfg.Enabled.SetEquals(enabled.Where(id=>id is >=33 and <=36)),"Only inventory retained");
+    Check(prefs.Favorites==(((long)(bits & 30)<<32)|0x80000001L),"Unrelated favorites preserved");
+    Check(cfg.Discard.SequenceEqual(new uint[]{7,8}) && cfg.FillSets && cfg.IncludePartialSets,"Preserve inventory settings");
 }
-if(args.Length==1)
+if(args.Length==2)
 {
-    var importedProfile=IslandProfile.Read(args[0]);
-    Check(importedProfile.Options.Order.Count==24 && importedProfile.Options.Discard.Count==170 && importedProfile.Quality,"Local profile");
-    Check(importedProfile.Options.Range==5 && importedProfile.Options.OpenChest && importedProfile.Options.FaceRage && importedProfile.Options.ShowInfoButtons && importedProfile.Options.ReplaceRage,"Local settings");
-    Check(importedProfile.Options.Enabled.Count==0,"No side effects on preview");
+    using var snap=JsonDocument.Parse(File.ReadAllBytes(args[1]));
+    var section=snap.RootElement.GetProperty("Independent");
+    var panel=snap.RootElement.GetProperty("Panel").Deserialize<PanelPreferences>() ?? throw new InvalidDataException();
+    var opts=new JsonSerializerOptions{IncludeFields=true};
+    var migrated=section.Deserialize<IndependentSettings>(opts) ?? throw new InvalidDataException();
+    migrated.Migrate(panel);
+    var serialized=JsonSerializer.SerializeToElement(migrated,opts);
+    Check(serialized.EnumerateObject().Select(e=>e.Name).Order().SequenceEqual(new[]{"Discard","Enabled","FillSets","IncludePartialSets"}),"No island fields after save");
+    Check(migrated.Discard.SequenceEqual(section.GetProperty("Discard").EnumerateArray().Select(x=>x.GetUInt32())) &&
+        migrated.Enabled.SetEquals(section.GetProperty("Enabled").EnumerateArray().Select(x=>x.GetInt32()).Where(i=>i is >=33 and <=36)) &&
+        migrated.FillSets==section.GetProperty("FillSets").GetBoolean() &&
+        migrated.IncludePartialSets==section.GetProperty("IncludePartialSets").GetBoolean(),"Installed inventory settings preserved");
 }
-foreach(uint zone in new uint[]{0,1252,1346,1278})
-foreach(var on in new[]{true,false})
-foreach(int who in new[]{0,1,2})
-foreach(uint kind in new uint[]{1,2})
-foreach(uint id in new uint[]{41592,41593,3549})
-    Check(IndependentRules.IsRage(zone,on,who,1,kind,id)==((zone==1252 || zone==1346) && on && who==1 && kind==1 && id==41593),"Rage scope");
-Check(IndependentRules.ConfirmGate("Enter The Diadem?", "the diadem") && !IndependentRules.ConfirmGate("Discard item?", "The Diadem") &&
-    !IndependentRules.ConfirmGate("Enter?", ""), "Do not confirm unrelated prompts");
-var active = new HashSet<int>{33,34,35,36};
-Check(!IndependentRules.SetGroup(active,true,i=>i==39) && active.Count==4,"Conflict must block the entire group");
-Check(IndependentRules.SetGroup(active,true,i=>false) && active.SetEquals(Enumerable.Range(32,10)),"Enable all six");
-Check(IndependentRules.SetGroup(active,false,i=>true) && active.SetEquals(new[]{33,34,35,36}),"Disable must preserve inventory");
-for(int i=0;i<8;i++)
-foreach(uint z in new uint[]{1252,1346,1278,0})
-    Check(IndependentRules.ShowEvents((i&1)!=0,(i&2)!=0,z)==((i&3)==1 && z is 1252 or 1346),"No unsolicited event labels");
-for(int count=1;count<=24;count++)
+if(args.Length is 1 or 2)
 {
-    var cells=new HashSet<(int,int)>();
-    for(int i=0;i<count;i++)
-    {
-        var (col,row,n)=IndependentRules.Grid(i,count);
-        Check(col>=0 && col<n && n<=5 && row<=4 && cells.Add((row,col)),"Five column job grid");
-        Check(250-Math.Abs((col-(n-1)*.5)*84)>40,"Job name and icon fit");
-    }
+    var profile=InventoryProfile.Read(args[0]);
+    Check(profile.Items.Count==170 && profile.Quality,"Local profile without island data");
 }
-foreach(uint hub in new uint[]{0,1278,1252,1346,959})
-foreach(uint content in new uint[]{0,1018,1093,1346,1252,1237})
-for(int mask=0;mask<4;mask++)
-    Check(IndependentRules.IslandMenu(hub,content,(mask&1)!=0,(mask&2)!=0)==
-        (hub==1278 && (content==1018 || content==1093) && mask==1),"Only active island menu");
-Check(IndependentRules.WithinEventRange(default,new(300,0,0)) &&
-    !IndependentRules.WithinEventRange(default,new(300,0,1)) &&
-    !IndependentRules.WithinEventRange(default,new(float.NaN,0,0)),"Event radius");
 byte[] rawNote=[2,16,1,3,65];
 var nativeNote=ShopNote.Append(rawNote,"商店",false);
 Check(nativeNote.AsSpan().StartsWith(rawNote) && nativeNote[5]==10 && rawNote.Length==5,"Native item description preserved");
 Check(ShopNote.Append(nativeNote,"商店",false).Length==0 && ShopNote.Append(rawNote,"",false).Length==0,"No duplicate tooltip");
 Check(ShopNote.Append(rawNote,"商店",true).SequenceEqual(System.Text.Encoding.UTF8.GetBytes("商店")),"Do not show prior item");
-Check(IndependentRules.Island(1346) && IndependentRules.Island(1252) && !IndependentRules.Island(1278),"Zone guard");
-for(int i=0;i<16;i++) Check(IndependentRules.CanEnter((i&1)==0?1278u:1252u,(i&2)!=0,(i&4)!=0,(i&8)!=0)==(i==0),"Only enter from village when idle");
-Check(IndependentRules.Match(["South Horn","North Horn"],"north horn")==1 && IndependentRules.Match(["South Horn","North Horn"],"Horn")==-1 && IndependentRules.Match(["Other"],"North")==-1,"No ambiguous entry");
 Check(IndependentRules.CanDiscard(99,true,false,[99u]) && !IndependentRules.CanDiscard(99,false,false,[99u]) &&
     !IndependentRules.CanDiscard(99,true,true,[99u]) && !IndependentRules.CanDiscard(100,true,false,[99u]),"Discard exclusions");
 Check(new IndependentSettings().Enabled.Count==0 && new IndependentSettings().Discard.Count==0,"Safe upgrade");

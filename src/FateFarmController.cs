@@ -40,6 +40,7 @@ internal sealed unsafe class FateFarmController(
     private long zoneEnteredAt;
     private long teleportDeadline;
     private long lastDependencyCheck;
+    private bool blockedByDr;
     private long lastProgress;
     private long noTargetSince;
     private long fateMissingSince;
@@ -217,8 +218,15 @@ internal sealed unsafe class FateFarmController(
                 lastDependencyCheck = now;
                 string? problem = DependencyProblem();
                 dependencyPresent = problem is null;
-                if (problem != null) { Stop(problem); return; }
+                if (problem != null)
+                {
+                    if(!blockedByDr) { Stop(problem); return; }
+                    ReleaseActions();
+                    ResetFate();
+                    Status=problem;
+                }
             }
+            if (blockedByDr) return;
             if (!dependencyPresent || !navigation.Ready())
             {
                 ReleaseActions();
@@ -564,14 +572,17 @@ internal sealed unsafe class FateFarmController(
 
     private string? DependencyProblem()
     {
+        blockedByDr=false;
         if (!HasPlugin("vnavmesh")) return "缺少或未啟用原版 vnavmesh";
-        if (pi.InstalledPlugins.Any(p => p.IsLoaded && DrModuleRules.IsSource(p.InternalName)))
+        int sources=pi.InstalledPlugins.Count(p=>p.IsLoaded && DrModuleRules.IsSource(p.InternalName));
+        blockedByDr=sources>1;
+        if(sources>1) return "DR 和 FDR 同時載入，請只保留一個";
+        if(sources==1)
         {
-            try
-            {
-                if (DrLookup.Query("AutoFate", key => drModule.InvokeFunc(key)) == true) return "請先停用 DR / FDR 內的 Auto FATE 模組";
-            }
-            catch (IpcError) { /* Some builds do not publish this optional check. */ }
+            var active=DrLookup.Query("AutoFate",key=>drModule.InvokeFunc(key));
+            blockedByDr=active!=false;
+            if(active==true)return "請先停用 DR / FDR 內的 Auto FATE 模組";
+            if(active==null)return "DR / FDR 未回報 Auto FATE 狀態，請稍後重試";
         }
         if (combatProvider == FateCombatProvider.RotationSolver && !HasPlugin("RotationSolver"))
             return "缺少或未啟用 Rotation Solver Reborn";

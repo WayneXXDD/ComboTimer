@@ -35,6 +35,7 @@ internal sealed unsafe class FateItemSubmit(
     private bool confirming;
     private bool submitted;
     private bool sourceConflict;
+    private bool sourceUnknown;
     private bool pausedByUser;
     private bool newForm;
     private HashSet<string>? hqPrompts;
@@ -81,7 +82,7 @@ internal sealed unsafe class FateItemSubmit(
             if (sourceConflict)
             {
                 Reset();
-                Status = "DR / FDR 已啟用同名模組";
+                Status = sourceUnknown ? "無法確認 DR / FDR 自動交付狀態，將自動重試" : "DR / FDR 已啟用同名模組";
                 return;
             }
             if (keys[VirtualKey.SHIFT])
@@ -237,9 +238,10 @@ internal sealed unsafe class FateItemSubmit(
 
     private bool IsDrActive()
     {
-        if (!pi.InstalledPlugins.Any(p => p.IsLoaded && DrModuleRules.IsSource(p.InternalName))) return false;
-        try { return DrLookup.Query("AutoRequestItemSubmit", key => drModule.InvokeFunc(key)) == true; }
-        catch (IpcError) { return false; }
+        int count=pi.InstalledPlugins.Count(p=>p.IsLoaded && DrModuleRules.IsSource(p.InternalName));
+        bool? active=count==0 ? false : count==1 ? DrLookup.Cached("AutoRequestItemSubmit",key=>drModule.InvokeFunc(key)) : null;
+        sourceUnknown=active is null;
+        return active!=false;
     }
 
     private static void OpenSlot(AgentNpcTrade* agent, int slot)

@@ -69,13 +69,13 @@ internal sealed unsafe class CameraZoomController : IDisposable
         var drState=DrModuleRules.Resolve(count,drEnabled,success);
         bool active=cameraPlugin is not null || drState==DrModuleState.Active;
         BlockReason=cameraPlugin is not null ? cameraPlugin+" 已啟用，Nexus 鏡頭功能已自動關閉。" :
-            drState==DrModuleState.Active ? "DR / FDR 的自訂義視距已啟用，Nexus 鏡頭功能已自動關閉。" :
+            drState==DrModuleState.Active ? "DR / FDR 的自訂義視距已啟用，Nexus 鏡頭功能已暫停。" :
             drState is DrModuleState.Unknown or DrModuleState.Ambiguous ? "無法確認 DR / FDR 視距模組狀態，Nexus 暫停鏡頭功能。" : null;
         if (BlockReason is not null)
         {
             // Another camera owner may already have applied its values. Hand off without undoing it.
             if (active) Forget(); else Restore();
-            if (active && settings.Enabled) { settings.Enabled=false; changed(); }
+            if (cameraPlugin is not null && settings.Enabled) { settings.Enabled=false; changed(); }
         }
     }
     private bool TryCamera(out Camera* camera,out CameraZoomIdentity identity,out CameraZoomState state,out bool normal)

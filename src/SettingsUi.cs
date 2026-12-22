@@ -155,7 +155,7 @@ internal sealed partial class SettingsUi : IDisposable
                 case >= 12 and <= 16: routines.Draw(selected - 12); break;
                 case >= 17 and <= 22: secret.Draw(selected - 17); break;
                 case 23: cameraZoom.Draw(); break;
-                case >= 32: Tools.Draw(selected); break;
+                case >= 33: Tools.Draw(selected); break;
                 case FeatureCategories.AutoFate: fateFarm.Draw(); break;
                 case FeatureCategories.FateDependencies: fateFarm.DrawDependencies(); break;
                 case >= FeatureCategories.FateGreens and <= FeatureCategories.FateItemSubmit: fateSupport.Draw(selected); break;
@@ -181,7 +181,7 @@ internal sealed partial class SettingsUi : IDisposable
     {
         string english = feature switch
         {
-            >= 32 => NexusTools.Names[feature - 32],
+            >= 33 => NexusTools.Names[feature - 33],
             7 => "Object Scale", 8 => "Movement Speed",
             10 => "Larger Dye Preview", 11 => "Larger IME", 23 => "Camera Zoom",
             FeatureCategories.AutoFate => "Auto FATE（自動完成 FATE）",
@@ -195,7 +195,7 @@ internal sealed partial class SettingsUi : IDisposable
     }
 
     private bool EnabledForList(int feature) => feature != FeatureCategories.FateDependencies &&
-        (feature >= 32 ? Tools.Enabled(feature) : FeatureCategories.IsFateSupport(feature) ? fateSupport.Enabled(feature) : feature == FeatureCategories.AutoFate ? fateFarm.Enabled : feature == 23 ? cameraZoom.Enabled : feature < Names.Length ? c.Modules[feature]
+        (feature >= 33 ? Tools.Enabled(feature) : FeatureCategories.IsFateSupport(feature) ? fateSupport.Enabled(feature) : feature == FeatureCategories.AutoFate ? fateFarm.Enabled : feature == 23 ? cameraZoom.Enabled : feature < Names.Length ? c.Modules[feature]
                 : feature == 7 ? objectScale.Enabled : feature == 8 ? movementSpeed.Enabled
                 : feature < 12 ? uiEnhancements.Enabled(feature - 10)
                 : feature < 17 ? routines.Enabled(feature - 12) : secret.Enabled(feature - 17));
@@ -208,7 +208,7 @@ internal sealed partial class SettingsUi : IDisposable
         try
         {
             bool support = FeatureCategories.IsFateSupport(feature);
-            string? conflict = feature >= 32 ? Tools.Block(feature) : feature == FeatureCategories.AutoFate || support ? null : feature == 23 ? cameraZoom.BlockReason : feature < Names.Length ? conflictReason(feature)
+            string? conflict = feature >= 33 ? Tools.Block(feature) : feature == FeatureCategories.AutoFate || support ? null : feature == 23 ? cameraZoom.BlockReason : feature < Names.Length ? conflictReason(feature)
                 : feature == 7 ? (objectScale.Blocked ? "DR 的 Object Scale 已啟用或狀態無法確認。" : null)
                 : feature == 8 ? movementSpeed.BlockReason
                 : feature < 12 ? uiEnhancements.BlockReason(feature - 10)
@@ -226,7 +226,7 @@ internal sealed partial class SettingsUi : IDisposable
             finally { ImGui.EndDisabled(); }
             if (toggled)
             {
-                if (feature >= 32) Tools.Set(feature, enabled);
+                if (feature >= 33) Tools.Set(feature, enabled);
                 else if (support) fateSupport.SetEnabled(feature, enabled);
                 else if (feature == FeatureCategories.AutoFate) fateFarm.SetEnabled(enabled);
                 else if (feature == 23) cameraZoom.SetEnabled(enabled);

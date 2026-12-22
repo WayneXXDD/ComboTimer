@@ -4,7 +4,7 @@ internal sealed record FeatureCategory(string Name, IReadOnlyList<int> Features)
 
 internal static class FeatureCategories
 {
-    internal const int Last = 41;
+    internal const int Last = 36;
     internal const int AutoFate = 24;
     internal const int FateDependencies = 25;
     internal const int FateGreens = 26;
@@ -20,11 +20,9 @@ internal static class FeatureCategories
         new("Combat", [0, 7, 8]),
         new("UI", [1, 2, 4, 3, 10, 11, 15, 16, 23]),
         new("System", [5, 6]),
-        new("Automation", [12, 13, 14, 32, FateItemSubmit]),
+        new("Automation", [12, 13, 14]),
         new("Inventory", [33,34,35,36]),
-        new("Duty", [37,38]),
-        new("Occult Crescent", [39,40,41]),
-        new("Fate", [AutoFate, FateDependencies, FateChocobo, FateGreens, FateRefuseTrade, FateDutyRecovery, FateInstanceSwitch]),
+        new("Fate", [AutoFate, FateDependencies, FateChocobo, FateGreens, FateRefuseTrade, FateDutyRecovery, FateInstanceSwitch, FateItemSubmit]),
         new("Secret", [17, 18, 19, 20, 22, 21]),
     ];
 }

@@ -11,7 +11,7 @@ internal static class DrModuleRules
             : active.Value ? DrModuleState.Active : DrModuleState.Clear;
 }
 
-// Only the verified DR build uses this translation. Never read DR settings for FDR.
+// Only original DR uses the ID mapping and its own settings file.
 internal static class DrLookup
 {
     private static readonly Dictionary<string,string> Ids = new(StringComparer.Ordinal)
@@ -27,22 +27,25 @@ internal static class DrLookup
         ["AutoTalkSkip"]="m_3bfdc4dd",
         ["AutoCutsceneSkip"]="m_166f835b",
         ["AutoFate"]="m_c0777b49",
-        ["AutoCommenceDuty"]="m_6f178894",
         ["AutoShowItemNPCShopInfo"]="m_6c25d248",
         ["AutoDiscard"]="m_86514dc6",
         ["AutoMoveGearsNotInSet"]="m_ab01828d",
         ["AutoGlamourDresser"]="m_b5d7022d",
-        ["LeaveDutyCommand"]="m_9847479d",
-        ["FieldEntryCommand"]="m_23f455a4",
-        ["OccultCrescentHelper"]="m_2776b38a",
-        ["BetterMKDSupportJobList"]="m_a3f904ad",
-        ["PhantomJobSwitchCommand"]="m_eb1d2b28",
         ["AutoRequestItemSubmit"]="m_e7abd129"
     };
 
     private static string? file;
     private static DateTime stamp;
     private static long checkedAt;
+    private static readonly Dictionary<string,(long time,bool? value)> recent = new(StringComparer.Ordinal);
+    internal static bool? Cached(string name, Func<string,bool?> query)
+    {
+        long now=Environment.TickCount64;
+        if(recent.TryGetValue(name,out var previous) && now-previous.time<200) return previous.value;
+        var state=Query(name,query);
+        recent[name]=(now,state);
+        return state;
+    }
     private static readonly Dictionary<string,bool> flags = new(StringComparer.Ordinal);
     internal static bool Current { get; private set; }
     internal static void Configure(bool verified, string? path)
@@ -51,6 +54,7 @@ internal static class DrLookup
         file = verified ? path : null;
         stamp = default;
         checkedAt = 0;
+        recent.Clear();
         flags.Clear();
     }
 
@@ -62,10 +66,10 @@ internal static class DrLookup
 
     internal static bool? Query(string name, Func<string,bool?> query)
     {
-        if (!Current || !Ids.TryGetValue(name, out var id)) return query(name);
-        var result = Read(query, name);
-        if (result.HasValue) return result;
-        if (id != name && Read(query, id) is bool live) return live;
+        if (!Current || !Ids.TryGetValue(name, out var id)) return Read(query,name);
+        // Newer releases may still accept obsolete names. The module ID takes precedence.
+        if (Read(query,id) is bool live) return live;
+        if (id!=name && Read(query,name) is bool legacy) return legacy;
         return FromFile(id, Environment.TickCount64);
     }
 

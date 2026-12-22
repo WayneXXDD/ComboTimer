@@ -101,7 +101,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
         fateSupport = new(config.FateFarm.Support, fateGame, client, data, objects, targets, conditions, gameGui, party, interop, scanner, log, chat);
         itemSubmit = new(config.FateFarm.Support, gameGui, data, client, conditions, keys, pi, log);
         fateFarm = new(pi, fateGame, objects, client, conditions, targets, commands, log, config.FateFarm, fateSupport, itemSubmit);
-        tools = new(config.Independent ??= new(), pi, objects, client, gameGui, commands, chat, data, conditions, targets, fates, MarkChanged, drDirectory, log, framework, keys, fateSupport, config.FateFarm.Support, interop, scanner, textures, contextMenus);
+        tools = new(config.Independent ??= new(), pi, objects, client, gameGui, commands, chat, data, conditions, MarkChanged, drDirectory, log, framework, fateSupport, config.FateFarm.Support, contextMenus);
         tools.Start();
         settings = new(pi, config, log, ConflictReason, MarkChanged, ModuleStatus,
             new ObjectScaleUi(config.ObjectScale, objectScale, MarkChanged, drDirectory),
@@ -117,7 +117,6 @@ public sealed unsafe class Plugin : IDalamudPlugin
         statistics = new(dtr, pi, settings.Open, MarkChanged);
         CheckSources();
         lifecycle.RegisterListener(AddonEvent.PreDraw, Hosts, OnDrawHud);
-        lifecycle.RegisterListener(AddonEvent.PreDraw, new string[]{"SelectString","Talk"}, tools.BeforeEntryDraw);
         lifecycle.RegisterListener(AddonEvent.PreRequestedUpdate, "ItemDetail", tools.BeforeShop);
         lifecycle.RegisterListener(AddonEvent.PostRequestedUpdate, "ItemDetail", tools.AfterShop);
         lifecycle.RegisterListener(AddonEvent.PreFinalize, Hosts, OnFinalizeHud);
@@ -245,7 +244,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
         {
             if (!plugin.IsLoaded || !DrModuleRules.IsSource(plugin.InternalName)) continue;
             count++;
-            verified = plugin.InternalName == "DailyRoutines" && plugin.Version?.ToString() == "2.3.2.0";
+            verified = plugin.InternalName == "DailyRoutines";
         }
         verified &= count == 1;
         if (verified != DrLookup.Current || sourceCheckRequested)
@@ -257,7 +256,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
     {
         if (sourceCheckRequested || Stopwatch.GetElapsedTime(lastSourceCheck).TotalSeconds >= 1)
         {
-            try { ConfigureDrLookup(); }
+            try { ConfigureDrLookup(); if(sourceCheckRequested)tools.RefreshSource(); }
             catch (Exception e) { DrLookup.Configure(false, null); Report(e); }
         }
         try { movementSpeed.Update(); }
@@ -277,8 +276,6 @@ public sealed unsafe class Plugin : IDalamudPlugin
         try
         {
             objectScale.Update(config.ObjectScale);
-            if (objectScale.ConfirmedConflict && config.ObjectScale.Enabled)
-            { config.ObjectScale.Enabled = false; MarkChanged(); }
         }
         catch (Exception error) { Report(error); }
         try
@@ -498,7 +495,6 @@ public sealed unsafe class Plugin : IDalamudPlugin
         framework.Update -= OnFramework;
         pi.ActivePluginsChanged -= OnActivePluginsChanged;
         lifecycle.UnregisterListener(AddonEvent.PreDraw, OnDrawHud);
-        lifecycle.UnregisterListener(AddonEvent.PreDraw, tools.BeforeEntryDraw);
         lifecycle.UnregisterListener(AddonEvent.PreRequestedUpdate, tools.BeforeShop);
         lifecycle.UnregisterListener(AddonEvent.PostRequestedUpdate, tools.AfterShop);
         lifecycle.UnregisterListener(AddonEvent.PreFinalize, OnFinalizeHud);

@@ -60,7 +60,7 @@ internal sealed unsafe class RoutineToolsController : IDisposable
     internal bool Enabled(int feature) => settings.Enabled(feature);
     internal string? BlockReason(int feature) => source[feature] switch
     {
-        DrModuleState.Active => "DR / FDR 的同名模組已啟用，Nexus 對應功能已自動關閉。",
+        DrModuleState.Active => "DR / FDR 的同名模組已啟用，Nexus 對應功能已暫停。",
         DrModuleState.Unknown => "無法確認 DR / FDR 的同名模組狀態，暫停此功能。",
         DrModuleState.Ambiguous => "同時載入多個 DR / FDR，無法確認同名模組狀態。",
         _ => null,
@@ -127,8 +127,6 @@ internal sealed unsafe class RoutineToolsController : IDisposable
             bool? active=null; bool success=false;
             if(loaded==1) try { active=DrLookup.Query(RoutineRules.SourceModules[i], query); success=true; } catch { }
             source[i]=DrModuleRules.Resolve(loaded,active,success);
-            if(source[i]==DrModuleState.Active && settings.Enabled(i))
-            { settings.SetEnabled(i,false); changed(); }
         }
         sourceRequested=false;
     }

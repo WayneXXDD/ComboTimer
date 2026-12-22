@@ -85,8 +85,8 @@ internal sealed class MovementSpeedController : IDisposable
     };
     internal string? BlockReason => source switch
     {
-        MovementSpeedSource.Active => "DR / FDR 的 Movement Speed 已啟用，Nexus 對應功能已自動關閉。",
-        MovementSpeedSource.Unknown => "無法確認 DR / FDR 的移速模組狀態，Nexus 移速暫停。請先確認來源模組已關閉。",
+        MovementSpeedSource.Active => "DR / FDR 的 Movement Speed 已啟用，Nexus 對應功能已暫停。",
+        MovementSpeedSource.Unknown => "無法確認 DR / FDR 的移速模組狀態，Nexus 移速暫停。請先確認來源模組已暫停。",
         MovementSpeedSource.Ambiguous => "同時載入多個 DR / FDR，無法分辨共用的移速狀態，Nexus 移速暫停。",
         _ => null,
     };
@@ -180,13 +180,6 @@ internal sealed class MovementSpeedController : IDisposable
     {
         if (session.ConsumeZone(settings)) territoryFeedback = !session.NeedsZone;
         RefreshSources();
-        if (source == MovementSpeedSource.Active && settings.Enabled)
-        {
-            settings.Enabled = false;
-            session.Clear();
-            changed();
-            log.Warning("Movement Speed disabled because the DR/FDR source module is enabled.");
-        }
         bool loggedIn = client.IsLoggedIn;
         bool ready = loggedIn && objects.LocalPlayer is not null &&
             !conditions[ConditionFlag.BetweenAreas] && !conditions[ConditionFlag.BetweenAreas51];
@@ -223,7 +216,7 @@ internal sealed class MovementSpeedController : IDisposable
         {
             MovementSpeedState.Faulted => "掛鉤異常，已暫停",
             MovementSpeedState.Conflict => "來源衝突或狀態未確認，已暫停",
-            MovementSpeedState.Disabled when source == MovementSpeedSource.Active => "DR / FDR 已啟用，已關閉",
+            MovementSpeedState.Disabled when source == MovementSpeedSource.Active => "DR / FDR 已啟用，已暫停",
             MovementSpeedState.Disabled => "已關閉",
             _ when excluded => Mode,
             _ => transitioned ? "切換區域，恢復自動" : Mode,

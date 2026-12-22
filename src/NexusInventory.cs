@@ -164,7 +164,7 @@ internal sealed unsafe partial class NexusTools
         try
         {
             if(drDirectory==null) throw new IOException();
-            imported=IslandProfile.DiscardList(drDirectory).ToArray();
+            imported=InventoryProfile.DiscardList(drDirectory).ToArray();
             inventoryMessage=$"待匯入 {imported.Length} 項。只合併名單。";
         }
         catch(Exception){inventoryMessage="找不到相容的丟棄清單。";}

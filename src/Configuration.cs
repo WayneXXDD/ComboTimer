@@ -47,9 +47,12 @@ public sealed class Configuration : IPluginConfiguration
     {
         if (pi.GetPluginConfig() is Configuration existing)
         {
-            var upgrading = existing.Version < 4;
+            var upgrading = existing.Version < 5;
+            existing.Panel ??= new();
+            existing.Independent ??= new();
+            existing.Independent.Migrate(existing.Panel);
             existing.Normalize();
-            if (upgrading) { existing.Version = 4; pi.SavePluginConfig(existing); }
+            if (upgrading) { existing.Version = 5; pi.SavePluginConfig(existing); }
             if (!existing.IntegrationImported)
                 existing.ImportOriginalSettings(pi, log);
             return existing;
@@ -201,7 +204,7 @@ public sealed class Configuration : IPluginConfiguration
             Ping = settings;
         });
         Normalize();
-        Version = 4;
+        Version = 5;
         IntegrationImported = true;
         pi.SavePluginConfig(this);
         return messages;

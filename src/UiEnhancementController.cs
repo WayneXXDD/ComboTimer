@@ -42,7 +42,7 @@ internal sealed unsafe class UiEnhancementController : IDisposable
     internal bool Enabled(int feature) => feature == 0 ? dye.Enabled : ime.Enabled;
     internal string? BlockReason(int feature) => source[feature] switch
     {
-        DrModuleState.Active => "DR / FDR 的同名模組已啟用，Nexus 對應功能已自動關閉。",
+        DrModuleState.Active => "DR / FDR 的同名模組已啟用，Nexus 對應功能已暫停。",
         DrModuleState.Unknown => "無法確認 DR / FDR 的同名模組狀態，Nexus 暫停此功能。",
         DrModuleState.Ambiguous => "同時載入多個 DR / FDR，Nexus 暫停此功能以避免衝突。",
         _ => null,
@@ -75,11 +75,6 @@ internal sealed unsafe class UiEnhancementController : IDisposable
             bool? active = null; bool success = false;
             if (count == 1) try { active = DrLookup.Query(SourceModules[i], query); success = true; } catch { }
             source[i] = DrModuleRules.Resolve(count, active, success);
-            if (source[i] == DrModuleState.Active && Enabled(i))
-            {
-                if (i == 0) dye.Enabled = false; else ime.Enabled = false;
-                changed();
-            }
         }
     }
 

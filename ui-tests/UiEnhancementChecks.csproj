@@ -5,7 +5,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../src/IslandProfile.cs" Link="IslandProfile.cs" />
+    <Compile Include="../src/InventoryProfile.cs" Link="InventoryProfile.cs" />
     <Compile Include="../src/IndependentSettings.cs" Link="IndependentSettings.cs" />
     <Compile Include="../src/UiEnhancementRules.cs" Link="UiEnhancementRules.cs" />
     <Compile Include="../src/FeatureCategories.cs" Link="FeatureCategories.cs" />

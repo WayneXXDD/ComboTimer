@@ -160,7 +160,7 @@ internal sealed unsafe partial class NexusTools
                     new MenuItem{Name="地圖",OnClicked=_=>{if(!disposed && Live(33)) gui.OpenMapWithMapLink(pin.zone,pin.map,pin.pos);}},
                     new MenuItem{Name="傳送至所在地區 (消耗傳送費)",OnClicked=_=>{
                         if(disposed || !Live(33)) return;
-                        if(destination!=0 || !Travel(pin.zone)) chat.PrintError("[Nexus HUD] 目前無法傳送至該區域。");
+                        if(!Travel(pin.zone)) chat.PrintError("[Nexus HUD] 目前無法傳送至該區域。");
                     }}
                 })});
             }

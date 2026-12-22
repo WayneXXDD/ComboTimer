@@ -50,7 +50,6 @@ internal sealed unsafe class ObjectScaleController(
     private volatile bool active;
     private string? conflictText, failureText;
     internal bool Blocked => conflict;
-    internal bool ConfirmedConflict { get; private set; }
     internal string? Status => conflictText ?? failureText;
     internal int ActiveCount => entries.Count;
 
@@ -99,18 +98,19 @@ internal sealed unsafe class ObjectScaleController(
         if (lastConflict == 0 || Stopwatch.GetElapsedTime(lastConflict).TotalMilliseconds >= 500)
         {
             lastConflict = Stopwatch.GetTimestamp();
-            conflictText = null; conflict = false; ConfirmedConflict = false;
-            if (pi.InstalledPlugins.Any(p => p.IsLoaded && p.InternalName == "DailyRoutines"))
+            conflictText = null; conflict = false;
+            int providers=pi.InstalledPlugins.Count(p => p.IsLoaded && DrModuleRules.IsSource(p.InternalName));
+            if(providers>1) {conflict=true;conflictText="DR 和 FDR 同時載入，暫停物件縮放。";}
+            else if(providers==1)
             {
                 try
                 {
                     var ipc = pi.GetIpcSubscriber<string, bool?>("DailyRoutines.IsModuleEnabled");
                     bool? newer = DrLookup.Query("CustomizeGameObjectScale", key => ipc.InvokeFunc(key));
                     bool? older = DrLookup.Current ? null : ipc.InvokeFunc("CustomizeGameObject");
-                    ConfirmedConflict = newer == true || older == true;
                     conflict = newer == true || older == true || (newer is null && older is null);
                     if (conflict) conflictText = newer == true || older == true
-                        ? "DR 的對象縮放已啟用，Object Scale 已自動關閉。停用 DR 的縮放模組後，可重新勾選；其他 DR 功能不受影響。"
+                        ? "DR / FDR 的物件縮放已啟用，Nexus 暫停縮放，衝突解除後會恢復。"
                         : "目前無法確認 DR 縮放模組的開關，Object Scale 暫不啟用。";
                 }
                 catch

@@ -14,13 +14,13 @@ internal sealed partial class SettingsUi
         "染色預覽放大","輸入法放大","自動修理","自動跳過對話","自動跳過動畫","招募單頁數量","移除黑屏",
         "移除詠唱減速","釣魚動畫","即刻衝刺","即刻返回","無視碰撞","即刻傳送","鏡頭視距",
         "自動完成 FATE","前置插件","自動續餵野菜","自動拒絕交易","進入並退出副本","快速切換分流","自動召喚戰鬥陸行鳥","自動交付",
-        "自動確認出發","物品商店資訊","自動丟棄物品","取出未用裝備","管理投影台","退出副本","特殊場景進入","新月島助手","輔助職業列表","切換輔助職業"
+        "","物品商店資訊","自動丟棄物品","取出未用裝備","管理投影台"
     ];
-    private static readonly string[] Categories = ["\uf0e7","\uf2d0","\uf108","\uf021","\uf466","\uf0c0","\uf186","\uf05b","\uf023"];
+    private static readonly string[] Categories = ["\uf0e7","\uf2d0","\uf108","\uf021","\uf466","\uf05b","\uf023"];
     private static readonly string[] Glyphs = [
         "\uf0e7","\uf004","\uf071","\uf545","\uf140","\uf108","\uf012","\uf1b2","\uf70c","",
         "\uf1fc","\uf11c","\uf0ad","\uf075","\uf008","\uf0c0","\uf06e","\uf0d0","\uf578","\uf70c","\uf015","\uf52b","\uf124","\uf030",
-        "\uf05b","\uf0c1","\uf06c","\uf05e","\uf52b","\uf362","\uf1b0","\uf4c4","\uf00c","\uf07a","\uf1f8","\uf466","\uf553","\uf2f5","\uf52b","\uf186","\uf03a","\uf362"
+        "\uf05b","\uf0c1","\uf06c","\uf05e","\uf52b","\uf362","\uf1b0","\uf4c4","","\uf07a","\uf1f8","\uf466","\uf553"
     ];
 
     private static void Icon(string glyph, Vector2 center, uint ink)
