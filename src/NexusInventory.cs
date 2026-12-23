@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Conditions;
 using FFXIVClientStructs.FFXIV.Client.Game;
@@ -15,12 +14,12 @@ internal sealed unsafe partial class NexusTools
         InventoryType.ArmoryEar,InventoryType.ArmoryNeck,InventoryType.ArmoryWrist,InventoryType.ArmoryRings];
     private readonly record struct Slot(InventoryType Bag,ushort Index,uint Item,int Count,int Flags);
     private readonly Queue<Slot> plan=new();
+    private static readonly string[] DresserFilters = ["重複物品", "可放入收藏櫃", "重複外觀", "可轉換套裝"];
     private int batch,addId,filter;
     private bool running;
     private long due,lastInventoryPage;
     private ulong owner;
     private Slot? pending;
-    private uint[]? imported;
     private string inventoryMessage="";
     private void ClearBatch()
     {
@@ -158,17 +157,6 @@ internal sealed unsafe partial class NexusTools
         if(batch==34) return inv->DiscardItem(slot.Bag,slot.Index)==0;
         return batch==35 && Empty() is {} free && inv->MoveItemSlot(slot.Bag,slot.Index,free.Bag,free.Index,true)==0;
     }
-    private void ImportList()
-    {
-        imported=null;
-        try
-        {
-            if(drDirectory==null) throw new IOException();
-            imported=InventoryProfile.DiscardList(drDirectory).ToArray();
-            inventoryMessage=$"待匯入 {imported.Length} 項。只合併名單。";
-        }
-        catch(Exception){inventoryMessage="找不到相容的丟棄清單。";}
-    }
     private string ItemName(uint id) => data.GetExcelSheet<Item>().GetRowOrDefault(id)?.Name.ExtractText() ?? id.ToString();
     private void InventoryUi(int id)
     {
@@ -189,12 +177,6 @@ internal sealed unsafe partial class NexusTools
         if(id==34)
         {
             ImGui.TextWrapped("/ctdiscard 預覽。只處理一般背包中名單內的普通物品。排除裝備、HQ、收藏品與已加工物品。執行會丟棄整格。");
-            if(ImGui.Button("預覽舊 DR 丟棄清單")) ImportList();
-            if(imported!=null)
-            {
-                if(ImGui.Button($"合併 {imported.Length} 項至清單")){cfg.Discard=cfg.Discard.Union(imported).ToList();imported=null;changed();ClearBatch();}
-                if(imported!=null && ImGui.TreeNode("匯入內容")){foreach(var i in imported) ImGui.TextUnformatted($"{i} {ItemName(i)}");ImGui.TreePop();}
-            }
             ImGui.InputInt("物品 ID",ref addId);
             if(ImGui.Button("加入清單") && addId is >0 and <500000 && !cfg.Discard.Contains((uint)addId))
             {cfg.Discard.Add((uint)addId);changed();ClearBatch();}
@@ -212,7 +194,7 @@ internal sealed unsafe partial class NexusTools
         if(id==36)
         {
             if(ImGui.Checkbox("開啟套裝轉換時自動填入可用部件 (最後確認由你執行)",ref cfg.FillSets)) changed();
-            if(ImGui.Combo("取出條件 (保留染色品)",ref filter,new[]{"重複物品","可放入收藏櫃","重複外觀","可轉換套裝"},4)) ClearBatch();
+            if(ImGui.Combo("取出條件 (保留染色品)",ref filter,DresserFilters,DresserFilters.Length)) ClearBatch();
             if(filter==3 && ImGui.Checkbox("也取出不完整套裝",ref cfg.IncludePartialSets)){ClearBatch();changed();}
         }
         if(ImGui.Button("預覽符合物品")) Prepare(id);

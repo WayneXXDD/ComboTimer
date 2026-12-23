@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace WayneComboTimer;
 
 public sealed class DyePreviewSettings
@@ -11,12 +9,9 @@ public sealed class ImeSettings
 {
     public bool Enabled { get; set; }
     public float Scale { get; set; } = 2f;
-    public bool ImportComplete { get; set; }
-    public string ImportMessage { get; set; } = "";
     internal void Normalize()
     {
         if (!float.IsFinite(Scale) || Scale < .1f || Scale > 10f) Scale = 2f;
-        ImportMessage ??= "";
     }
 }
 
@@ -65,65 +60,4 @@ internal static class DyePreviewLayout
     };
     internal static UiPatch? PreviewNode(uint id) => id switch
     { 3 or 5 => new(330, 550), 4 => new(322, 542), _ => null };
-}
-
-internal static class ImeConfigImport
-{
-    internal static float? Parse(string json)
-    {
-        if (json.Length > 65536) return null;
-        try
-        {
-            using var doc = JsonDocument.Parse(json, new JsonDocumentOptions
-            { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
-            if (doc.RootElement.ValueKind != JsonValueKind.Object ||
-                !doc.RootElement.TryGetProperty("Scale", out var property) ||
-                property.ValueKind != JsonValueKind.Number || !property.TryGetSingle(out float value) ||
-                !float.IsFinite(value) || value < .1f || value > 10f) return null;
-            return value;
-        }
-        catch (JsonException) { return null; }
-    }
-
-    internal static bool ApplyOnce(ImeSettings settings, IReadOnlyList<float> candidates)
-    {
-        if (settings.ImportComplete) return false;
-        settings.ImportComplete = true;
-        if (settings.Scale != 2f)
-        { settings.ImportMessage = "保留目前的 Nexus 輸入法倍率，未自動覆寫。"; return true; }
-        var distinct = candidates.Where(s => float.IsFinite(s) && s >= .1f && s <= 10).Distinct().ToArray();
-        if (distinct.Length == 1)
-        {
-            settings.Scale = distinct[0];
-            settings.ImportMessage = $"已匯入 DR / FDR 的輸入法倍率 {settings.Scale:0.##}x。功能開關保持原狀。";
-        }
-        else settings.ImportMessage = distinct.Length > 1
-            ? "DR / FDR 有不同的輸入法倍率，未自動選擇；請在此設定。"
-            : "未找到可用的 DR / FDR 輸入法倍率，目前使用 2x。";
-        return true;
-    }
-
-    internal static bool ReadOnce(ImeSettings settings, string? root)
-    {
-        if (settings.ImportComplete) return false;
-        var values = new List<float>();
-        if (root is not null)
-            foreach (string source in new[] { "DailyRoutines", "FuckDailyRoutines" })
-            {
-                try
-                {
-                    string directory = Path.Combine(root, source);
-                    string file = Path.Combine(directory, "LargerIME.json");
-                    if (!File.Exists(file) ||
-                        (File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0 ||
-                        (File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0) continue;
-                    using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                    if (stream.Length > 65536) continue;
-                    using var reader = new StreamReader(stream);
-                    if (Parse(reader.ReadToEnd()) is { } value) values.Add(value);
-                }
-                catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
-            }
-        return ApplyOnce(settings, values);
-    }
 }

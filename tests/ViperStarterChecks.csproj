@@ -9,12 +9,10 @@
     <Compile Include="../src/ViperStarter.cs" Link="ViperStarter.cs" />
     <Compile Include="../src/ComboActions.cs" Link="ComboActions.cs" />
     <Compile Include="../src/ModuleSettings.cs" Link="ModuleSettings.cs" />
-    <Compile Include="../src/SettingsImport.cs" Link="SettingsImport.cs" />
     <Compile Include="../src/PingMonitor.cs" Link="PingMonitor.cs" />
     <Compile Include="../src/HudStatistics.cs" Link="HudStatistics.cs" />
     <Compile Include="../src/SourceConflictGuard.cs" Link="SourceConflictGuard.cs" />
     <Compile Include="../src/DisplayRules.cs" Link="DisplayRules.cs" />
-    <Compile Include="../src/ImportPreview.cs" Link="ImportPreview.cs" />
     <Compile Include="../src/BoundedMeasurement.cs" Link="BoundedMeasurement.cs" />
     <Compile Include="../src/ModuleExecutionGuard.cs" Link="ModuleExecutionGuard.cs" />
     <Compile Include="../src/EnemyRowBinding.cs" Link="EnemyRowBinding.cs" />

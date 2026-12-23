@@ -3,7 +3,7 @@ $m = Get-Content -Raw WayneComboTimer.json | ConvertFrom-Json
 $dllPath = Join-Path $PWD 'build/WayneComboTimer.dll'
 $dll = [Reflection.AssemblyName]::GetAssemblyName($dllPath)
 if ($m.Name -cne 'Nexus HUD' -or $m.InternalName -cne 'WayneComboTimer' -or $m.InternalName -cne $dll.Name -or
-    $dll.Version.ToString() -cne '2.2.1.0' -or $dll.Version.ToString() -cne $m.AssemblyVersion -or
+    $dll.Version.ToString() -cne '2.2.2.0' -or $dll.Version.ToString() -cne $m.AssemblyVersion -or
     [int]$m.DalamudApiLevel -ne 15) { throw 'Package identity mismatch.' }
 $expected = 'https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip'
 if ($m.DownloadLinkInstall -cne $expected -or $m.DownloadLinkUpdate -cne $expected) { throw 'Download URL mismatch.' }
@@ -37,7 +37,8 @@ $report = [ordered]@{
     LegacyDrCompatibilityModeAvailable = $true
     RadiusCustomizationNotIncluded = $true
     LegacyOriginalHitboxRadiusPreserved = $true
-    DrRuleImportChecksPassed = $true
+    ExternalSettingsReadersRemoved = $true
+    SettingsParityCheckedAgainst = '2.2.1.0'
     MovementSpeedDisabledByDefault = $true
     MovementSpeedProfilesAndCommandsChecked = $true
     MovementSpeedNativeDelegateMatchesFdr = $true
@@ -47,7 +48,7 @@ $report = [ordered]@{
     DrModuleConflictChecksPassed = $true
     NewRoutineModulesDefaultDisabled = $true
     RepairMaterialReservationChecksPassed = $true
-    RoutineSourceImportAndZoneChecksPassed = $true
+    RoutineSettingsAndZoneChecksPassed = $true
     PfPageOwnershipRestoreChecksPassed = $true
     NativeEventAndPfAdapterCompiled = $true
     NewSecretModulesDefaultDisabled = $true

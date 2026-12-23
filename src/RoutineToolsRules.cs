@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace WayneComboTimer;
 
 public sealed class RoutineToolsSettings
@@ -37,8 +35,6 @@ public sealed class AutoRepairSettings
     public float RepairThreshold { get; set; } = 20;
     public bool AllowNPCRepair { get; set; } = true;
     public bool PrioritizeNPCRepair { get; set; }
-    public bool ImportComplete { get; set; }
-    public string ImportMessage { get; set; } = "";
 }
 public sealed class AutoTalkSettings
 {
@@ -52,15 +48,11 @@ public sealed class AutoCutsceneSettings
     public bool WorkMode { get; set; }
     public HashSet<uint> WhitelistZones { get; set; } = [];
     public HashSet<uint> BlacklistZones { get; set; } = [];
-    public bool ImportComplete { get; set; }
-    public string ImportMessage { get; set; } = "";
 }
 public sealed class PartyFinderPageSettings
 {
     public bool Enabled { get; set; }
     public int PageSize { get; set; } = 100;
-    public bool ImportComplete { get; set; }
-    public string ImportMessage { get; set; } = "";
 }
 public sealed class NoUiFadeSettings { public bool Enabled { get; set; } }
 
@@ -140,118 +132,4 @@ internal sealed class PageSizeOwnership
     }
     internal short Restore(short current) => original.HasValue && current == applied ? original.Value : current;
     internal void Clear() { original = null; applied = 0; }
-}
-
-internal static class RoutineImport
-{
-    internal static bool ReadOnce(RoutineToolsSettings settings, string? configRoot)
-    {
-        bool changed = false;
-        if (!settings.Repair.ImportComplete)
-        {
-            settings.Repair.ImportComplete = true; changed = true;
-            var s = settings.Repair;
-            s.ImportMessage = "未找到可用的 DR / FDR 修理設定，保留目前值。";
-            if (s.RepairThreshold == 20 && s.AllowNPCRepair && !s.PrioritizeNPCRepair &&
-                Unique(configRoot, "AutoRepair", out var root))
-                ImportRepair(s, root);
-        }
-        if (!settings.Cutscene.ImportComplete)
-        {
-            settings.Cutscene.ImportComplete = true; changed = true;
-            var s = settings.Cutscene;
-            s.ImportMessage = "未找到可用的 DR / FDR 過場區域設定，保留目前值。";
-            if (!s.WorkMode && s.BlacklistZones.Count == 0 && s.WhitelistZones.Count == 0 &&
-                Unique(configRoot, "AutoCutsceneSkip", out var root))
-                ImportCutscene(s, root);
-        }
-        if (!settings.PartyFinder.ImportComplete)
-        {
-            settings.PartyFinder.ImportComplete = true; changed = true;
-            var s = settings.PartyFinder;
-            s.ImportMessage = "未找到可用的 DR / FDR 招募頁數設定，保留目前值。";
-            if (s.PageSize == 100 && Unique(configRoot, "PFPageSizeCustomize", out var root))
-                ImportPage(s, root);
-        }
-        return changed;
-    }
-    private static bool Unique(string? configRoot, string name, out JsonElement result)
-    {
-        result = default;
-        if (configRoot is null) return false;
-        var values = new List<JsonElement>();
-        foreach (string source in new[] { "DailyRoutines", "FuckDailyRoutines" })
-        {
-            try
-            {
-                string directory = Path.Combine(configRoot, source);
-                string file = Path.Combine(directory, name + ".json");
-                if (!File.Exists(file) || (File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0 ||
-                    (File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0) continue;
-                using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                if (stream.Length > 262144) continue;
-                using var document = JsonDocument.Parse(stream, new JsonDocumentOptions
-                { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip, MaxDepth = 32 });
-                if (document.RootElement.ValueKind == JsonValueKind.Object) values.Add(document.RootElement.Clone());
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or System.Security.SecurityException) { }
-        }
-        if (values.Count == 0) return false;
-        // Two source configs must agree on relevant settings, not private serializer metadata.
-        string Signature(JsonElement value) => name switch
-        {
-            "AutoRepair" => string.Join("|", Raw(value, "RepairThreshold"), Raw(value, "AllowNPCRepair"), Raw(value, "PrioritizeNPCRepair")),
-            "AutoCutsceneSkip" => string.Join("|", Raw(value, "WorkMode"), string.Join(",", Zones(value, "WhitelistZones").Order()), string.Join(",", Zones(value, "BlacklistZones").Order())),
-            _ => Raw(value, "PageSize"),
-        };
-        if (values.Select(Signature).Distinct(StringComparer.Ordinal).Count() != 1) return false;
-        result = values[0]; return true;
-    }
-    private static string Raw(JsonElement root, string name)
-        => root.TryGetProperty(name, out var value) ? value.GetRawText() : "";
-    internal static bool ImportRepair(AutoRepairSettings settings, JsonElement root)
-    {
-        if (root.ValueKind != JsonValueKind.Object ||
-            !root.TryGetProperty("RepairThreshold", out var threshold) || threshold.ValueKind != JsonValueKind.Number || !threshold.TryGetSingle(out float value) ||
-            !float.IsFinite(value) || value < 0 || value > 100) return false;
-        bool allow = true, prioritize = false;
-        if (root.TryGetProperty("AllowNPCRepair", out var a))
-        { if (a.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return false; allow = a.GetBoolean(); }
-        if (root.TryGetProperty("PrioritizeNPCRepair", out var p))
-        { if (p.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return false; prioritize = p.GetBoolean(); }
-        settings.RepairThreshold = value; settings.AllowNPCRepair = allow; settings.PrioritizeNPCRepair = prioritize;
-        settings.ImportMessage = "已沿用 DR / FDR 的耐久度門檻與 NPC 修理選項；功能開關保持原狀。";
-        return true;
-    }
-    internal static bool ImportPage(PartyFinderPageSettings settings, JsonElement root)
-    {
-        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("PageSize", out var page) ||
-            page.ValueKind != JsonValueKind.Number || !page.TryGetInt32(out int size) || size is < 1 or > 100) return false;
-        settings.PageSize = size; settings.ImportMessage = "已沿用 DR / FDR 的單頁招募數量；功能開關保持原狀。"; return true;
-    }
-    internal static bool ImportCutscene(AutoCutsceneSettings settings, JsonElement root)
-    {
-        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("WorkMode", out var mode) ||
-            mode.ValueKind is not (JsonValueKind.True or JsonValueKind.False) ||
-            !TryZones(root, "WhitelistZones", out var whitelist) ||
-            !TryZones(root, "BlacklistZones", out var blacklist)) return false;
-        settings.WorkMode = mode.GetBoolean(); settings.WhitelistZones = whitelist;
-        settings.BlacklistZones = blacklist;
-        settings.ImportMessage = "已沿用 DR / FDR 的區域名單與模式；功能開關保持原狀。"; return true;
-    }
-    private static HashSet<uint> Zones(JsonElement root, string name)
-        => TryZones(root, name, out var result) ? result : [];
-    private static bool TryZones(JsonElement root, string name, out HashSet<uint> result)
-    {
-        result = [];
-        if (!root.TryGetProperty(name, out var value)) return false;
-        if (value.ValueKind == JsonValueKind.Object && value.TryGetProperty("$values", out var nested)) value = nested;
-        if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() > 4096) return false;
-        foreach (var item in value.EnumerateArray())
-        {
-            if (item.ValueKind != JsonValueKind.Number || !item.TryGetUInt32(out uint id)) return false;
-            if (id != 0) result.Add(id);
-        }
-        return true;
-    }
 }

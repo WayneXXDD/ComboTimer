@@ -1,6 +1,4 @@
 using System.Numerics;
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using WayneComboTimer;
 
 internal static class ImprovementsChecks
@@ -113,83 +111,5 @@ internal static class ImprovementsChecks
         Console.WriteLine($"Passed {checks} display, HP precision, bounded-network, layout and isolation checks.");
 
         HpAndWindowRegressionChecks.Run();
-        await ImportChecks();
-    }
-
-    private static Task ImportChecks()
-    {
-        int checks = 0;
-        void Check(bool value, string name) { checks++; if (!value) throw new Exception(name); }
-        var folder = Path.Combine(Path.GetTempPath(), "wayne-combo-import-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(folder);
-        try
-        {
-            var current = new JsonObject
-            {
-                ["Modules"] = new JsonArray(true, false, true, true, true, true, true),
-                ["FontSize"] = 22, ["OffsetX"] = -57,
-                ["ComboVisual"] = JsonSerializer.SerializeToNode(new ComboVisualSettings { WarningEnabled = true }, SettingsImport.JsonOptions),
-                ["EnemyHp"] = JsonSerializer.SerializeToNode(new EnemyHpSettings { OffsetX = 17, OffsetY = 19,
-                    Size = 1.25f, DecimalPlaces = 2, DisplayMode = HpDisplayMode.PercentageAndCurrent }, SettingsImport.JsonOptions),
-                ["EnemyDebuffs"] = JsonSerializer.SerializeToNode(new EnemyDebuffSettings(), SettingsImport.JsonOptions),
-                ["Distance"] = JsonSerializer.SerializeToNode(new DistanceSettings(), SettingsImport.JsonOptions),
-                ["PersonalDebuffs"] = JsonSerializer.SerializeToNode(new PersonalDebuffSettings { Scale = 1.7f }, SettingsImport.JsonOptions),
-                ["Fps"] = JsonSerializer.SerializeToNode(new FpsSettings { HistorySnapshotCount = 123 }, SettingsImport.JsonOptions),
-                ["Ping"] = JsonSerializer.SerializeToNode(new PingSettings { FontScale = 23, MonitorPosition = new(456, 789) }, SettingsImport.JsonOptions),
-            };
-            var original = """{"$type":"EnmityHp.Config, EnmityHp","OffsetX":-90,"OffsetY":-4,"Size":1.2,"Color":{"X":0.2,"Y":0.3,"Z":0.4,"W":1}}""";
-            var source = Path.Combine(folder, "EnmityHp.json");
-            File.WriteAllText(source, original);
-            var before = current.ToJsonString();
-            var plan = ImportPreview.Create(before, folder, new[] { 1, 3 });
-            Check(plan.Modules.SequenceEqual(new[] { 1 }), "A missing selected source does not reset another module");
-            Check(plan.HasChanges && plan.Changes.All(c => c.Module == 1), "Only selected valid modules produce changes");
-            var after = SettingsImport.Object(plan.After);
-            Check(after["EnemyHp"]!["OffsetX"]!.GetValue<int>() == -90, "Selected HP offset is imported");
-            Check(after["EnemyHp"]!["DecimalPlaces"]!.GetValue<int>() == 2, "Reimporting an old source preserves the new precision setting");
-            Check(after["EnemyHp"]!["DisplayMode"]!.GetValue<int>() == (int)HpDisplayMode.PercentageAndCurrent, "Reimport preserves new display options");
-            Check(JsonNode.DeepEquals(after["Ping"], current["Ping"]) && JsonNode.DeepEquals(after["Fps"], current["Fps"]),
-                "Unselected position, font and module settings are unchanged");
-            Check(JsonNode.DeepEquals(after["Modules"], current["Modules"]), "Import does not silently enable or disable modules");
-            Check(File.ReadAllText(source) == original, "Reading a preview never modifies the original file");
-            File.WriteAllText(source, """{"OffsetX":9876}""");
-            Check(SettingsImport.Object(plan.After)["EnemyHp"]!["OffsetX"]!.GetValue<int>() == -90,
-                "Applying a preview uses the reviewed snapshot rather than rereading a changed source");
-            after["Fps"]!["HistorySnapshotCount"] = 777;
-            var restored = SettingsImport.Object(ImportPreview.MergeModules(after.ToJsonString(), plan.Before, plan.Modules));
-            Check(JsonNode.DeepEquals(restored["EnemyHp"], current["EnemyHp"]), "Undo restores the imported module");
-            Check(restored["Fps"]!["HistorySnapshotCount"]!.GetValue<int>() == 777, "Undo preserves subsequent changes to another module");
-
-            File.WriteAllText(Path.Combine(folder, "FPSPlugin.json"), "{");
-            var broken = ImportPreview.Create(before, folder, new[] { 5 });
-            Check(broken.Modules.Count == 0 && broken.Results[0].Error is not null && !broken.HasChanges,
-                "Malformed original settings cannot reset a module");
-            File.WriteAllText(Path.Combine(folder, "BigPlayerDebuffs.json"), """{"bScale":2.1}""");
-            var personal = ImportPreview.Create(before, folder, new[] { 4 });
-            Check(SettingsImport.Object(personal.After)["PersonalDebuffs"]!["Scale"]!.GetValue<float>() == 2.1f,
-                "Original personal status scale imports independently");
-            Check(SettingsImport.Object(personal.After)["EnemyHp"]!.ToJsonString() == current["EnemyHp"]!.ToJsonString(),
-                "Personal scale import preserves HP settings");
-            Directory.CreateDirectory(Path.Combine(folder, "SimpleTweaksPlugin"));
-            File.WriteAllText(Path.Combine(folder, "SimpleTweaksPlugin", "UiAdjustments@ComboTimer.json"),
-                """{"FontSize":31,"OffsetX":44,"Color":{"X":1,"Y":0,"Z":1,"W":1}}""");
-            var combo = ImportPreview.Create(before, folder, new[] { 0 });
-            var comboAfter = SettingsImport.Object(combo.After);
-            Check(comboAfter["FontSize"]!.GetValue<int>() == 31 && comboAfter["OffsetX"]!.GetValue<int>() == 44,
-                "Original Combo Timer appearance imports independently");
-            Check(JsonNode.DeepEquals(comboAfter["ComboVisual"], current["ComboVisual"]), "Original imports preserve new warning/progress settings");
-            bool rejected = false;
-            try { SettingsImport.Read<EnemyHpSettings>("null"); }
-            catch (JsonException) { rejected = true; }
-            Check(rejected, "Null files are rejected instead of becoming default settings");
-        }
-        finally
-        {
-            if (!Path.GetFullPath(folder).StartsWith(Path.GetFullPath(Path.GetTempPath()), StringComparison.OrdinalIgnoreCase))
-                throw new Exception("Unexpected temporary path.");
-            Directory.Delete(folder, true);
-        }
-        Console.WriteLine($"Passed {checks} selective import, immutable preview, exact-position and undo checks.");
-        return Task.CompletedTask;
     }
 }

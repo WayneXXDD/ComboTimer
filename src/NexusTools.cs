@@ -8,8 +8,8 @@ namespace WayneComboTimer;
 
 internal sealed unsafe partial class NexusTools(IndependentSettings cfg, IDalamudPluginInterface pi,
     IObjectTable objects, IClientState client, IGameGui gui, ICommandManager commands, IChatGui chat,
-    IDataManager data, ICondition conditions, Action changed, string? drDirectory, IPluginLog log, IFramework framework,
-    FateSupportController support, FateSupportSettings submit, IContextMenu contextMenus) : IDisposable
+    IDataManager data, ICondition conditions, Action changed, IPluginLog log, IFramework framework,
+    FateSupportController support, IContextMenu contextMenus) : IDisposable
 {
     internal Action<int>? OpenToolsPage;
     internal static readonly string[] Names = ["Auto Shop Info (物品商店資訊)",
@@ -101,17 +101,27 @@ internal sealed unsafe partial class NexusTools(IndependentSettings cfg, IDalamu
         if(now<nextTick)return;
         nextTick=now+200;
         if(now>=nextCheck){nextCheck=now+1000;CheckSources();}
-        if(!Available || territory!=client.TerritoryType)
+        var zone = client.TerritoryType;
+        if(territory != zone)
         {
-            territory=client.TerritoryType; ClearBatch(); ResetFill();
-            if(!Available)return;
+            territory = zone;
+            ClearBatch();
+            ResetFill();
+        }
+        // Keep zone and conflict tracking live even when there is no inventory work.
+        if(batch == 0 && convertOwner == 0 && !(cfg.FillSets && Live(36))) return;
+        if(!Available)
+        {
+            ClearBatch();
+            ResetFill();
+            return;
         }
         FillSlots(now);
         TickInventory(now);
     }
     internal void Overlay()
     {
-        if(Available && Live(33) && !indexed && !shopFailed)
+        if(!indexed && !shopFailed && Live(33) && Available)
         {
             try { AdvanceShopIndex(); }
             catch(Exception ex) {shopFailed=true;log.Warning(ex,"Shop index unavailable");}
@@ -121,7 +131,6 @@ internal sealed unsafe partial class NexusTools(IndependentSettings cfg, IDalamu
     {
         if(Block(id) is string reason) ImGui.TextWrapped(reason);
         InventoryUi(id);
-        if(!running) ImportUi();
     }
     public void Dispose()
     {

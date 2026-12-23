@@ -43,7 +43,7 @@ The two independently draggable frames, saved coordinates, countdown font/size a
 
 The same runtime selector is exercised with complete normal-chain traces and real Global metadata for all supported jobs. Tests deliberately report every unrelated action as highlighted and assert that the output still contains only the current chain. Other cases cover proc arrival/consumption, true multi-branch choices, Viper stage/venom transitions, Dancer dance steps, started-versus-merely-ready burst chains, expiry, casting, repeating the same GCD, job/level filters and unrelated replacement hooks. Steady-state selection/history sampling are checked for zero managed allocations.
 
-Independent-frame ownership and the previous countdown, migration, HP, import, ping and source-conflict checks remain in the build. Packaging verifies the source/version and installable DLL/ZIP. These tests verify code/state behavior; actual game rendering, mouse interaction, and game FPS have not been tested.
+Independent-frame ownership and the previous countdown, migration, HP, saved settings, ping and source-conflict checks remain in the build. Packaging verifies the source/version and installable DLL/ZIP. These tests verify code/state behavior; actual game rendering, mouse interaction, and game FPS have not been tested.
 
 ## Primary references
 

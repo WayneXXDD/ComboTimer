@@ -77,84 +77,16 @@ foreach (int invalid in new[] {-1,0,101,int.MaxValue})
     Check(!new PageSizeOwnership().TryApply(50,invalid,out _), "Invalid desired page sizes must not write.");
 page.Clear(); Check(page.Restore(100) == 100, "A finalized addon must release its old ownership.");
 
-bool WithJson(string json, Func<JsonElement,bool> apply)
-{
-    using var doc = JsonDocument.Parse(json);
-    return apply(doc.RootElement);
-}
-var repair = new AutoRepairSettings();
-Check(WithJson("{\"RepairThreshold\":35,\"AllowNPCRepair\":false,\"PrioritizeNPCRepair\":true}",
-    r=>RoutineImport.ImportRepair(repair,r)) && repair.RepairThreshold == 35 &&
-    !repair.AllowNPCRepair && repair.PrioritizeNPCRepair && !repair.Enabled,
-    "DR repair values must import without enabling the feature.");
-foreach (string invalid in new[] {"null","[]","{}","{\"RepairThreshold\":\"20\"}",
-    "{\"RepairThreshold\":-1}","{\"RepairThreshold\":101}","{\"RepairThreshold\":20,\"AllowNPCRepair\":7}"})
-{
-    float before = repair.RepairThreshold; bool allow = repair.AllowNPCRepair;
-    Check(!WithJson(invalid,r=>RoutineImport.ImportRepair(repair,r)) &&
-        repair.RepairThreshold == before && repair.AllowNPCRepair == allow,
-        "Invalid repair import must be atomic: " + invalid);
-}
-var cutscene = new AutoCutsceneSettings();
-Check(WithJson("{\"WorkMode\":true,\"WhitelistZones\":{\"$values\":[42,43]},\"BlacklistZones\":[99]}",
-    r=>RoutineImport.ImportCutscene(cutscene,r)) && cutscene.WorkMode &&
-    cutscene.WhitelistZones.SetEquals(new uint[]{42,43}) && cutscene.BlacklistZones.SetEquals(new uint[]{99}) &&
-    !cutscene.Enabled, "DR zone modes and Newtonsoft collection wrappers must import.");
-foreach (string invalid in new[] { "{\"WorkMode\":true,\"WhitelistZones\":null,\"BlacklistZones\":[]}",
-    "{\"WorkMode\":false,\"WhitelistZones\":[],\"BlacklistZones\":[\"bad\"]}" })
-    Check(!WithJson(invalid,r=>RoutineImport.ImportCutscene(cutscene,r)) && cutscene.WorkMode &&
-        cutscene.WhitelistZones.SetEquals(new uint[]{42,43}), "Invalid zone imports must preserve existing rules.");
-var importedPage = new PartyFinderPageSettings();
-Check(WithJson("{\"PageSize\":75}",r=>RoutineImport.ImportPage(importedPage,r)) &&
-    importedPage.PageSize == 75 && !importedPage.Enabled, "DR page count must import without its switch.");
-foreach (string invalid in new[] {"null","{}","{\"PageSize\":\"75\"}","{\"PageSize\":0}","{\"PageSize\":101}"})
-    Check(!WithJson(invalid,r=>RoutineImport.ImportPage(importedPage,r)) &&
-        importedPage.PageSize == 75, "Invalid page import must not replace saved values.");
-
-
-// Exercise actual first-load import IO in isolated CI-only temporary directories.
-string tempRoot = Path.Combine(Path.GetTempPath(), "nexus-routines-" + Guid.NewGuid().ToString("N"));
-string dr = Path.Combine(tempRoot,"DailyRoutines");
-Directory.CreateDirectory(dr);
-string sourceRepair = "{\"RepairThreshold\":30,\"AllowNPCRepair\":false,\"PrioritizeNPCRepair\":true,\"Enabled\":true}";
-File.WriteAllText(Path.Combine(dr,"AutoRepair.json"),sourceRepair);
-File.WriteAllText(Path.Combine(dr,"PFPageSizeCustomize.json"),"{\"PageSize\":80}");
-File.WriteAllText(Path.Combine(dr,"AutoCutsceneSkip.json"),
-    "{\"WorkMode\":true,\"WhitelistZones\":[42],\"BlacklistZones\":[]}");
-var firstLoad = new RoutineToolsSettings();
-Check(RoutineImport.ReadOnce(firstLoad,tempRoot) && firstLoad.Repair.RepairThreshold == 30 &&
-    !firstLoad.Repair.AllowNPCRepair && firstLoad.Repair.PrioritizeNPCRepair &&
-    firstLoad.PartyFinder.PageSize == 80 && firstLoad.Cutscene.WorkMode &&
-    firstLoad.Cutscene.WhitelistZones.Contains(42), "All three known source files must import once.");
-Check(Enumerable.Range(0,5).All(i=>!firstLoad.Enabled(i)),
-    "Source enable flags must not turn on new Nexus features.");
-Check(File.ReadAllText(Path.Combine(dr,"AutoRepair.json")) == sourceRepair,
-    "Reading source settings must never modify them.");
-File.WriteAllText(Path.Combine(dr,"AutoRepair.json"),"{\"RepairThreshold\":60}");
-Check(!RoutineImport.ReadOnce(firstLoad,tempRoot) && firstLoad.Repair.RepairThreshold == 30,
-    "Later source updates must not overwrite imported Nexus settings.");
-var protectedSettings = new RoutineToolsSettings();
-protectedSettings.Repair.RepairThreshold = 45;
-protectedSettings.PartyFinder.PageSize = 70;
-protectedSettings.Cutscene.BlacklistZones.Add(99);
-RoutineImport.ReadOnce(protectedSettings,tempRoot);
-Check(protectedSettings.Repair.RepairThreshold == 45 && protectedSettings.PartyFinder.PageSize == 70 &&
-    protectedSettings.Cutscene.BlacklistZones.SetEquals(new uint[]{99}),
-    "Existing non-default Nexus values must be protected from automatic imports.");
-string other = Path.Combine(tempRoot,"FuckDailyRoutines");
-Directory.CreateDirectory(other);
-File.WriteAllText(Path.Combine(other,"AutoRepair.json"),"{\"RepairThreshold\":10}");
-var ambiguous = new RoutineToolsSettings();
-RoutineImport.ReadOnce(ambiguous,tempRoot);
-Check(ambiguous.Repair.RepairThreshold == 20, "Conflicting DR/FDR values must not be chosen arbitrarily.");
-string malformedRoot = Path.Combine(tempRoot,"malformed");
-Directory.CreateDirectory(Path.Combine(malformedRoot,"DailyRoutines"));
-File.WriteAllText(Path.Combine(malformedRoot,"DailyRoutines","AutoRepair.json"),"not json");
-var malformed = new RoutineToolsSettings();
-RoutineImport.ReadOnce(malformed,malformedRoot);
-Check(malformed.Repair.RepairThreshold == 20 && malformed.Repair.ImportComplete,
-    "A malformed source file must leave defaults and must not break plugin initialization.");
-// The CI runner discards these small isolated directories; no user configuration is touched.
+var persisted = JsonSerializer.Deserialize<RoutineToolsSettings>("""
+    {"Repair":{"Enabled":true,"RepairThreshold":37,"PrioritizeNPCRepair":true},
+     "Cutscene":{"WorkMode":true,"WhitelistZones":[12,15],"BlacklistZones":[21]},
+     "PartyFinder":{"PageSize":79,"Enabled":true}}
+    """) ?? throw new InvalidDataException();
+persisted.Normalize();
+Check(persisted.Repair is { Enabled: true, RepairThreshold: 37, PrioritizeNPCRepair: true } &&
+      persisted.PartyFinder is { Enabled: true, PageSize: 79 } &&
+      persisted.Cutscene.WhitelistZones.SetEquals([12,15]) && persisted.Cutscene.BlacklistZones.SetEquals([21]),
+      "Native repair, page size and cutscene preferences must survive normalization.");
 
 Check(FeatureCategories.All.SelectMany(c=>c.Features).Order().SequenceEqual(Enumerable.Range(0,FeatureCategories.Last + 1).Where(id => id != 9 && id != 32)),
     "All stable feature IDs must appear exactly once.");
@@ -200,7 +132,7 @@ catch(InvalidOperationException) { Check(true,"Missing registration rejected.");
 Registration(60,1500,2000);
 try { LuaRegistration.Resolve(code,start,"PlayCutScene",a=>a==2000?"PlayCutScene":null,_=>true); Check(false,"Ambiguous Lua function must fail."); }
 catch(InvalidOperationException) { Check(true,"Ambiguous registration rejected."); }
-Console.WriteLine($"PASS: {checks} routine import, repair planning, PointMenu, hook rollback, Lua resolution and page ownership checks.");
+Console.WriteLine($"PASS: {checks} routine settings, repair planning, PointMenu, hook rollback, Lua resolution and page ownership checks.");
 
 internal sealed class ConfigEnvelope
 {

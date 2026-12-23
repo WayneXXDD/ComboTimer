@@ -68,7 +68,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
         this.pi = pi; this.objects = objects; this.client = client; this.conditions = conditions;
         gui = gameGui; this.lifecycle = lifecycle; this.framework = framework; this.commands = commands;
         this.log = log; this.targets = targets;
-        config = Configuration.Load(pi, log);
+        config = Configuration.Load(pi);
         timer = new(data);
         nextCombo = new(data);
         try { nextCombo.Preload(); }
@@ -80,31 +80,24 @@ public sealed unsafe class Plugin : IDalamudPlugin
         distances = new(gui, targets, objects);
         var configRoot = pi.ConfigDirectory.Parent?.FullName;
         ConfigureDrLookup();
-        var drDirectory = configRoot is null ? null : Path.Combine(configRoot, "DailyRoutines");
-        try
-        {
-            if (DrScaleImport.TryAutomatic(config.ObjectScale, drDirectory)) MarkChanged();
-        }
-        catch (Exception error) { log.Warning(error, "DR size-rule import could not complete; existing settings remain available."); }
         sourceGuard = new(configRoot is null ? null : Path.Combine(configRoot, "SimpleTweaksPlugin.json"));
         objectScale = new(pi, objects, targets, framework, client, conditions, interop, log,
             message => chat.Print("[Nexus HUD] " + message));
         movementSpeed = new(pi, client, objects, conditions, interop, scanner, log,
             config.MovementSpeed, MarkChanged, message => chat.Print("[Nexus HUD] " + message));
-        if (ImeConfigImport.ReadOnce(config.Ime, configRoot)) MarkChanged();
         uiEnhancements = new(pi, lifecycle, gui, log, config.DyePreview, config.Ime, MarkChanged);
         routines = new(pi, data, client, objects, conditions, keys, gui, lifecycle, agentLifecycle, dutyState, interop, scanner,
-            log, chat, toast, config.RoutineTools, MarkChanged, configRoot);
+            log, chat, toast, config.RoutineTools, MarkChanged);
         secret = new(data, client, objects, conditions, interop, scanner, log, config.Secret, MarkChanged);
         cameraZoom = new(pi, client, objects, conditions, scanner, log, config.CameraZoom, MarkChanged);
         var fateGame = new FateGame(data, objects, playerState, fates);
         fateSupport = new(config.FateFarm.Support, fateGame, client, data, objects, targets, conditions, gameGui, party, interop, scanner, log, chat);
         itemSubmit = new(config.FateFarm.Support, gameGui, data, client, conditions, keys, pi, log);
         fateFarm = new(pi, fateGame, objects, client, conditions, targets, commands, log, config.FateFarm, fateSupport, itemSubmit);
-        tools = new(config.Independent ??= new(), pi, objects, client, gameGui, commands, chat, data, conditions, MarkChanged, drDirectory, log, framework, fateSupport, config.FateFarm.Support, contextMenus);
+        tools = new(config.Independent ??= new(), pi, objects, client, gameGui, commands, chat, data, conditions, MarkChanged, log, framework, fateSupport, contextMenus);
         tools.Start();
-        settings = new(pi, config, log, ConflictReason, MarkChanged, ModuleStatus,
-            new ObjectScaleUi(config.ObjectScale, objectScale, MarkChanged, drDirectory),
+        settings = new(pi, config, ConflictReason, MarkChanged, ModuleStatus,
+            new ObjectScaleUi(config.ObjectScale, objectScale, MarkChanged),
             new MovementSpeedUi(config.MovementSpeed, movementSpeed, MarkChanged, data),
             new UiEnhancementUi(uiEnhancements, config.Ime, MarkChanged),
             new RoutineToolsUi(config.RoutineTools, routines, data, MarkChanged),
@@ -323,7 +316,6 @@ public sealed unsafe class Plugin : IDalamudPlugin
         {
             var addon = (AtkUnitBase*)args.Addon.Address;
             var player = objects.LocalPlayer;
-            bool combat = conditions[ConditionFlag.InCombat];
             bool pve = !client.IsPvP;
             if (args.AddonName is "_ParameterWidget" or "_ScreenText")
             {
@@ -331,15 +323,18 @@ public sealed unsafe class Plugin : IDalamudPlugin
                 {
                     if (args.AddonName == (config.UseScreenText ? "_ScreenText" : "_ParameterWidget"))
                     {
-                        bool show = Active(0) && player != null && !(config.UseScreenText && Cutscene());
+                        bool active = Active(0) && player != null;
+                        bool editing = settings.EditComboIcons || settings.EditComboCountdown;
+                        bool cutscene = active && (config.UseScreenText || (pve && editing)) && Cutscene();
+                        bool show = active && !(config.UseScreenText && cutscene);
                         bool viper = player?.ClassJob.RowId == TimerLogic.ViperJob && pve;
                         var remaining = show ? timer.Remaining(player!, viper) : null;
                         var hints = show && pve && config.NextCombo.Enabled
                             ? nextCombo.Update(player!) : nextCombo.Clear();
                         hud.Draw(addon, config, remaining,
                             show && config.AlwaysVisible, viper, player?.EntityId ?? 0, hints,
-                            show && pve && !Cutscene() && settings.EditComboIcons,
-                            show && pve && !Cutscene() && settings.EditComboCountdown);
+                            show && pve && !cutscene && settings.EditComboIcons,
+                            show && pve && !cutscene && settings.EditComboCountdown);
                     }
                     else hud.Remove(addon);
                     execution.Clear(0);
@@ -370,7 +365,7 @@ public sealed unsafe class Plugin : IDalamudPlugin
             {
                 try
                 {
-                    distances.Update(addon, args.AddonName, Active(3) && pve && !Cutscene(), combat, config.Distance);
+                    distances.Update(addon, args.AddonName, Active(3) && pve && !Cutscene(), conditions[ConditionFlag.InCombat], config.Distance);
                     execution.Clear(3);
                 }
                 catch (Exception error) { ModuleFailed(3, error); }
@@ -392,17 +387,19 @@ public sealed unsafe class Plugin : IDalamudPlugin
             execution.Clear(1);
         }
         catch (Exception error) { ModuleFailed(1, error); }
-        if (!Active(0) || objects.LocalPlayer is null)
+        bool comboActive = Active(0) && objects.LocalPlayer != null;
+        if (!comboActive)
             settings.EditComboIcons = settings.EditComboCountdown = false;
         if ((config.NextCombo.Enabled || config.ComboVisual.ProgressBarEnabled ||
             settings.EditComboIcons || settings.EditComboCountdown) && BeginModule(0)) try
         {
             var addon = gui.GetAddonByName<AtkUnitBase>(config.UseScreenText ? "_ScreenText" : "_ParameterWidget");
-            bool show = Active(0) && objects.LocalPlayer != null && !(config.UseScreenText && Cutscene());
             bool editIcons = settings.EditComboIcons, editCountdown = settings.EditComboCountdown;
+            bool cutscene = comboActive && (config.UseScreenText || editIcons || editCountdown) && Cutscene();
+            bool show = comboActive && !(config.UseScreenText && cutscene);
             hud.DrawNext(addon, config, show && !client.IsPvP, editIcons);
             hud.DrawProgress(addon, config, show);
-            hud.DrawPlacementFrames(addon, config, show && !client.IsPvP && !Cutscene(),
+            hud.DrawPlacementFrames(addon, config, show && !client.IsPvP && !cutscene,
                 ref editIcons, ref editCountdown, placementChanged);
             settings.EditComboIcons = editIcons; settings.EditComboCountdown = editCountdown;
             execution.Clear(0);
@@ -410,7 +407,8 @@ public sealed unsafe class Plugin : IDalamudPlugin
         catch (Exception error) { ModuleFailed(0, error); }
         if (BeginModule(6)) try
         {
-            statistics.Draw(Active(6) && client.IsLoggedIn, Cutscene(), config.Ping);
+            bool pingVisible = Active(6) && client.IsLoggedIn;
+            statistics.Draw(pingVisible, pingVisible && config.Ping.HideOverlaysDuringCutscenes && Cutscene(), config.Ping);
             execution.Clear(6);
         }
         catch (Exception error) { ModuleFailed(6, error); }

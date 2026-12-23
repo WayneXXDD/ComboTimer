@@ -135,7 +135,7 @@ internal sealed unsafe class HudText(ITextureProvider textures)
     internal void DrawPlacementFrames(AtkUnitBase* addon, Configuration config, bool enabled,
         ref bool editIcons, ref bool editCountdown, Action changed)
     {
-        if (!enabled || addon == null || !addon->IsVisible || addon->RootNode == null ||
+        if ((!editIcons && !editCountdown) || !enabled || addon == null || !addon->IsVisible || addon->RootNode == null ||
             !addon->RootNode->IsVisible() || (nint)addon != activeHost)
         { iconsFrame.Reset(); countdownFrame.Reset(); placementOwner.Reset(); return; }
         placementOwner.BeginFrame(ImGui.IsMouseDown(ImGuiMouseButton.Left));

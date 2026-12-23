@@ -46,7 +46,7 @@ internal sealed unsafe class RoutineToolsController : IDisposable
     internal RoutineToolsController(IDalamudPluginInterface pi,IDataManager data,IClientState client,
         IObjectTable objects,ICondition conditions,IKeyState keys,IGameGui gui,IAddonLifecycle lifecycle,
         IAgentLifecycle agents,IDutyState duty,IGameInteropProvider interop,ISigScanner scanner,IPluginLog log,IChatGui chat,IToastGui toast,
-        RoutineToolsSettings settings,Action changed,string? configRoot)
+        RoutineToolsSettings settings,Action changed)
     {
         this.pi=pi; this.client=client; this.objects=objects; this.conditions=conditions; this.keys=keys;
         this.gui=gui; this.lifecycle=lifecycle; this.agents=agents; this.duty=duty;
@@ -55,7 +55,6 @@ internal sealed unsafe class RoutineToolsController : IDisposable
         query=name=>gate.InvokeFunc(name);
         repair=new(data,objects,gui,client,conditions,settings.Repair,message=>
         { try { chat.Print(message); toast.ShowNormal(message); } catch (Exception error) { log.Warning(error,"Auto Repair notification failed."); } });
-        if (RoutineImport.ReadOnce(settings,configRoot)) changed();
     }
     internal bool Enabled(int feature) => settings.Enabled(feature);
     internal string? BlockReason(int feature) => source[feature] switch

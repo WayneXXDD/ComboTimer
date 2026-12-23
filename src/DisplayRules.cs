@@ -34,19 +34,22 @@ internal static class DisplayRules
 
     internal static string HpLabel(double percentage, uint? current, uint? maximum, EnemyHpSettings settings, bool precise = true)
     {
-        var number = Math.Clamp(percentage, 0, 100).ToString("F" + (precise ? Math.Clamp(settings.DecimalPlaces, 0, 2) : 0),
-            CultureInfo.InvariantCulture);
-        // Hide the decimal suffix only at the displayed 100% endpoint.
-        var percent = (number is "100" or "100.0" or "100.00" ? "100" : number) + "%";
-        var hp = current?.ToString("N0", CultureInfo.InvariantCulture);
-        return settings.DisplayMode switch
+        if (settings.DisplayMode == HpDisplayMode.Current)
+            return current?.ToString("N0", CultureInfo.InvariantCulture) ?? "--";
+        if (settings.DisplayMode == HpDisplayMode.CurrentAndMaximum)
+            return current is { } hp && maximum is > 0
+                ? string.Create(CultureInfo.InvariantCulture, $"{hp:N0} / {maximum.Value:N0}") : "--";
+
+        var format = (precise ? settings.DecimalPlaces : 0) switch
         {
-            HpDisplayMode.Current => hp ?? "--",
-            HpDisplayMode.CurrentAndMaximum => hp is not null && maximum is > 0
-                ? hp + " / " + maximum.Value.ToString("N0", CultureInfo.InvariantCulture) : "--",
-            HpDisplayMode.PercentageAndCurrent => hp is null ? percent : percent + " (" + hp + ")",
-            _ => percent
+            <= 0 => "F0",
+            1 => "F1",
+            _ => "F2"
         };
+        var number = Math.Clamp(percentage, 0, 100).ToString(format, CultureInfo.InvariantCulture);
+        if (number is "100" or "100.0" or "100.00") number = "100";
+        return settings.DisplayMode == HpDisplayMode.PercentageAndCurrent && current is { } value
+            ? string.Create(CultureInfo.InvariantCulture, $"{number}% ({value:N0})") : number + "%";
     }
 }
 

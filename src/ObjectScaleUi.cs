@@ -4,17 +4,12 @@ using Dalamud.Bindings.ImGui;
 
 namespace WayneComboTimer;
 
-internal sealed class ObjectScaleUi(ObjectScaleSettings settings, ObjectScaleController controller, Action changed, string? drDirectory)
+internal sealed class ObjectScaleUi(ObjectScaleSettings settings, ObjectScaleController controller, Action changed)
 {
     private const string RulePopup = "規則設定###NexusScaleRule";
-    private const string ImportPopup = "匯入 DR 大小規則###NexusScaleImport";
     private static readonly string[] MatchNames = ["名稱", "Data ID", "Object ID", "Model Chara ID", "Model Skeleton ID"];
     private static readonly string[] Modes = ["繪圖縮放 + 姓名板換算", "舊 DR 相容 (重建模型)"];
-    private DrScaleImportResult? importPreview;
-    private List<ObjectScaleRule>? undo;
     private ObjectScaleRule? editingRule;
-    private bool replaceImport;
-    private string? importMessage;
     private string search = "";
     internal bool Enabled => settings.Enabled;
     internal bool Blocked => controller.Blocked;
@@ -42,7 +37,7 @@ internal sealed class ObjectScaleUi(ObjectScaleSettings settings, ObjectScaleCon
         ImGui.Separator();
 
         var target = controller.Target();
-        bool openRule = false, openImport = false;
+        bool openRule = false;
         ImGui.BeginDisabled(target is null || settings.Rules.Count >= 256);
         if (ImGui.Button("+ 從當前目標新增"))
         {
@@ -64,8 +59,6 @@ internal sealed class ObjectScaleUi(ObjectScaleSettings settings, ObjectScaleCon
             settings.Rules.Add(editingRule); Save(); openRule = true;
         }
         ImGui.EndDisabled();
-        ImGui.SameLine();
-        if (ImGui.Button("匯入 DR 規則")) openImport = true;
         if (target is null) ImGui.TextDisabled("尚未選取目標.");
         else
         {
@@ -84,9 +77,7 @@ internal sealed class ObjectScaleUi(ObjectScaleSettings settings, ObjectScaleCon
         ImGui.TextDisabled("拖曳倍率可調整大小, Ctrl + 點擊倍率可直接輸入. 1.00x 為原尺寸.");
         ImGui.TextDisabled("規則由上而下生效. 刪除時請按住 Ctrl 再點選刪除.");
         if (openRule) ImGui.OpenPopup(RulePopup);
-        if (openImport) ImGui.OpenPopup(ImportPopup);
         DrawRuleDialog();
-        DrawImportDialog();
     }
 
     private bool DrawRules(float scale)
@@ -234,71 +225,5 @@ internal sealed class ObjectScaleUi(ObjectScaleSettings settings, ObjectScaleCon
         }
         finally { ImGui.EndPopup(); }
         if (!open) editingRule = null;
-    }
-
-    private void DrawImportDialog()
-    {
-        bool open = true;
-        ImGui.SetNextWindowSize(new Vector2(690, 460) * ImGui.GetIO().FontGlobalScale, ImGuiCond.Appearing);
-        ImGui.SetNextWindowSizeConstraints(new Vector2(460, 300), new Vector2(1400, 1000));
-        if (!ImGui.BeginPopupModal(ImportPopup, ref open, ImGuiWindowFlags.None)) return;
-        try
-        {
-            ImGui.TextWrapped("讀取 DR 設定或匯出文字, 先預覽再匯入. 只帶入大小規則, 不帶入半徑.");
-            if (ImGui.Button("讀取 DR 設定"))
-            { importPreview = DrScaleImport.ReadFromDirectory(drDirectory); importMessage = importPreview.Message; }
-            ImGui.SameLine();
-            if (ImGui.Button("讀取剪貼簿"))
-            { importPreview = DrScaleImport.Parse(ImGui.GetClipboardText()); importMessage = importPreview.Message; }
-            if (!string.IsNullOrEmpty(importMessage ?? settings.DrImportMessage))
-                ImGui.TextWrapped(importMessage ?? settings.DrImportMessage);
-            if (importPreview is { CanImport: true } preview)
-            {
-                ImGui.TextUnformatted($"預覽 {preview.Rules.Count} 筆 / 略過 {preview.Skipped} 筆");
-                if (ImGui.BeginTable("DRScalePreviewV2", 5,
-                    ImGuiTableFlags.RowBg | ImGuiTableFlags.Borders | ImGuiTableFlags.ScrollY,
-                    new Vector2(0, 180 * ImGui.GetIO().FontGlobalScale)))
-                {
-                    try
-                    {
-                        ImGui.TableSetupColumn("啟用"); ImGui.TableSetupColumn("備註");
-                        ImGui.TableSetupColumn("比對方式"); ImGui.TableSetupColumn("比對值"); ImGui.TableSetupColumn("縮放");
-                        ImGui.TableSetupScrollFreeze(0, 1); ImGui.TableHeadersRow();
-                        foreach (var r in preview.Rules)
-                        {
-                            ImGui.TableNextRow(); ImGui.TableSetColumnIndex(0); ImGui.TextUnformatted(r.Enabled ? "ON" : "OFF");
-                            ImGui.TableSetColumnIndex(1); ImGui.TextUnformatted(r.Note);
-                            ImGui.TableSetColumnIndex(2); ImGui.TextUnformatted(MatchNames[(int)r.Match]);
-                            ImGui.TableSetColumnIndex(3); ImGui.TextUnformatted(r.Value);
-                            ImGui.TableSetColumnIndex(4); ImGui.TextUnformatted(r.Scale.ToString("0.00", CultureInfo.InvariantCulture) + "x");
-                        }
-                    }
-                    finally { ImGui.EndTable(); }
-                }
-                ImGui.Checkbox("取代目前全部大小規則", ref replaceImport);
-                ImGui.TextDisabled("未勾選時合併匯入, 保留目前同類規則.");
-                if (ImGui.Button("套用預覽"))
-                {
-                    undo = settings.Rules.Select(DrScaleImport.Copy).ToList();
-                    settings.Rules = DrScaleImport.Merge(settings.Rules, preview.Rules, replaceImport);
-                    settings.DrImportComplete = true;
-                    importMessage = $"已匯入, 目前共 {settings.Rules.Count} 筆規則. 功能開關與縮放模式維持原狀.";
-                    settings.DrImportMessage = importMessage; importPreview = null;
-                    Save(); ImGui.CloseCurrentPopup();
-                }
-            }
-            ImGui.BeginDisabled(undo is null);
-            if (ImGui.Button("復原上次手動匯入"))
-            {
-                settings.Rules = undo!.Select(DrScaleImport.Copy).ToList();
-                undo = null; importPreview = null;
-                settings.DrImportMessage = importMessage = "已復原上次手動匯入前的規則.";
-                Save();
-            }
-            ImGui.EndDisabled();
-            ImGui.SameLine();
-            if (ImGui.Button("關閉")) ImGui.CloseCurrentPopup();
-        }
-        finally { ImGui.EndPopup(); }
     }
 }

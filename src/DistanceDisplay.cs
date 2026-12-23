@@ -29,20 +29,23 @@ internal sealed unsafe class DistanceDisplay(IGameGui gui, ITargetManager target
             NativeNodes.RemoveText(addon, FirstId + (uint)i);
             previousText.Remove(((nint)addon, FirstId + (uint)i));
         }
-        previousCounts[(nint)addon] = count;
+        if (oldCount != count) previousCounts[(nint)addon] = count;
+
+        // A host update is synchronous. Never retain a player or a UI pointer across callbacks.
+        var player = enabled && count != 0 ? objects.LocalPlayer : null;
+        string? targetHost = null;
 
         for (int i = 0; i < count; i++)
         {
             var config = widgets[i];
             var id = FirstId + (uint)i;
             var node = (AtkTextNode*)NativeNodes.Find(addon, id);
-            var player = objects.LocalPlayer;
-            var target = GetTarget(config.ApplicableTargetType);
-            bool show = enabled && config.Enabled && player != null && target != null &&
-                target.GameObjectId != player.GameObjectId && Allows(config.Filters, target.ObjectKind) &&
-                !(combat && config.HideInCombat) && !(!combat && config.HideOutOfCombat) &&
-                host == HostFor(config);
-            if (!show)
+            bool eligible = player != null && config.Enabled &&
+                !(combat ? config.HideInCombat : config.HideOutOfCombat) &&
+                host == HostFor(config, ref targetHost);
+            var target = eligible ? GetTarget(config.ApplicableTargetType) : null;
+            if (player == null || target == null || target.GameObjectId == player.GameObjectId ||
+                !Allows(config.Filters, target.ObjectKind))
             {
                 if (node != null) node->ToggleVisibility(false);
                 continue;
@@ -57,7 +60,7 @@ internal sealed unsafe class DistanceDisplay(IGameGui gui, ITargetManager target
                 addon->UldManager.UpdateDrawNodeList();
             }
 
-            var delta = target!.Position - player!.Position;
+            var delta = target.Position - player.Position;
             var distance = MathF.Sqrt(delta.X * delta.X + delta.Z * delta.Z);
             if (config.DistanceIsToRing) distance -= target.HitboxRadius;
             distance -= config.DistanceOffset_Yalms;
@@ -100,14 +103,15 @@ internal sealed unsafe class DistanceDisplay(IGameGui gui, ITargetManager target
         }
     }
 
-    private string HostFor(DistanceWidget config)
+    private string HostFor(DistanceWidget config, ref string? targetHost)
     {
         int attach = config.UIAttachType;
         if (attach == 1 || attach == 4) return "_ScreenText";
         if (attach == 3 || (attach == 0 && config.ApplicableTargetType == 2)) return "_FocusTargetInfo";
         if (attach == 0 && config.ApplicableTargetType is 3 or 4 or 5) return "_ScreenText";
+        if (targetHost != null) return targetHost;
         var split = gui.GetAddonByName<AtkUnitBase>("_TargetInfoMainTarget");
-        return split != null && split->IsVisible ? "_TargetInfoMainTarget" : "_TargetInfo";
+        return targetHost = split != null && split->IsVisible ? "_TargetInfoMainTarget" : "_TargetInfo";
     }
 
     private IGameObject? GetTarget(int type) => type switch

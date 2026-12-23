@@ -52,31 +52,14 @@ Check(!new DyePreviewSettings().Enabled && !new ImeSettings().Enabled, "New feat
 var old = JsonSerializer.Deserialize<Envelope>("{\"ExistingValue\":17,\"Ime\":{\"Scale\":1.7}}")!;
 Check(old.ExistingValue == 17 && old.Ime.Scale == 1.7f && !old.DyePreview.Enabled,
     "Adding named feature settings must preserve existing fields and settings.");
-Check(ImeConfigImport.ApplyOnce(old.Ime, new[] { 3f }) && old.Ime.Scale == 1.7f,
-    "Automatic source import must not overwrite an existing Nexus scale.");
-var imported = new ImeSettings();
-Check(ImeConfigImport.ApplyOnce(imported, new[] { 2.5f, 2.5f }) && imported.Scale == 2.5f && !imported.Enabled,
-    "A unique source scale must import without enabling the feature.");
-Check(!ImeConfigImport.ApplyOnce(imported, new[] { 4f }) && imported.Scale == 2.5f,
-    "An update must not repeat import over saved settings.");
-var ambiguous = new ImeSettings();
-ImeConfigImport.ApplyOnce(ambiguous, new[] { 2.5f, 3f });
-Check(ambiguous.Scale == 2 && ambiguous.ImportComplete, "Conflicting sources must not be picked arbitrarily.");
-foreach (string json in new[] { "{}", "[]", "null", "{", "{\"Scale\":0}", "{\"Scale\":-1}",
-    "{\"Scale\":11}", "{\"Scale\":1e99}", "{\"Scale\":\"two\"}" })
-    Check(ImeConfigImport.Parse(json) is null, "Invalid source settings must be skipped: " + json);
-Check(ImeConfigImport.Parse("{\"Scale\":2.5,}") == 2.5f, "Source numeric scale must parse.");
-Check(ImeConfigImport.Parse("{\"Scale\":0.1}") == .1f && ImeConfigImport.Parse("{\"Scale\":10}") == 10,
-    "Supported boundary scales must be accepted.");
-Check(ImeConfigImport.Parse(new string(' ',65537)) is null, "Oversized source settings must be rejected.");
 foreach (float value in new[] { float.NaN, float.PositiveInfinity, 0, -.5f, 11 })
 {
     var settings = new ImeSettings { Scale = value };
     settings.Normalize();
     Check(settings.Scale == 2, "Invalid persisted scale must recover to 2x.");
 }
-var saved = JsonSerializer.Deserialize<ImeSettings>(JsonSerializer.Serialize(imported))!;
-Check(saved.ImportComplete && saved.Scale == 2.5f && !saved.Enabled, "Saved import and switch must survive reload.");
+var saved = JsonSerializer.Deserialize<ImeSettings>(JsonSerializer.Serialize(new ImeSettings { Scale = 1.8f }));
+Check(saved is { Scale: 1.8f, Enabled: false }, "Saved scale and switch must survive reload.");
 Check(FeatureCategories.All[1].Features.SequenceEqual(new[] {1,2,4,3,10,11,15,16,23}),
     "New UI features must be appended without changing existing IDs.");
 Check(FeatureCategories.All.SelectMany(c => c.Features).Where(id => id < FeatureCategories.AutoFate).Order()
@@ -164,9 +147,9 @@ for(int bits=0;bits<1024;bits++)
     Check(prefs.Favorites==(((long)(bits & 30)<<32)|0x80000001L),"Unrelated favorites preserved");
     Check(cfg.Discard.SequenceEqual(new uint[]{7,8}) && cfg.FillSets && cfg.IncludePartialSets,"Preserve inventory settings");
 }
-if(args.Length==2)
+if(args.Length is 1 or 2)
 {
-    using var snap=JsonDocument.Parse(File.ReadAllBytes(args[1]));
+    using var snap=JsonDocument.Parse(File.ReadAllBytes(args[^1]));
     var section=snap.RootElement.GetProperty("Independent");
     var panel=snap.RootElement.GetProperty("Panel").Deserialize<PanelPreferences>() ?? throw new InvalidDataException();
     var opts=new JsonSerializerOptions{IncludeFields=true};
@@ -178,11 +161,6 @@ if(args.Length==2)
         migrated.Enabled.SetEquals(section.GetProperty("Enabled").EnumerateArray().Select(x=>x.GetInt32()).Where(i=>i is >=33 and <=36)) &&
         migrated.FillSets==section.GetProperty("FillSets").GetBoolean() &&
         migrated.IncludePartialSets==section.GetProperty("IncludePartialSets").GetBoolean(),"Installed inventory settings preserved");
-}
-if(args.Length is 1 or 2)
-{
-    var profile=InventoryProfile.Read(args[0]);
-    Check(profile.Items.Count==170 && profile.Quality,"Local profile without island data");
 }
 byte[] rawNote=[2,16,1,3,65];
 var nativeNote=ShopNote.Append(rawNote,"商店",false);
@@ -207,7 +185,7 @@ foreach (int rate in new[] {30,60,144,240})
     for(int tick=0; tick < rate; tick++) state=PanelIndex.Step(state,true,1f/rate,true);
     Check(state == 1 && PanelIndex.Step(state,true,1f/rate,true)==state,"Animation settles");
 }
-Console.WriteLine($"PASS: {checks} UI ownership, geometry, migration and source-import checks.");
+Console.WriteLine($"PASS: {checks} UI ownership, geometry, migration and native settings checks.");
 internal sealed class Envelope
 {
     public PanelPreferences Panel { get; set; } = new();

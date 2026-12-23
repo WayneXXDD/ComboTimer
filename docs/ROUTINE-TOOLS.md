@@ -14,10 +14,8 @@ Baseline: public DailyRoutines.ModulesPublic commit 0f4b9d58bb8fb956f81b20cfb3a5
 
 Cutscene whitelist/blacklist controls automatic handlers and PointMenu. As in DR/FDR, the skip-restriction branch adjustment stays active while the module is enabled, including excluded zones; disabling/unloading restores it. No permanent cutscene-completion record is written. Ctrl pause is optional and defaults off.
 
-Known DR/FDR repair, cutscene-zone and PF page-size files are imported once without changing their source or enabling Nexus modules. Existing non-default Nexus values take priority. No unrelated configuration files are read.
-
 Source module conflicts pause Nexus; detected active counterparts turn off the corresponding Nexus switch. Native groups are installed transactionally, publish inactive before teardown, and release every member even when another cleanup fails. A recognized DR handoff relinquishes shared branch/page ownership. Repair work cancels on zone change, disable or unload; only its own repair window is closed. Waiting is bounded to avoid stranded work.
 
 Implementation corrections retain functional range: Lua callbacks use the canonical int return ABI; both event fade detours forward all three register arguments; bounded named Lua registration resolution rejects missing/ambiguous matches. Game-version signature failures disable the affected module instead of partially enabling a group.
 
-Validation includes the existing combo/movement/focus/UI/scale checks, pure import/repair/PointMenu/Lua/hook lifecycle tests, full API 15 compilation and package inspection. These checks do not replace live game testing, especially unseen/unskippable cutscenes, NPC services and future game-version changes.
+Validation includes the existing combo/movement/focus/UI/scale checks, pure repair/PointMenu/Lua/hook lifecycle tests, full API 15 compilation and package inspection. These checks do not replace live game testing, especially unseen/unskippable cutscenes, NPC services and future game-version changes.

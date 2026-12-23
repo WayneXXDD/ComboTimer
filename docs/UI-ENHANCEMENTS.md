@@ -15,11 +15,7 @@ Uses the same text-input component node 4 and absolute scale as Daily Routines' 
 Instead of adding the source's ReceiveEvent hook, the adapter checks the currently active
 AtkTextInput owner on the framework thread every 100ms. It does not scale Windows IME windows.
 The first activation or a focus change can therefore take up to 100ms.
-Scale defaults to 2x and accepts 0.1x through 10x.
-First load reads only the known DailyRoutines/LargerIME.json and
-FuckDailyRoutines/LargerIME.json settings paths at runtime; no recursive search.
-A valid unique source scale is imported once without enabling the feature.
-Missing, invalid or conflicting values leave the default; an existing non-default Nexus scale is retained.
+Scale defaults to 2x and accepts 0.1x through 10x. The value is stored in the Nexus configuration.
 
 ## Ownership and lifecycle
 No new custom native hooks, packet handlers or raw offset patches.

@@ -32,7 +32,6 @@ internal sealed class RoutineToolsUi(RoutineToolsSettings settings, RoutineTools
                 ImGui.TextWrapped("支援 1 至 100。開啟招募板後重新整理一次，修改數量後也請重新整理。");
                 ImGui.TextWrapped("沿用原版招募顯示函式及數量欄位。掛鉤無法辨識時會停用此功能並顯示原因。");
                 ImGui.TextWrapped("停用時會還原仍由 Nexus 控制的單頁數量；重新整理或重開招募板可更新顯示。");
-                if (!string.IsNullOrEmpty(settings.PartyFinder.ImportMessage)) ImGui.TextWrapped(settings.PartyFinder.ImportMessage);
                 break;
             case 4:
                 ImGui.TextWrapped("沿用原版的五個攔截點，處理黑色遮罩、白色淡入淡出與事件淡入淡出。");
@@ -60,7 +59,6 @@ internal sealed class RoutineToolsUi(RoutineToolsSettings settings, RoutineTools
         ImGui.TextWrapped("檢查製作職業等級與暗物質。材料足夠時整套修理；不足時逐件修理可處理的裝備，間隔 3 秒。");
         ImGui.TextWrapped("NPC 可用性依原版的修理事件判斷，不額外限制 6 碼；使用相同事件服務請求與修理指令，會消耗金幣。");
         ImGui.TextWrapped("切區、停用或卸載時取消工作並關閉本模組開啟的修理視窗。PvP 對戰內不執行修理。");
-        if (!string.IsNullOrEmpty(settings.Repair.ImportMessage)) ImGui.TextWrapped(settings.Repair.ImportMessage);
     }
     private void Cutscene()
     {
@@ -93,10 +91,9 @@ internal sealed class RoutineToolsUi(RoutineToolsSettings settings, RoutineTools
             }
         }
         ImGui.EndChild();
-        ImGui.TextWrapped("未輸入搜尋時顯示已選區域。保留 DR 的允許／排除名單語意與設定。");
+        ImGui.TextWrapped("未輸入搜尋時顯示已選區域。");
         ImGui.TextWrapped("包含原版的不可跳過分支調整、未看過判斷、事件與 Lua 播放攔截、片尾、To Be Continued 及 PointMenu 自動推進。");
         ImGui.TextWrapped("區域名單和可選 Ctrl 暫停控制自動跳過流程。與原版相同，不可跳過分支調整在本模組啟用期間維持套用，停用後復原。");
-        if (!string.IsNullOrEmpty(settings.Cutscene.ImportMessage)) ImGui.TextWrapped(settings.Cutscene.ImportMessage);
     }
     private void Check(string label, bool value, Action<bool> apply)
     { if (ImGui.Checkbox(label, ref value)) { apply(value); changed(); } }

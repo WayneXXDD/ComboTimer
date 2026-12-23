@@ -2,7 +2,6 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.ManagedFontAtlas;
 using Dalamud.Plugin;
-using Dalamud.Plugin.Services;
 
 namespace WayneComboTimer;
 
@@ -12,7 +11,6 @@ internal sealed partial class SettingsUi : IDisposable
     internal static IReadOnlyList<string> Sources => SourceConflictGuard.Sources;
     private readonly IDalamudPluginInterface pi;
     private readonly Configuration c;
-    private readonly IPluginLog log;
     private readonly Func<int, string?> conflictReason;
     private readonly Action changed;
     private readonly Func<int, string?> runtimeStatus;
@@ -25,14 +23,8 @@ internal sealed partial class SettingsUi : IDisposable
     private readonly FateFarmUi fateFarm;
     private readonly FateSupportUi fateSupport;
     private readonly IFontHandle? font;
-    private readonly bool[] importSelection = new bool[7];
-    private ImportPreview? importPreview;
-    private ImportPreview? undoImport;
-    private bool requestImport;
-    private string importMessage = "";
     private float previewSeconds = 57.83f;
     private float previewHp = 93.47f;
-    private const string ImportPopup = "匯入原設定###WayneComboImport";
     private int selected;
     internal required NexusTools Tools { get; init; }
     private bool open;
@@ -41,12 +33,12 @@ internal sealed partial class SettingsUi : IDisposable
     internal bool EditComboCountdown { get; set; }
     internal string PingStatus { get; set; } = "正在取得測量位址...";
 
-    internal SettingsUi(IDalamudPluginInterface pi, Configuration config, IPluginLog log,
+    internal SettingsUi(IDalamudPluginInterface pi, Configuration config,
         Func<int, string?> conflictReason, Action changed, Func<int, string?> runtimeStatus,
         ObjectScaleUi objectScale, MovementSpeedUi movementSpeed,
         UiEnhancementUi uiEnhancements, RoutineToolsUi routines, SecretUi secret, CameraZoomUi cameraZoom, FateFarmUi fateFarm, FateSupportUi fateSupport)
     {
-        this.pi = pi; c = config; this.log = log; this.conflictReason = conflictReason; this.changed = changed; this.runtimeStatus = runtimeStatus;
+        this.pi = pi; c = config; this.conflictReason = conflictReason; this.changed = changed; this.runtimeStatus = runtimeStatus;
         this.objectScale = objectScale; this.movementSpeed = movementSpeed; this.uiEnhancements = uiEnhancements; this.routines = routines; this.secret = secret; this.cameraZoom = cameraZoom;
         this.fateFarm = fateFarm;
         this.fateSupport = fateSupport;
@@ -122,8 +114,6 @@ internal sealed partial class SettingsUi : IDisposable
             }
             else if (DrawSidebar(scale, glass)) DrawPage(glass);
         }
-        if (requestImport) { ImGui.OpenPopup(ImportPopup); requestImport = false; }
-        DrawImportDialog();
         }
         finally { ImGui.End(); }
     }
@@ -170,16 +160,6 @@ internal sealed partial class SettingsUi : IDisposable
             ImGui.Spacing();
             ImGui.Separator();
             ImGui.TextDisabled("設定自動儲存");
-            if (selected < Names.Length)
-            {
-                if (ImGui.GetContentRegionAvail().X > 260) ImGui.SameLine();
-                if (ImGui.Button("匯入原設定"))
-                {
-                    Array.Clear(importSelection);
-                    importSelection[selected] = true;
-                    importPreview = null; importMessage = ""; requestImport = true;
-                }
-            }
         }
         finally { ImGui.EndChild(); }
     }
@@ -255,76 +235,6 @@ internal sealed partial class SettingsUi : IDisposable
                 ImGui.SetTooltip(conflict);
         }
         finally { ImGui.PopID(); }
-    }
-
-    private void DrawImportDialog()
-    {
-        bool popupOpen = true;
-        ImGui.SetNextWindowSize(new Vector2(720, 640), ImGuiCond.Appearing);
-        ImGui.SetNextWindowSizeConstraints(new Vector2(520, 480), new Vector2(1600, 1200));
-        if (!ImGui.BeginPopupModal(ImportPopup, ref popupOpen, ImGuiWindowFlags.None)) return;
-        try
-        {
-            ImGui.TextWrapped("只匯入勾選的功能, 保留目前各功能的開關. 先讀取預覽, 再決定是否套用. ");
-            for (int i = 0; i < Names.Length; i++)
-                if (ImGui.Checkbox(Names[i] + "##import", ref importSelection[i]))
-                { importPreview = null; importMessage = ""; }
-
-            if (ImGui.Button("讀取預覽"))
-            {
-                var directory = pi.ConfigDirectory.Parent?.FullName;
-                if (directory is null) importMessage = "找不到原設定資料夾. ";
-                else
-                {
-                    importPreview = ImportPreview.Create(c.Snapshot(), directory,
-                        Enumerable.Range(0, 7).Where(i => importSelection[i]));
-                    foreach (var result in importPreview.Results)
-                        if (result.Error is not null) log.Warning(result.Error, "Could not preview settings from {Module}.", Names[result.Module]);
-                    importMessage = importPreview.Modules.Count == 0 ? "沒有可匯入的設定. " :
-                        importPreview.HasChanges ? "以下差異尚未套用. " : "所選功能與目前設定相同. ";
-                }
-            }
-            ImGui.SameLine();
-            ImGui.BeginDisabled(importPreview is null || !importPreview.HasChanges);
-            if (ImGui.Button("套用預覽"))
-            {
-                c.ApplyImportedSnapshot(importPreview!.After, importPreview.Modules);
-                undoImport = importPreview; importPreview = null;
-                importMessage = "已套用所選功能. 可還原上次匯入, 其他功能設定不變. ";
-                changed();
-            }
-            ImGui.EndDisabled();
-            ImGui.SameLine();
-            ImGui.BeginDisabled(undoImport is null);
-            if (ImGui.Button("還原上次匯入"))
-            {
-                c.ApplyImportedSnapshot(undoImport!.Before, undoImport.Modules);
-                undoImport = null; importPreview = null;
-                importMessage = "已還原上次匯入影響的功能. ";
-                changed();
-            }
-            ImGui.EndDisabled();
-            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                ImGui.SetTooltip("只保留本次插件執行期間最後一次匯入的還原記錄. ");
-            if (importMessage.Length != 0) ImGui.TextWrapped(importMessage);
-            ImGui.Separator();
-            ImGui.BeginChild("import-differences", new Vector2(0, -45), true);
-            try
-            {
-            if (importPreview is { } preview)
-            {
-                foreach (var result in preview.Results)
-                    ImGui.TextWrapped(Names[result.Module] + ": " + result.Message);
-                ImGui.Separator();
-                foreach (var difference in preview.Changes)
-                    ImGui.TextWrapped(Names[difference.Module] + " / " + difference.Path + ": " +
-                        difference.Before + " -> " + difference.After);
-            }
-            }
-            finally { ImGui.EndChild(); }
-            if (ImGui.Button("關閉")) ImGui.CloseCurrentPopup();
-        }
-        finally { ImGui.EndPopup(); }
     }
 
     private void Combo()

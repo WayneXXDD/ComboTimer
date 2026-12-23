@@ -15,7 +15,7 @@ internal static class ComboPlacementChecks
         ComboHintLayout.InitializePlacement(original, settings);
         var migrated = ComboHintLayout.Calculate(original, settings, 2);
         Check(migrated.IconTop == before.IconTop, "Upgrading preserves the user's current icon position");
-        Check(migrated.Timer == original, "The default countdown uses the previously imported Simple Tweaks position");
+        Check(migrated.Timer == original, "The default countdown uses the saved countdown position");
         Check(settings.IconAnchor == original + new Vector2(100, 0) + settings.Offset,
             "The old custom icon anchor migrates exactly once");
 
@@ -38,11 +38,11 @@ internal static class ComboPlacementChecks
                 "Repeated icon visibility changes never change the saved countdown position");
         }
         var shiftedLegacy = ComboHintLayout.Calculate(original + new Vector2(70, 20), settings, 2);
-        Check(shiftedLegacy.IconTop == timerMoved.IconTop, "Reimporting a legacy countdown offset cannot move the separately saved icons");
+        Check(shiftedLegacy.IconTop == timerMoved.IconTop, "Changing a legacy countdown offset cannot move the separately saved icons");
         Check(shiftedLegacy.Timer == timerMoved.Timer + new Vector2(70, 20), "The existing original countdown offset remains usable");
 
-        var serialized = JsonSerializer.Serialize(settings, SettingsImport.JsonOptions);
-        var reloaded = SettingsImport.Read<NextComboSettings>(serialized);
+        var serialized = JsonSerializer.Serialize(settings, new JsonSerializerOptions { IncludeFields = true });
+        var reloaded = JsonSerializer.Deserialize<NextComboSettings>(serialized, new JsonSerializerOptions { IncludeFields = true }) ?? throw new JsonException();
         ComboHintLayout.InitializePlacement(original, reloaded);
         Check(ComboHintLayout.Calculate(original, reloaded, 2) == timerMoved, "Both independent positions survive settings round-trip and reload");
         var saved = reloaded.IconAnchor;

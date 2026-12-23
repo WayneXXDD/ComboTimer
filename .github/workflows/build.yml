@@ -2,8 +2,8 @@ name: Build and publish Nexus HUD
 on:
   workflow_dispatch:
   push:
-    branches: [main, improve/a-c1-c2, fix/enemy-hp-and-window-collapse, feature/next-combo-icons, chore/rename-nexus-hud, feature/draggable-combo-frames, fix/native-highlight-and-independent-drag, fix/contextual-combo-continuations, fix/one-step-ahead-combo-preview, fix/restore-current-combo-hints, feature/shared-combo-frame, feature/direct-hud-drag, feature/placement-lock-and-xy, fix/visible-placement-lock, feature/movement-speed-profiles, feature/speed-chat-feedback, feature/auto-refocus, feature/ui-enhancements, feature/duty-speed-profile, feature/five-routine-tools, feature/secret-modules, fix/secret-controls-and-labels, feature/instant-teleport, fix/secret-menu-order, feature/camera-zoom, fix/camera-zone-pulse]
-    paths: ['src/**', 'tests/**', 'scale-tests/**', 'movement-tests/**', 'automation-tests/**', 'ui-tests/**', 'ui-native-tests/**', 'routines-tests/**', 'secret-tests/**', 'camera-tests/**', 'camera-native-tests/**', 'fate-tests/**', 'assets/**', 'WayneComboTimer.json', 'LICENSE', 'README.md', 'THIRD-PARTY-NOTICES.txt', '.github/**']
+    branches: [main, nexus-native-settings, improve/a-c1-c2, fix/enemy-hp-and-window-collapse, feature/next-combo-icons, chore/rename-nexus-hud, feature/draggable-combo-frames, fix/native-highlight-and-independent-drag, fix/contextual-combo-continuations, fix/one-step-ahead-combo-preview, fix/restore-current-combo-hints, feature/shared-combo-frame, feature/direct-hud-drag, feature/placement-lock-and-xy, fix/visible-placement-lock, feature/movement-speed-profiles, feature/speed-chat-feedback, feature/auto-refocus, feature/ui-enhancements, feature/duty-speed-profile, feature/five-routine-tools, feature/secret-modules, fix/secret-controls-and-labels, feature/instant-teleport, fix/secret-menu-order, feature/camera-zoom, fix/camera-zone-pulse]
+    paths: ['src/**', 'settings-tests/**', 'tests/**', 'scale-tests/**', 'movement-tests/**', 'automation-tests/**', 'ui-tests/**', 'ui-native-tests/**', 'routines-tests/**', 'secret-tests/**', 'camera-tests/**', 'camera-native-tests/**', 'fate-tests/**', 'assets/**', 'WayneComboTimer.json', 'LICENSE', 'README.md', 'THIRD-PARTY-NOTICES.txt', '.github/**']
 permissions:
   contents: write
 concurrency:
@@ -81,6 +81,30 @@ jobs:
           if ([Reflection.AssemblyName]::GetAssemblyName((Join-Path $dir 'Dalamud.dll')).Version.Major -ne 15) { throw 'Expected Dalamud API 15.' }
           dotnet build src/WayneComboTimer.csproj -c Release "-p:DalamudDir=$dir" -o build
           if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
+      - name: Compare saved settings and display output with Nexus 2.2.1.0
+        run: |
+          $base = 'ce73b7280af2eb56805f3249c3064afc23e09935'
+          git diff --exit-code $base -- src/DrModuleRules.cs src/SourceConflictGuard.cs
+          if ($LASTEXITCODE -ne 0) { throw 'Conflict handling changed.' }
+          $forbidden = Get-ChildItem src -Filter '*.cs' -Recurse | Where-Object FullName -NotMatch '[\\/]obj[\\/]' |
+            Select-String '匯入|SettingsImport|IntegrationImported|ImportPreview|DrScaleImport|ImeConfigImport|RoutineImport|ImportMessage|ImportComplete|InventoryProfile|ImportOriginalSettings|NexusImport'
+          if ($forbidden) { throw "External settings code retained: $forbidden" }
+          $dir = Join-Path $env:RUNNER_TEMP 'dalamud'
+          $root = Join-Path $env:RUNNER_TEMP 'baseline'
+          $zip = Join-Path $env:RUNNER_TEMP 'baseline.zip'
+          $out = Join-Path $root 'out'
+          $snapshot = Join-Path $root 'snapshot.json'
+          git archive --format=zip "--output=$zip" $base src
+          if ($LASTEXITCODE -ne 0) { throw 'Archive failed.' }
+          Expand-Archive -LiteralPath $zip -DestinationPath $root
+          dotnet build "$root/src/WayneComboTimer.csproj" -c Release "-p:DalamudDir=$dir" -o $out
+          if ($LASTEXITCODE -ne 0) { throw 'Baseline build failed.' }
+          dotnet build settings-tests/SettingsChecks.csproj -c Release -o "$root/runner"
+          if ($LASTEXITCODE -ne 0) { throw 'Parity runner failed to compile.' }
+          dotnet "$root/runner/SettingsChecks.dll" "$out/WayneComboTimer.dll" $dir $snapshot baseline
+          if ($LASTEXITCODE -ne 0) { throw 'Baseline settings checks failed.' }
+          dotnet "$root/runner/SettingsChecks.dll" build/WayneComboTimer.dll $dir $snapshot candidate
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate settings parity failed.' }
       - name: Verify native UI node routes without a game
         run: |
           $dir = Join-Path $env:RUNNER_TEMP 'dalamud'
@@ -95,7 +119,7 @@ jobs:
         run: ./.github/scripts/Package-Plugin.ps1
       - uses: actions/upload-artifact@v4
         with:
-          name: NexusHUD-2.2.1.0
+          name: NexusHUD-2.2.2.0
           path: artifacts/*
           if-no-files-found: error
       - name: Publish verified package
