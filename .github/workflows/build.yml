@@ -103,7 +103,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Parity runner failed to compile.' }
           dotnet "$root/runner/SettingsChecks.dll" "$out/WayneComboTimer.dll" $dir $snapshot baseline
           if ($LASTEXITCODE -ne 0) { throw 'Baseline settings checks failed.' }
-          dotnet "$root/runner/SettingsChecks.dll" build/WayneComboTimer.dll $dir $snapshot candidate
+          dotnet "$root/runner/SettingsChecks.dll" build/WayneComboTimer.dll $dir $snapshot candidate "$out/WayneComboTimer.dll"
           if ($LASTEXITCODE -ne 0) { throw 'Candidate settings parity failed.' }
       - name: Verify native UI node routes without a game
         run: |

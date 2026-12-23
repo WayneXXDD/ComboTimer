@@ -3,7 +3,7 @@ using System.Diagnostics;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
-if (args.Length != 4) throw new ArgumentException("assembly sdk-directory snapshot baseline|candidate");
+if (args.Length is < 4 or > 5) throw new ArgumentException("assembly sdk-directory snapshot baseline|candidate");
 var sdk = Path.GetFullPath(args[1]);
 var snapshot = args[2];
 bool baseline = args[3] == "baseline";
@@ -125,12 +125,11 @@ else
     Console.WriteLine($"Parity passed for 131 saved profiles, fresh defaults, reloads and {labels.Count} HP strings.");
 }
 
-// Compile a strongly typed delegate outside the measurement loop.
-var bench = typeof(Perf).GetMethod(nameof(Perf.Measure))?.MakeGenericMethod(modeType)
-    ?? throw new MissingMethodException();
-mode.SetValue(hp, Enum.ToObject(mode.PropertyType, 0));
-decimals.SetValue(hp,1);
-bench.Invoke(null,[label,hp,args[3]]);
+if (!baseline)
+{
+    var reference = new System.Runtime.Loader.AssemblyLoadContext("Reference").LoadFromAssemblyPath(Path.GetFullPath(args[4]));
+    Perf.Compare(reference,plugin);
+}
 
 public class SettingsHost : DispatchProxy
 {
@@ -146,27 +145,56 @@ public class SettingsHost : DispatchProxy
 
 public static class Perf
 {
-    public static void Measure<T>(Func<double,uint?,uint?,T,bool,string> label, T settings, string version)
+    private static Func<int,int> Bind(Assembly assembly)
     {
-        int Run(int count)
+        var type = assembly.GetType("WayneComboTimer.EnemyHpSettings", true) ?? throw new TypeLoadException();
+        var method = assembly.GetType("WayneComboTimer.DisplayRules", true)?.GetMethod("HpLabel",BindingFlags.Static|BindingFlags.NonPublic) ?? throw new MissingMethodException();
+        var settings = Activator.CreateInstance(type) ?? throw new InvalidOperationException();
+        (type.GetProperty("DecimalPlaces") ?? throw new MissingMemberException()).SetValue(settings,1);
+        var factory = typeof(Perf).GetMethod(nameof(BindTyped))?.MakeGenericMethod(type) ?? throw new MissingMethodException();
+        return (Func<int,int>)(factory.Invoke(null,[method,settings]) ?? throw new InvalidOperationException());
+    }
+
+    public static Func<int,int> BindTyped<T>(MethodInfo method, T settings)
+    {
+        var label = method.CreateDelegate<Func<double,uint?,uint?,T,bool,string>>();
+        return count =>
         {
             int result = 0;
             for (int i=0;i<count;i++) result+=label(56.8+i%40,(uint)(123456+i),999999,settings,true).Length;
             return result;
-        }
-        Run(20000);
-        var ticks = new double[5];
-        long total=0;
-        for(int round=0;round<ticks.Length;round++)
+        };
+    }
+
+    public static void Compare(Assembly before, Assembly after)
+    {
+        // Warm both delegates and alternate order on the same thread to reduce runner noise.
+        var original = Bind(before);
+        var candidate = Bind(after);
+        for (int i=0;i<5;i++) { original(50000); candidate(50000); }
+        const int rounds = 15;
+        var oldTimes = new double[rounds];
+        var newTimes = new double[rounds];
+        static long Run(Func<int,int> action, out double elapsed)
         {
-            var bytes=GC.GetAllocatedBytesForCurrentThread();
-            var start=Stopwatch.GetTimestamp();
-            int checksum=Run(100000);
-            ticks[round]=Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-            total+=GC.GetAllocatedBytesForCurrentThread()-bytes;
-            if(checksum!=500000) throw new InvalidDataException("Benchmark output changed");
+            var bytes = GC.GetAllocatedBytesForCurrentThread();
+            long start = Stopwatch.GetTimestamp();
+            int checksum = action(100000);
+            elapsed = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            if (checksum != 500000) throw new InvalidDataException("Benchmark output changed");
+            return GC.GetAllocatedBytesForCurrentThread()-bytes;
         }
-        Array.Sort(ticks);
-        Console.WriteLine($"HP label {version}, 100000 calls: median {ticks[2]:F2} ms, {total/5} allocated bytes.");
+        long oldBytes = 0, newBytes = 0;
+        for (int i=0; i<rounds; i++)
+        {
+            if (i%2==0) oldBytes+=Run(original,out oldTimes[i]);
+            newBytes+=Run(candidate,out newTimes[i]);
+            if (i%2!=0) oldBytes+=Run(original,out oldTimes[i]);
+        }
+        Array.Sort(oldTimes);
+        Array.Sort(newTimes);
+        Console.WriteLine($"HP label baseline, 100000 calls: median {oldTimes[rounds/2]:F2} ms, {oldBytes/rounds} allocated bytes.");
+        Console.WriteLine($"HP label candidate, 100000 calls: median {newTimes[rounds/2]:F2} ms, {newBytes/rounds} allocated bytes.");
+        if (newBytes >= oldBytes) throw new InvalidDataException("No reduction in percentage label allocation");
     }
 }

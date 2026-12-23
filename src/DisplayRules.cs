@@ -60,10 +60,15 @@ internal static class DisplayRules
             1 => "F1",
             _ => "F2"
         };
-        var number = Math.Clamp(percentage, 0, 100).ToString(format, CultureInfo.InvariantCulture);
-        if (number is "100" or "100.0" or "100.00") number = "100";
+        // The clamped value is at most "100.00" in the invariant culture.
+        // Format directly into the label instead of creating an intermediate number string.
+        Span<char> buffer = stackalloc char[16];
+        if (!Math.Clamp(percentage, 0, 100).TryFormat(buffer, out int length, format, CultureInfo.InvariantCulture))
+            throw new FormatException("HP percentage exceeded its display buffer.");
+        if (buffer[..length] is "100.0" or "100.00") length = 3;
+        buffer[length++] = '%';
         return settings.DisplayMode == HpDisplayMode.PercentageAndCurrent && current is { } value
-            ? string.Create(CultureInfo.InvariantCulture, $"{number}% ({value:N0})") : number + "%";
+            ? string.Create(CultureInfo.InvariantCulture, $"{buffer[..length]} ({value:N0})") : new string(buffer[..length]);
     }
 }
 
