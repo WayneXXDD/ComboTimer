@@ -39,6 +39,8 @@ JObject Load(JObject? raw, bool expectSave)
 var sample = JObject.Parse("""
 {
   "Version":5, "IntegrationImported":true, "FontSize":17, "OffsetX":-129, "OffsetY":-10,
+  "MovementSpeed":{"Enabled":false,"NotifyChat":true,"ExcludedTerritories":[100,200,300]},
+  "CameraZoom":{"Enabled":true,"MaxDistance":70,"MinDistanceEnabled":true,"MinDistance":2.3,"Fov":1.1},
   "Panel":{"CompactView":true,"Favorites":15032385537,"Theme":1,"Opacity":74},
   "Independent":{"Enabled":[33,34,35,36],"Discard":[123,444,777],"FillSets":true,"IncludePartialSets":true},
   "NextCombo":{"IconAnchor":{"X":-88,"Y":-83},"IconSize":36,"CountdownOffset":{"X":-129,"Y":-10}},
@@ -102,9 +104,24 @@ all.Add(labels);
 if (baseline) File.WriteAllText(snapshot,all.ToString(Formatting.None));
 else
 {
-    var before = JArray.Parse(File.ReadAllText(snapshot));
-    for (int i=0;i<all.Count;i++)
-        if (!JToken.DeepEquals(before[i],all[i])) throw new InvalidDataException($"Mismatch at case {i}");
+    // Compare exactly what would reach disk, including numeric precision. A parsed JSON
+    // double and a native single-precision value can have different in-memory representations.
+    string before = File.ReadAllText(snapshot);
+    string after = all.ToString(Formatting.None);
+    if (!string.Equals(before, after, StringComparison.Ordinal))
+    {
+        int i = 0;
+        while (i < before.Length && i < after.Length && before[i] == after[i]) i++;
+        static string Context(string s, int i) => s[Math.Max(0,i-40)..Math.Min(s.Length,i+40)];
+        throw new InvalidDataException($"Serialized mismatch at {i}: {Context(before,i)} vs {Context(after,i)}");
+    }
+    var parsed = JArray.Parse(before);
+    var native = (JObject)all[0];
+    var memoryDifference = native.Descendants().OfType<JValue>().FirstOrDefault(v =>
+        !JToken.DeepEquals(v, parsed.SelectToken(v.Path)));
+    if (memoryDifference != null)
+        Console.WriteLine($"JSON roundtrip type diagnostic: {memoryDifference.Path}, {memoryDifference.Value?.GetType().Name} vs {parsed.SelectToken(memoryDifference.Path)?.ToObject<object>()?.GetType().Name}.");
+    Console.WriteLine($"Exact saved JSON matched ({before.Length} characters).");
     Console.WriteLine($"Parity passed for 131 saved profiles, fresh defaults, reloads and {labels.Count} HP strings.");
 }
 

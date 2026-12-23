@@ -174,6 +174,8 @@ static void Equal<T>(T expected, T actual)
         throw new Exception($"Expected {expected}, got {actual}.");
 }
 
+DistanceRoutingChecks.Run();
+
 // Native Nexus settings retain coordinates, colors and per-widget fields.
 static T ReadSettings<T>(string json) where T : class =>
     System.Text.Json.JsonSerializer.Deserialize<T>(json, new System.Text.Json.JsonSerializerOptions { IncludeFields = true })

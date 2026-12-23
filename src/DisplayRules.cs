@@ -5,6 +5,20 @@ namespace WayneComboTimer;
 
 internal static class DisplayRules
 {
+    // A null host follows the game's combined or split target bar.
+    internal static string? FixedDistanceHost(DistanceWidget widget) => widget.UIAttachType switch
+    {
+        1 or 4 => "_ScreenText",
+        3 => "_FocusTargetInfo",
+        0 when widget.ApplicableTargetType == 2 => "_FocusTargetInfo",
+        0 when widget.ApplicableTargetType is 3 or 4 or 5 => "_ScreenText",
+        _ => null
+    };
+
+    internal static bool MayShowDistance(DistanceWidget widget, string host, bool combat, string? fixedHost)
+        => widget.Enabled && !(combat ? widget.HideInCombat : widget.HideOutOfCombat)
+            && (fixedHost != null ? host == fixedHost : host is "_TargetInfo" or "_TargetInfoMainTarget");
+
     internal static DistanceColorMode DistanceMode(DistanceWidget settings)
         => settings.ColorMode is { } mode && Enum.IsDefined(mode) ? mode :
             settings.TrackTargetBarTextColor ? DistanceColorMode.TargetBar :

@@ -40,12 +40,12 @@ internal sealed unsafe class DistanceDisplay(IGameGui gui, ITargetManager target
             var config = widgets[i];
             var id = FirstId + (uint)i;
             var node = (AtkTextNode*)NativeNodes.Find(addon, id);
-            bool eligible = player != null && config.Enabled &&
-                !(combat ? config.HideInCombat : config.HideOutOfCombat) &&
-                host == HostFor(config, ref targetHost);
-            var target = eligible ? GetTarget(config.ApplicableTargetType) : null;
+            var fixedHost = DisplayRules.FixedDistanceHost(config);
+            var target = player != null && DisplayRules.MayShowDistance(config, host, combat, fixedHost)
+                ? GetTarget(config.ApplicableTargetType) : null;
             if (player == null || target == null || target.GameObjectId == player.GameObjectId ||
-                !Allows(config.Filters, target.ObjectKind))
+                !Allows(config.Filters, target.ObjectKind) ||
+                (fixedHost == null && host != (targetHost ??= CurrentTargetHost())))
             {
                 if (node != null) node->ToggleVisibility(false);
                 continue;
@@ -103,15 +103,10 @@ internal sealed unsafe class DistanceDisplay(IGameGui gui, ITargetManager target
         }
     }
 
-    private string HostFor(DistanceWidget config, ref string? targetHost)
+    private string CurrentTargetHost()
     {
-        int attach = config.UIAttachType;
-        if (attach == 1 || attach == 4) return "_ScreenText";
-        if (attach == 3 || (attach == 0 && config.ApplicableTargetType == 2)) return "_FocusTargetInfo";
-        if (attach == 0 && config.ApplicableTargetType is 3 or 4 or 5) return "_ScreenText";
-        if (targetHost != null) return targetHost;
         var split = gui.GetAddonByName<AtkUnitBase>("_TargetInfoMainTarget");
-        return targetHost = split != null && split->IsVisible ? "_TargetInfoMainTarget" : "_TargetInfo";
+        return split != null && split->IsVisible ? "_TargetInfoMainTarget" : "_TargetInfo";
     }
 
     private IGameObject? GetTarget(int type) => type switch
