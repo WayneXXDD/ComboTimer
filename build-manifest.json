@@ -3,7 +3,7 @@
     "Author": "WayneXXDD",
     "Name": "Nexus HUD",
     "InternalName": "WayneComboTimer",
-    "AssemblyVersion": "2.2.1.0",
+    "AssemblyVersion": "2.2.2.0",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
     "IsTestingExclusive": false,
@@ -23,6 +23,6 @@
     "DownloadLinkInstall": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "DownloadLinkUpdate": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/plugin-repo/plugins/WayneComboTimer/latest.zip",
     "IconUrl": "https://raw.githubusercontent.com/WayneXXDD/ComboTimer/main/assets/icon.png",
-    "Changelog": "新增完整與精簡檢視切換。精簡版支援分類、搜尋、收藏及快速開關，點選名稱或齒輪可調整設定。保留原有設定並記住檢視偏好。"
+    "Changelog": "移除 14 項外部設定匯入及相關按鈕。保留 Nexus 既有設定、自動儲存與衝突偵測。減少距離顯示、敵對列表血量、連段定位與背包閒置時的重複處理。"
   }
 ]
